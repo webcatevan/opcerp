@@ -11,6 +11,8 @@ export default function BOMLinesList({
   uoms,
   onUpdateLine,
   onDeleteLine,
+  // True when the BOM is synced from a routing: lines are derived, edit the routing.
+  readOnly = false,
 }) {
   const formatCurrency = useFormatCurrency();
 
@@ -20,7 +22,7 @@ export default function BOMLinesList({
         <thead className="bg-gray-800">
           <tr>
             <th className="text-left py-2 px-3 text-gray-400">#</th>
-            <th className="text-left py-2 px-3 text-gray-400">Component</th>
+            <th className="text-left py-2 px-3 text-gray-400">Material</th>
             <th className="text-left py-2 px-3 text-gray-400">Qty Needed</th>
             <th className="text-left py-2 px-3 text-gray-400">Unit Cost</th>
             <th className="text-left py-2 px-3 text-gray-400">Line Cost</th>
@@ -116,29 +118,35 @@ export default function BOMLinesList({
                 {formatCurrency(parseFloat(line.line_cost || 0))}
               </td>
               <td className="py-2 px-3 text-right">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditingLine(editingLine === line.id ? null : line.id)
-                  }
-                  className="text-blue-400 hover:text-blue-300 px-2"
-                >
-                  {editingLine === line.id ? "Done" : "Edit"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteLine(line.id)}
-                  className="text-red-400 hover:text-red-300 px-2"
-                >
-                  Delete
-                </button>
+                {readOnly ? (
+                  <span className="text-gray-500 text-xs px-2">Synced from routing</span>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingLine(editingLine === line.id ? null : line.id)
+                      }
+                      className="text-blue-400 hover:text-blue-300 px-2"
+                    >
+                      {editingLine === line.id ? "Done" : "Edit"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteLine(line.id)}
+                      className="text-red-400 hover:text-red-300 px-2"
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
               </td>
             </tr>
           ))}
           {lines.length === 0 && (
             <tr>
               <td colSpan={6} className="py-8 text-center text-gray-500">
-                No components added yet
+                No materials added yet
               </td>
             </tr>
           )}

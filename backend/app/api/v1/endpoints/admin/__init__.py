@@ -11,7 +11,7 @@ from . import (
     bom, dashboard, fulfillment_queue, fulfillment_shipping, audit, accounting, traceability,
     customers, inventory_transactions, analytics, export, data_import, orders,
     users, uom, locations, system, uploads, pro_install, reconciliation, reservations,
-    operation_types,
+    operation_types, material_types, equipment,
 )
 
 # SEC-406: gate the whole /admin tree to staff (admin or operator), fail-closed.
@@ -59,6 +59,12 @@ router.include_router(reservations.router)
 
 # Operation Type Catalog: audit + human-gated classifier + hardened CRUD (876 PR-3)
 router.include_router(operation_types.router)
+
+# Material types for the "new material" dropdown
+router.include_router(material_types.router)
+
+# Equipment ledger (workshop tools / fixtures)
+router.include_router(equipment.router)
 
 # Export/Import
 router.include_router(export.router)

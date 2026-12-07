@@ -96,6 +96,8 @@ class ItemCategoryTreeNode(BaseModel):
     code: str
     name: str
     description: Optional[str] = None
+    parent_id: Optional[int] = None
+    sort_order: int = 0
     is_active: bool
     children: List["ItemCategoryTreeNode"] = []
 
@@ -143,8 +145,10 @@ class ItemBase(BaseModel):
     # Purchasing & Inventory
     lead_time_days: Optional[int] = Field(None, ge=0)
     min_order_qty: Optional[Decimal] = Field(None, ge=0)
+    safety_stock: Optional[Decimal] = Field(None, ge=0, description="MRP safety stock buffer")
     reorder_point: Optional[Decimal] = Field(None, ge=0, description="Reorder point (for stocked items)")
     stocking_policy: StockingPolicy = Field(StockingPolicy.ON_DEMAND, description="How inventory is managed")
+    preferred_vendor_id: Optional[int] = Field(None, description="Default vendor for buy-list / PO")
 
     # Identifiers
     upc: Optional[str] = Field(None, max_length=50)
@@ -206,8 +210,10 @@ class ItemUpdate(BaseModel):
     # Purchasing & Inventory
     lead_time_days: Optional[int] = Field(None, ge=0)
     min_order_qty: Optional[Decimal] = Field(None, ge=0)
+    safety_stock: Optional[Decimal] = Field(None, ge=0)
     reorder_point: Optional[Decimal] = Field(None, ge=0)
     stocking_policy: Optional[StockingPolicy] = None
+    preferred_vendor_id: Optional[int] = None
 
     # Identifiers
     upc: Optional[str] = Field(None, max_length=50)

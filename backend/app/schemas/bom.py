@@ -127,6 +127,9 @@ class BOMUpdate(BaseModel):
     assembly_time_minutes: Optional[int] = Field(None, ge=0)
     effective_date: Optional[date] = None
     notes: Optional[str] = None
+    # Set to a routing id to sync lines from it (lines become read-only).
+    # Set to null to unlink (lines become editable again, current lines kept).
+    routing_id: Optional[int] = Field(None, description="Routing this BOM is synced from; null = independent")
 
 
 class BOMListResponse(BaseModel):
@@ -140,6 +143,7 @@ class BOMListResponse(BaseModel):
     version: Optional[int] = None
     revision: Optional[str] = None
     active: bool
+    routing_id: Optional[int] = None
     material_cost: Optional[Decimal] = None  # BOM component cost
     process_cost: Optional[Decimal] = None   # Routing process cost
     total_cost: Optional[Decimal] = None     # Combined total (material + process)
@@ -159,6 +163,9 @@ class BOMResponse(BOMBase):
     active: bool
     total_cost: Optional[Decimal] = None
     created_at: datetime
+    routing_id: Optional[int] = None
+    routing_synced_at: Optional[datetime] = None
+    routing_sync_error: Optional[str] = None
     lines: List[BOMLineResponse] = []
 
     class Config:

@@ -1,5 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { buildBreadcrumbs, NON_NAVIGABLE_PATHS } from "./breadcrumbs.utils";
+import { useLocale } from "../contexts/LocaleContext";
+import { navLabel } from "./nav/navI18n";
 
 const HomeIcon = () => (
   <svg
@@ -38,6 +40,7 @@ const ChevronIcon = () => (
 
 export default function Breadcrumbs() {
   const { pathname } = useLocation();
+  const { locale } = useLocale();
   const crumbs = buildBreadcrumbs(pathname);
 
   // Don't render anything on the dashboard
@@ -55,20 +58,20 @@ export default function Breadcrumbs() {
                 style={{ color: "var(--text-primary)" }}
                 aria-current="page"
               >
-                {crumb.label}
+                {navLabel(locale, crumb.label)}
               </span>
             ) : NON_NAVIGABLE_PATHS.has(crumb.path) ? (
               <span style={{ color: "var(--text-secondary)" }}>
-                {crumb.label}
+                {navLabel(locale, crumb.label)}
               </span>
             ) : (
               <Link
                 to={crumb.path}
                 className="transition-colors hover:underline"
                 style={{ color: "var(--text-secondary)" }}
-                {...(index === 0 ? { "aria-label": "Dashboard" } : {})}
+                {...(index === 0 ? { "aria-label": navLabel(locale, "Dashboard") } : {})}
               >
-                {index === 0 ? <HomeIcon /> : crumb.label}
+                {index === 0 ? <HomeIcon /> : navLabel(locale, crumb.label)}
               </Link>
             )}
           </li>

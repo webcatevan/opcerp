@@ -107,7 +107,9 @@ export default function PurchasingChart({ data, period, onPeriodChange, loading 
     const d = cumulativeData[hoveredIndex];
     const localDate = parseLocalDate(d.date);
     return {
-      date: localDate ? localDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '',
+      date: localDate
+        ? localDate.toLocaleDateString(locale || "zh-CN", { month: "short", day: "numeric" })
+        : "",
       received: d.received || 0,
       dailySpend: d.spend || 0,
       cumulativeReceived: d.cumulativeReceived,
@@ -214,8 +216,18 @@ export default function PurchasingChart({ data, period, onPeriodChange, loading 
 
       {dataPoints.length > 0 && (
         <div className="flex justify-between text-xs text-gray-500 mt-2">
-          <span>{dataPoints[0]?.date ? parseLocalDate(dataPoints[0].date)?.toLocaleDateString() : ""}</span>
-          <span>{dataPoints[dataPoints.length - 1]?.date ? parseLocalDate(dataPoints[dataPoints.length - 1].date)?.toLocaleDateString() : ""}</span>
+          <span>
+            {dataPoints[0]?.date
+              ? parseLocalDate(dataPoints[0].date)?.toLocaleDateString(locale || "zh-CN")
+              : ""}
+          </span>
+          <span>
+            {dataPoints[dataPoints.length - 1]?.date
+              ? parseLocalDate(dataPoints[dataPoints.length - 1].date)?.toLocaleDateString(
+                  locale || "zh-CN",
+                )
+              : ""}
+          </span>
         </div>
       )}
     </div>

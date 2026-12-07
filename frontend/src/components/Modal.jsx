@@ -109,21 +109,22 @@ export default function Modal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-      onPointerDown={(e) => {
-        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
-      }}
-      onPointerUp={(e) => {
-        if (pointerDownOnBackdropRef.current && e.target === e.currentTarget && !disableClose) {
-          onClose();
-        }
-        pointerDownOnBackdropRef.current = false;
-      }}
-    >
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
+      <div
+        className="flex min-h-full items-start justify-center p-4 sm:items-center"
+        onPointerDown={(e) => {
+          pointerDownOnBackdropRef.current = e.target === e.currentTarget;
+        }}
+        onPointerUp={(e) => {
+          if (pointerDownOnBackdropRef.current && e.target === e.currentTarget && !disableClose) {
+            onClose();
+          }
+          pointerDownOnBackdropRef.current = false;
+        }}
+      >
       <div
         ref={dialogRef}
-        className={`${VARIANT_SHELL[variant] ?? VARIANT_SHELL.dark} rounded-xl shadow-xl ${className}`}
+        className={`${VARIANT_SHELL[variant] ?? VARIANT_SHELL.dark} rounded-xl shadow-xl my-auto min-h-0 max-h-[calc(100vh-2rem)] overflow-y-auto ${className}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
@@ -135,6 +136,7 @@ export default function Modal({
           </span>
         )}
         {children}
+      </div>
       </div>
     </div>
   );

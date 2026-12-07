@@ -20,6 +20,9 @@ export default function RoutingEditorContent({
   onSuccess,
   onCancel,
   onRoutingDataChange,
+  // Fired after a save that is persisted server-side (materials, operations,
+  // template). Embedded BOM page uses it to refresh lines synced from routing.
+  onRoutingChanged,
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -239,6 +242,7 @@ export default function RoutingEditorContent({
       // Re-fetch full routing data (apply-template returns ApplyTemplateResponse,
       // but we need the full RoutingResponse shape for the editor)
       await fetchRoutingByProduct();
+      onRoutingChanged?.();
       setSelectedTemplate("");
     } catch (err) {
       setError(err.message);
@@ -285,11 +289,16 @@ export default function RoutingEditorContent({
       });
 
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.detail || "Failed to create routing");
       }
 
       const data = await res.json();
+      // Load the saved routing so operations get their ids; without this the
+      // embedded editor kept showing unsaved rows and a second click created
+      // a duplicate routing.
+      await fetchRoutingByProduct(finalProductId);
+      onRoutingChanged?.();
       onSuccess?.(data);
     } catch (err) {
       setError(err.message);
@@ -330,7 +339,10 @@ export default function RoutingEditorContent({
               }),
             }
           );
-          if (!res.ok) throw new Error("Failed to update operation");
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || "Failed to update operation");
+          }
         } else {
           const res = await fetch(
             `${API_URL}/api/v1/routings/${routing.id}/operations`,
@@ -354,10 +366,21 @@ export default function RoutingEditorContent({
               }),
             }
           );
-          if (!res.ok) throw new Error("Failed to add operation");
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || "Failed to add operation");
+          }
         }
       }
 
+      // Reload so newly added operations get their ids (needed to add
+      // materials, and so a second save doesn't insert them again).
+      if (routingId) {
+        await fetchRouting();
+      } else {
+        await fetchRoutingByProduct();
+      }
+      onRoutingChanged?.();
       onSuccess?.();
     } catch (err) {
       setError(err.message);
@@ -374,7 +397,8 @@ export default function RoutingEditorContent({
     }
   };
 
-  const addOperation = () => {
+  const addOperation = async () => {
+    if (loading) return;
     if (!newOperation.operation_type) {
       setError("Please select an operation type");
       return;
@@ -388,18 +412,82 @@ export default function RoutingEditorContent({
       return;
     }
 
-    setOperations(
-      [
-        ...operations,
-        {
-          ...newOperation,
-          work_center_id: parseInt(newOperation.work_center_id),
-          work_center_name: workCenter.name,
-          work_center_code: workCenter.code,
-          hourly_rate: parseFloat(workCenter.total_rate_per_hour) || 0,
-        },
-      ].sort((a, b) => (a.sequence || 0) - (b.sequence || 0))
-    );
+    const finalProductId = selectedProductId || productId;
+    const toPayload = (op, sequence) => ({
+      work_center_id: parseInt(op.work_center_id),
+      sequence,
+      operation_type: op.operation_type || null,
+      operation_code: op.operation_code || "",
+      operation_name: op.operation_name || "",
+      setup_time_minutes: op.setup_time_minutes || 0,
+      run_time_minutes: op.run_time_minutes || 0,
+      wait_time_minutes: op.wait_time_minutes || 0,
+      move_time_minutes: op.move_time_minutes || 0,
+      units_per_cycle: op.units_per_cycle || 1,
+      scrap_rate_percent: op.scrap_rate_percent || 0,
+      is_active: op.is_active !== false,
+    });
+    const payload = toPayload(newOperation, operations.length + 1);
+
+    // Persist immediately: users close the dialog after "Add" and expect the
+    // operation to still be there, without a separate Save click.
+    if (routing || finalProductId) {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = routing
+          ? await fetch(`${API_URL}/api/v1/routings/${routing.id}/operations`, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            })
+          : await fetch(`${API_URL}/api/v1/routings/`, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                product_id: finalProductId,
+                version: 1,
+                revision: "1.0",
+                is_active: true,
+                operations: [...operations, newOperation].map((op, idx) =>
+                  toPayload(op, idx + 1)
+                ),
+              }),
+            });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(
+            typeof err.detail === "string" ? err.detail : "Failed to add operation"
+          );
+        }
+        if (routingId) {
+          await fetchRouting();
+        } else {
+          await fetchRoutingByProduct(finalProductId);
+        }
+        onRoutingChanged?.();
+      } catch (err) {
+        setError(err.message);
+        return;
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      setOperations(
+        [
+          ...operations,
+          {
+            ...newOperation,
+            work_center_id: parseInt(newOperation.work_center_id),
+            work_center_name: workCenter.name,
+            work_center_code: workCenter.code,
+            hourly_rate: parseFloat(workCenter.total_rate_per_hour) || 0,
+          },
+        ].sort((a, b) => (a.sequence || 0) - (b.sequence || 0))
+      );
+    }
 
     setNewOperation({
       work_center_id: "",
@@ -454,6 +542,7 @@ export default function RoutingEditorContent({
           return next;
         });
         setError(null);
+        onRoutingChanged?.();
       } catch (err) {
         setError(err.message || "Failed to remove operation");
         console.error("Failed to remove operation:", err);
@@ -530,6 +619,7 @@ export default function RoutingEditorContent({
         ],
       }));
     }
+    onRoutingChanged?.();
   };
 
   const totalSetup = operations.reduce(
@@ -763,6 +853,13 @@ export default function RoutingEditorContent({
               onAdd={addOperation}
               onCancel={() => setShowAddOperation(false)}
             />
+          )}
+
+          {/* Repeated next to Save: the top banner is often scrolled out of view */}
+          {error && (
+            <div className="mb-3 p-3 bg-red-500/10 border border-red-500/30 text-red-400 rounded">
+              {error}
+            </div>
           )}
 
           {/* Actions — Cancel hidden in embedded mode, Save always available */}

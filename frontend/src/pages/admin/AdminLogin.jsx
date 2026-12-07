@@ -107,6 +107,7 @@ export default function AdminLogin() {
 
       // Store non-sensitive user info for display (name, role, etc.)
       localStorage.setItem("adminUser", JSON.stringify(userData));
+      window.dispatchEvent(new Event("filaops-locale-refresh"));
 
       // Redirect to admin dashboard
       navigate("/admin");

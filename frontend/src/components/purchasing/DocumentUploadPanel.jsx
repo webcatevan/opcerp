@@ -23,6 +23,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import api from '../../api/axios';
+import { useLocale } from '../../contexts/LocaleContext';
 
 // Document type options with icons
 const DOCUMENT_TYPES = [
@@ -49,17 +50,18 @@ const formatFileSize = (bytes) => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-// Format date
-const formatDate = (dateString) => {
-  if (!dateString) return '';
-  return new Date(dateString).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
+// Format date using company locale when available (fallback zh-CN)
+const formatDate = (dateString, locale = "zh-CN") => {
+  if (!dateString) return "";
+  return new Date(dateString).toLocaleDateString(locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
   });
 };
 
 export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
+  const { locale } = useLocale();
   const [documents, setDocuments] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -347,7 +349,7 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
                     <div className="flex items-center gap-2 text-xs text-gray-500">
                       <span>{formatFileSize(doc.file_size)}</span>
                       <span>•</span>
-                      <span>{formatDate(doc.uploaded_at)}</span>
+                      <span>{formatDate(doc.uploaded_at, locale || "zh-CN")}</span>
                     </div>
                   </div>
 

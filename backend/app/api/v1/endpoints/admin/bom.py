@@ -247,6 +247,31 @@ async def delete_bom_line(
 # BULK & UTILITY ENDPOINTS
 # ============================================================================
 
+@router.post("/{bom_id}/sync-routing", response_model=BOMResponse)
+async def resync_bom_from_routing(
+    bom_id: int,
+    current_admin: User = Depends(get_current_staff_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Regenerate BOM lines from the linked routing.
+
+    Admin only. Returns 400 if the BOM is not linked to a routing.
+    """
+    result = svc.resync_bom_from_routing(db, bom_id)
+
+    logger.info(
+        "BOM re-synced from routing",
+        extra={
+            "bom_id": bom_id,
+            "admin_id": current_admin.id,
+            "admin_email": current_admin.email,
+        }
+    )
+
+    return result
+
+
 @router.post("/{bom_id}/recalculate", response_model=BOMRecalculateResponse)
 async def recalculate_bom(
     bom_id: int,

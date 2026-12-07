@@ -104,7 +104,10 @@ def _build_item_response(item, db: Session) -> ItemResponse:
         height_in=data["height_in"],
         lead_time_days=data["lead_time_days"],
         min_order_qty=data["min_order_qty"],
+        safety_stock=data.get("safety_stock"),
         reorder_point=data["reorder_point"],
+        stocking_policy=data.get("stocking_policy") or "on_demand",
+        preferred_vendor_id=data.get("preferred_vendor_id"),
         upc=data["upc"],
         legacy_sku=data["legacy_sku"],
         active=data["active"],
@@ -118,6 +121,7 @@ def _build_item_response(item, db: Session) -> ItemResponse:
         allocated_qty=data["allocated_qty"],
         has_bom=data["has_bom"],
         bom_count=data["bom_count"],
+        has_routing=data.get("has_routing", False),
         created_at=data["created_at"],
         updated_at=data["updated_at"],
     )
@@ -152,6 +156,8 @@ async def get_category_tree(db: Session = Depends(get_db)):
             code=node_data["code"],
             name=node_data["name"],
             description=node_data["description"],
+            parent_id=node_data.get("parent_id"),
+            sort_order=node_data.get("sort_order") or 0,
             is_active=node_data["is_active"],
             children=[convert_to_tree_node(child) for child in node_data["children"]],
         )

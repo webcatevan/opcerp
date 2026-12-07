@@ -26,6 +26,7 @@ import OperationSchedulerModal from '../components/production/OperationScheduler
 import { canAutoDispatch, confirmDispatch } from '../components/command-center/DispatchChip';
 import { API_URL } from '../config/api';
 import { useToast } from '../components/Toast';
+import { useLocale } from '../contexts/LocaleContext';
 
 /**
  * Fetch company settings to read auto_dispatch flag.
@@ -275,8 +276,8 @@ export default function CommandCenter() {
     await Promise.all([refetch(), refreshSuggestions()]);
   }, [handleSchedulerClose, refetch, refreshSuggestions]);
 
-  // Format today's date
-  const today = new Date().toLocaleDateString('en-US', {
+  const { locale } = useLocale();
+  const today = new Date().toLocaleDateString(locale || 'en-US', {
     weekday: 'long',
     month: 'short',
     day: 'numeric'

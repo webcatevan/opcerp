@@ -38,6 +38,7 @@ from app.core.outbound_guard import (
 )
 from app.logging_config import get_logger
 from app.services import anthropic_models
+from app.services import openai_compatible_ai as openai_ai
 from app.services.serial_prefix import DEFAULT_SERIAL_PREFIX, normalize_serial_prefix
 
 logger = get_logger(__name__)
@@ -351,14 +352,22 @@ async def delete_company_logo(
 # AI SETTINGS
 # ============================================================================
 
+_AI_PROVIDER_PATTERN = (
+    r"^(anthropic|ollama|deepseek|bailian|volcano)?$"
+)
+
+
 class AISettingsResponse(BaseModel):
     """AI settings response (API key masked)"""
-    ai_provider: Optional[str] = None  # 'anthropic', 'ollama', or None
+    ai_provider: Optional[str] = None
     ai_api_key_set: bool = False  # True if key is configured (don't expose actual key)
     ai_api_key_masked: Optional[str] = None  # e.g., "sk-...XYZ"
     ai_anthropic_model: Optional[str] = None  # Claude model selection
     ai_ollama_url: Optional[str] = None
     ai_ollama_model: Optional[str] = None
+    ai_openai_base_url: Optional[str] = None
+    ai_openai_model: Optional[str] = None
+    openai_compatible_providers: list[dict] = []
     ai_status: str = "not_configured"  # 'not_configured', 'configured', 'connected'
     ai_status_message: Optional[str] = None
     external_ai_blocked: bool = False  # When true, only local AI (Ollama) allowed
@@ -367,17 +376,22 @@ class AISettingsResponse(BaseModel):
 # Model IDs look like claude-sonnet-5-5 or claude-opus-4-5-20251101. "" is
 # allowed and means "use the default", like null.
 _ANTHROPIC_MODEL_PATTERN = r"^([A-Za-z0-9][A-Za-z0-9._:@-]*)?$"
+_OPENAI_MODEL_PATTERN = r"^([A-Za-z0-9][A-Za-z0-9._:/@-]*)?$"
 
 
 class AISettingsUpdate(BaseModel):
     """Update AI settings"""
-    ai_provider: Optional[str] = Field(None, pattern="^(anthropic|ollama)?$")
+    ai_provider: Optional[str] = Field(None, pattern=_AI_PROVIDER_PATTERN)
     ai_api_key: Optional[str] = Field(None, max_length=500)
     ai_anthropic_model: Optional[str] = Field(
         None, max_length=100, pattern=_ANTHROPIC_MODEL_PATTERN
     )
     ai_ollama_url: Optional[str] = Field(None, max_length=255)
     ai_ollama_model: Optional[str] = Field(None, max_length=100)
+    ai_openai_base_url: Optional[str] = Field(None, max_length=255)
+    ai_openai_model: Optional[str] = Field(
+        None, max_length=100, pattern=_OPENAI_MODEL_PATTERN
+    )
     external_ai_blocked: Optional[bool] = None
 
 
@@ -404,6 +418,10 @@ class AITestRequest(BaseModel):
     ai_anthropic_model: Optional[str] = Field(
         None, max_length=100, pattern=_ANTHROPIC_MODEL_PATTERN
     )
+    ai_openai_model: Optional[str] = Field(
+        None, max_length=100, pattern=_OPENAI_MODEL_PATTERN
+    )
+    ai_openai_base_url: Optional[str] = Field(None, max_length=255)
 
 
 class AnthropicStatusResponse(BaseModel):
@@ -572,15 +590,21 @@ async def get_ai_settings(
 
     # Determine status
     ai_status = "not_configured"
-    ai_status_message = "No AI provider configured"
+    ai_status_message = "尚未配置 AI 提供商"
 
     if settings.ai_provider == "anthropic" and settings.ai_api_key:
         ai_status = "configured"
-        ai_status_message = "Anthropic API key configured"
+        ai_status_message = "已配置 Anthropic API 密钥"
     elif settings.ai_provider == "ollama":
         ai_status = "configured"
-        ai_status_message = f"Ollama configured at {settings.ai_ollama_url or 'http://localhost:11434'}"
+        ai_status_message = f"已配置 Ollama：{settings.ai_ollama_url or 'http://localhost:11434'}"
+    elif settings.ai_provider in openai_ai.OPENAI_COMPATIBLE_PROVIDER_IDS and settings.ai_api_key:
+        provider = openai_ai.get_provider(settings.ai_provider)
+        model = openai_ai.resolve_model(settings.ai_provider, settings.ai_openai_model)
+        ai_status = "configured"
+        ai_status_message = f"已配置 {provider.label if provider else settings.ai_provider}（模型 {model or '未设置'}）"
 
+    openai_provider = openai_ai.get_provider(settings.ai_provider)
     return AISettingsResponse(
         ai_provider=settings.ai_provider,
         ai_api_key_set=bool(settings.ai_api_key),
@@ -588,6 +612,16 @@ async def get_ai_settings(
         ai_anthropic_model=settings.ai_anthropic_model or anthropic_models.DEFAULT_ANTHROPIC_MODEL,
         ai_ollama_url=settings.ai_ollama_url or "http://localhost:11434",
         ai_ollama_model=settings.ai_ollama_model or "llama3.2",
+        ai_openai_base_url=(
+            settings.ai_openai_base_url
+            or (openai_provider.default_base_url if openai_provider else None)
+        ),
+        ai_openai_model=(
+            settings.ai_openai_model
+            or (openai_provider.default_model if openai_provider else None)
+            or None
+        ),
+        openai_compatible_providers=openai_ai.provider_catalog(),
         ai_status=ai_status,
         ai_status_message=ai_status_message,
         external_ai_blocked=settings.external_ai_blocked or False,
@@ -625,22 +659,31 @@ async def update_ai_settings(
     elif "ai_ollama_url" in update_data:
         update_data["ai_ollama_url"] = None
 
-    # Check if trying to set Anthropic while external AI is blocked
+    # Cloud providers cannot be selected while external AI is blocked
     new_provider = update_data.get("ai_provider", settings.ai_provider)
     is_blocked = update_data.get("external_ai_blocked", settings.external_ai_blocked)
 
-    if new_provider == "anthropic" and is_blocked:
+    if new_provider in openai_ai.CLOUD_PROVIDERS and is_blocked:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot use Anthropic while external AI is blocked. Disable the block first or use Ollama."
+            detail="已阻止外部 AI，不能使用云端模型。请先关闭阻止，或改用 Ollama。",
         )
 
-    # If enabling the block, clear Anthropic settings
+    if new_provider in openai_ai.OPENAI_COMPATIBLE_PROVIDER_IDS:
+        base_url = update_data.get("ai_openai_base_url", settings.ai_openai_base_url)
+        resolved = openai_ai.resolve_base_url(new_provider, base_url)
+        if not resolved.startswith(("http://", "https://")):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="接口地址必须以 http:// 或 https:// 开头",
+            )
+
+    # If enabling the block, clear any cloud-provider settings
     if update_data.get("external_ai_blocked") is True:
-        if settings.ai_provider == "anthropic":
+        if settings.ai_provider in openai_ai.CLOUD_PROVIDERS:
             settings.ai_provider = None
         settings.ai_api_key = None
-        logger.info("External AI blocked - cleared Anthropic settings")
+        logger.info("External AI blocked - cleared cloud AI settings")
 
     for field, value in update_data.items():
         # Don't clear API key if empty string passed (only if explicitly None)
@@ -726,7 +769,7 @@ def test_ai_connection(
             return {
                 "success": False,
                 "provider": "anthropic",
-                "message": "Anthropic API key not set"
+                "message": "未设置 Anthropic API 密钥",
             }
         model = (
             (data.ai_anthropic_model if data else None)
@@ -737,23 +780,49 @@ def test_ai_connection(
         return {
             "success": success,
             "provider": "anthropic",
-            "message": message
+            "message": message,
         }
 
-    elif settings.ai_provider == "ollama":
+    if settings.ai_provider == "ollama":
         url = settings.ai_ollama_url or _OLLAMA_DEFAULT_URL
         model = settings.ai_ollama_model or "llama3.2"
         success, message = _test_ollama_connection(url, model)
         return {
             "success": success,
             "provider": "ollama",
-            "message": message
+            "message": message,
+        }
+
+    if settings.ai_provider in openai_ai.OPENAI_COMPATIBLE_PROVIDER_IDS:
+        if not settings.ai_api_key:
+            return {
+                "success": False,
+                "provider": settings.ai_provider,
+                "message": "未设置 API 密钥",
+            }
+        base_url = openai_ai.resolve_base_url(
+            settings.ai_provider,
+            (data.ai_openai_base_url if data else None) or settings.ai_openai_base_url,
+        )
+        model = openai_ai.resolve_model(
+            settings.ai_provider,
+            (data.ai_openai_model if data else None) or settings.ai_openai_model,
+        )
+        success, message = openai_ai.test_chat_completion(
+            base_url=base_url,
+            api_key=settings.ai_api_key,
+            model=model,
+        )
+        return {
+            "success": success,
+            "provider": settings.ai_provider,
+            "message": message,
         }
 
     return {
         "success": False,
         "provider": settings.ai_provider,
-        "message": f"Unknown provider: {settings.ai_provider}"
+        "message": f"未知提供商：{settings.ai_provider}",
     }
 
 

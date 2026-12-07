@@ -1,8 +1,9 @@
+import { Link } from "react-router-dom";
 import CategoryNode from "./CategoryNode";
 
 /**
- * Left sidebar showing the category tree with selection, expand/collapse,
- * and CRUD actions. Includes the "All Items" button and "+ Add" trigger.
+ * Left sidebar showing the category tree for filtering items.
+ * Category create/edit/delete lives under System Parameters.
  */
 export default function CategorySidebar({
   categoryTree,
@@ -10,25 +11,22 @@ export default function CategorySidebar({
   selectedCategory,
   onToggleExpand,
   onSelectCategory,
-  onEditCategory,
-  onShowCategoryModal,
-  onAddCategory,
-  onDeleteCategory,
 }) {
   return (
     <div className="w-64 flex-shrink-0">
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-        <div className="flex justify-between items-center mb-4">
+        <div className="flex justify-between items-center mb-4 gap-2">
           <h2 className="text-lg font-semibold text-white">Categories</h2>
-          <button
-            onClick={onAddCategory}
-            className="text-blue-400 hover:text-blue-300 text-sm"
+          <Link
+            to="/admin/system-parameters?tab=categories"
+            className="text-blue-400 hover:text-blue-300 text-sm whitespace-nowrap"
           >
-            + Add
-          </button>
+            Manage
+          </Link>
         </div>
 
         <button
+          type="button"
           onClick={() => onSelectCategory(null)}
           className={`w-full text-left px-3 py-2 rounded-lg text-sm mb-2 transition-colors ${
             selectedCategory === null
@@ -48,9 +46,6 @@ export default function CategorySidebar({
               selectedCategory={selectedCategory}
               toggleExpand={onToggleExpand}
               setSelectedCategory={onSelectCategory}
-              setEditingCategory={onEditCategory}
-              setShowCategoryModal={onShowCategoryModal}
-              handleDeleteCategory={onDeleteCategory}
             />
           ))}
         </div>

@@ -43,10 +43,10 @@ def seed_uoms(db: Session) -> int:
 
     # Base units first (no base_unit_id)
     base_units = [
-        ("EA", "Each", "ea", "quantity"),
-        ("KG", "Kilogram", "kg", "weight"),
-        ("M", "Meter", "m", "length"),
-        ("HR", "Hour", "hr", "time"),
+        ("EA", "个", "ea", "quantity"),
+        ("KG", "千克", "kg", "weight"),
+        ("M", "米", "m", "length"),
+        ("HR", "小时", "hr", "time"),
     ]
 
     created = 0
@@ -77,14 +77,14 @@ def seed_uoms(db: Session) -> int:
     # Derived units (reference a base unit)
     derived_units = [
         # (code, name, symbol, class, base_code, to_base_factor)
-        ("G",   "Gram",        "g",   "weight", "KG", Decimal("0.001")),
-        ("LB",  "Pound",       "lb",  "weight", "KG", Decimal("0.453592")),
-        ("OZ",  "Ounce",       "oz",  "weight", "KG", Decimal("0.0283495")),
-        ("CM",  "Centimeter",  "cm",  "length", "M",  Decimal("0.01")),
-        ("MM",  "Millimeter",  "mm",  "length", "M",  Decimal("0.001")),
-        ("FT",  "Foot",        "ft",  "length", "M",  Decimal("0.3048")),
-        ("IN",  "Inch",        "in",  "length", "M",  Decimal("0.0254")),
-        ("MIN", "Minute",      "min", "time",   "HR", Decimal("0.01666667")),
+        ("G",   "克",   "g",   "weight", "KG", Decimal("0.001")),
+        ("LB",  "磅",   "lb",  "weight", "KG", Decimal("0.453592")),
+        ("OZ",  "盎司", "oz",  "weight", "KG", Decimal("0.0283495")),
+        ("CM",  "厘米", "cm",  "length", "M",  Decimal("0.01")),
+        ("MM",  "毫米", "mm",  "length", "M",  Decimal("0.001")),
+        ("FT",  "英尺", "ft",  "length", "M",  Decimal("0.3048")),
+        ("IN",  "英寸", "in",  "length", "M",  Decimal("0.0254")),
+        ("MIN", "分钟", "min", "time",   "HR", Decimal("0.01666667")),
     ]
 
     for code, name, symbol, uom_class, base_code, factor in derived_units:
@@ -139,26 +139,26 @@ def ensure_categories_exist(db: Session):
     print("\nEnsuring categories exist...")
     
     categories_to_create = [
-        # Root categories
-        {"code": "FILAMENT", "name": "Filament", "parent_code": None, "sort_order": 1},
-        {"code": "PACKAGING", "name": "Packaging", "parent_code": None, "sort_order": 2},
-        {"code": "HARDWARE", "name": "Hardware", "parent_code": None, "sort_order": 3},
-        {"code": "FINISHED_GOODS", "name": "Finished Goods", "parent_code": None, "sort_order": 4},
-        {"code": "SERVICES", "name": "Services", "parent_code": None, "sort_order": 5},
+        # Root categories (codes stay English; names are Chinese)
+        {"code": "FILAMENT", "name": "耗材线材", "parent_code": None, "sort_order": 1},
+        {"code": "PACKAGING", "name": "包装", "parent_code": None, "sort_order": 2},
+        {"code": "HARDWARE", "name": "硬件", "parent_code": None, "sort_order": 3},
+        {"code": "FINISHED_GOODS", "name": "成品", "parent_code": None, "sort_order": 4},
+        {"code": "SERVICES", "name": "服务", "parent_code": None, "sort_order": 5},
         # Filament subcategories
-        {"code": "PLA", "name": "PLA", "parent_code": "FILAMENT", "sort_order": 1},
-        {"code": "PETG", "name": "PETG", "parent_code": "FILAMENT", "sort_order": 2},
-        {"code": "ABS", "name": "ABS", "parent_code": "FILAMENT", "sort_order": 3},
-        {"code": "TPU", "name": "TPU", "parent_code": "FILAMENT", "sort_order": 4},
+        {"code": "PLA", "name": "PLA 线材", "parent_code": "FILAMENT", "sort_order": 1},
+        {"code": "PETG", "name": "PETG 线材", "parent_code": "FILAMENT", "sort_order": 2},
+        {"code": "ABS", "name": "ABS 线材", "parent_code": "FILAMENT", "sort_order": 3},
+        {"code": "TPU", "name": "TPU 线材", "parent_code": "FILAMENT", "sort_order": 4},
         # Packaging subcategories
-        {"code": "BOXES", "name": "Boxes", "parent_code": "PACKAGING", "sort_order": 1},
-        {"code": "BAGS", "name": "Bags", "parent_code": "PACKAGING", "sort_order": 2},
+        {"code": "BOXES", "name": "纸箱", "parent_code": "PACKAGING", "sort_order": 1},
+        {"code": "BAGS", "name": "袋类", "parent_code": "PACKAGING", "sort_order": 2},
         # Hardware subcategories
-        {"code": "FASTENERS", "name": "Fasteners", "parent_code": "HARDWARE", "sort_order": 1},
-        {"code": "INSERTS", "name": "Heat Set Inserts", "parent_code": "HARDWARE", "sort_order": 2},
+        {"code": "FASTENERS", "name": "紧固件", "parent_code": "HARDWARE", "sort_order": 1},
+        {"code": "INSERTS", "name": "热熔螺母", "parent_code": "HARDWARE", "sort_order": 2},
         # Finished goods subcategories
-        {"code": "STANDARD_PRODUCTS", "name": "Standard Products", "parent_code": "FINISHED_GOODS", "sort_order": 1},
-        {"code": "CUSTOM_PRODUCTS", "name": "Custom Products", "parent_code": "FINISHED_GOODS", "sort_order": 2},
+        {"code": "STANDARD_PRODUCTS", "name": "标准产品", "parent_code": "FINISHED_GOODS", "sort_order": 1},
+        {"code": "CUSTOM_PRODUCTS", "name": "定制产品", "parent_code": "FINISHED_GOODS", "sort_order": 2},
     ]
     
     # First pass: Create root categories

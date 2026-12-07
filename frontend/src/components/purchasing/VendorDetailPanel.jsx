@@ -12,6 +12,7 @@ import { API_URL } from "../../config/api";
 
 import { statusColors } from "./constants";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useLocale } from "../../contexts/LocaleContext";
 
 export default function VendorDetailPanel({
   vendor,
@@ -21,6 +22,9 @@ export default function VendorDetailPanel({
   onViewPO,
 }) {
   const formatCurrency = useFormatCurrency();
+  const { locale } = useLocale();
+  const formatDate = (value) =>
+    value ? new Date(value).toLocaleDateString(locale || "zh-CN") : "无日期";
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -247,7 +251,7 @@ export default function VendorDetailPanel({
                     <div>
                       <div className="text-white font-medium text-sm">{po.po_number}</div>
                       <div className="text-xs text-gray-400">
-                        {po.order_date ? new Date(po.order_date).toLocaleDateString() : "No date"}
+                        {po.order_date ? formatDate(po.order_date) : "无日期"}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">

@@ -210,10 +210,10 @@ def seed_uoms(db: Session):
     from app.models.uom import UnitOfMeasure
 
     base = [
-        ("EA", "Each", "ea", "quantity"),
-        ("KG", "Kilogram", "kg", "weight"),
-        ("M", "Meter", "m", "length"),
-        ("HR", "Hour", "hr", "time"),
+        ("EA", "个", "ea", "quantity"),
+        ("KG", "千克", "kg", "weight"),
+        ("M", "米", "m", "length"),
+        ("HR", "小时", "hr", "time"),
     ]
     base_ids = {}
     for code, name, symbol, cls in base:
@@ -226,14 +226,14 @@ def seed_uoms(db: Session):
         base_ids[code] = u.id
 
     derived = [
-        ("G", "Gram", "g", "weight", "KG", Decimal("0.001")),
-        ("LB", "Pound", "lb", "weight", "KG", Decimal("0.453592")),
-        ("OZ", "Ounce", "oz", "weight", "KG", Decimal("0.0283495")),
-        ("CM", "Centimeter", "cm", "length", "M", Decimal("0.01")),
-        ("MM", "Millimeter", "mm", "length", "M", Decimal("0.001")),
-        ("FT", "Foot", "ft", "length", "M", Decimal("0.3048")),
-        ("IN", "Inch", "in", "length", "M", Decimal("0.0254")),
-        ("MIN", "Minute", "min", "time", "HR", Decimal("0.01666667")),
+        ("G", "克", "g", "weight", "KG", Decimal("0.001")),
+        ("LB", "磅", "lb", "weight", "KG", Decimal("0.453592")),
+        ("OZ", "盎司", "oz", "weight", "KG", Decimal("0.0283495")),
+        ("CM", "厘米", "cm", "length", "M", Decimal("0.01")),
+        ("MM", "毫米", "mm", "length", "M", Decimal("0.001")),
+        ("FT", "英尺", "ft", "length", "M", Decimal("0.3048")),
+        ("IN", "英寸", "in", "length", "M", Decimal("0.0254")),
+        ("MIN", "分钟", "min", "time", "HR", Decimal("0.01666667")),
     ]
     for code, name, symbol, cls, base_code, factor in derived:
         db.add(UnitOfMeasure(
@@ -458,11 +458,11 @@ def seed_categories(db: Session):
     from app.models.item_category import ItemCategory
 
     roots = {
-        "FILAMENT": ("Filament", 1),
-        "PACKAGING": ("Packaging & Shipping", 2),
-        "HARDWARE": ("Hardware & Components", 3),
-        "FINISHED_GOODS": ("Finished Goods", 4),
-        "SERVICES": ("Services", 5),
+        "FILAMENT": ("耗材线材", 1),
+        "PACKAGING": ("包装", 2),
+        "HARDWARE": ("硬件", 3),
+        "FINISHED_GOODS": ("成品", 4),
+        "SERVICES": ("服务", 5),
     }
     root_objs = {}
     for code, (name, order) in roots.items():
@@ -472,19 +472,19 @@ def seed_categories(db: Session):
         root_objs[code] = cat
 
     children = {
-        "PLA": ("PLA Filament", "FILAMENT", 1),
-        "PETG": ("PETG Filament", "FILAMENT", 2),
-        "ABS": ("ABS Filament", "FILAMENT", 3),
-        "TPU": ("TPU Filament", "FILAMENT", 4),
-        "SPECIALTY": ("Specialty Filament", "FILAMENT", 5),
-        "BOXES": ("Shipping Boxes", "PACKAGING", 1),
-        "BAGS": ("Poly Bags", "PACKAGING", 2),
-        "LABELS": ("Labels & Tape", "PACKAGING", 3),
-        "FASTENERS": ("Fasteners", "HARDWARE", 1),
-        "INSERTS": ("Heat-Set Inserts", "HARDWARE", 2),
-        "MAGNETS": ("Magnets", "HARDWARE", 3),
-        "STANDARD_PRODUCTS": ("Standard Products", "FINISHED_GOODS", 1),
-        "CUSTOM_PRODUCTS": ("Custom Products", "FINISHED_GOODS", 2),
+        "PLA": ("PLA 线材", "FILAMENT", 1),
+        "PETG": ("PETG 线材", "FILAMENT", 2),
+        "ABS": ("ABS 线材", "FILAMENT", 3),
+        "TPU": ("TPU 线材", "FILAMENT", 4),
+        "SPECIALTY": ("特种线材", "FILAMENT", 5),
+        "BOXES": ("纸箱", "PACKAGING", 1),
+        "BAGS": ("袋类", "PACKAGING", 2),
+        "LABELS": ("标签胶带", "PACKAGING", 3),
+        "FASTENERS": ("紧固件", "HARDWARE", 1),
+        "INSERTS": ("热熔螺母", "HARDWARE", 2),
+        "MAGNETS": ("磁铁", "HARDWARE", 3),
+        "STANDARD_PRODUCTS": ("标准产品", "FINISHED_GOODS", 1),
+        "CUSTOM_PRODUCTS": ("定制产品", "FINISHED_GOODS", 2),
     }
     child_objs = {}
     for code, (name, parent_code, order) in children.items():

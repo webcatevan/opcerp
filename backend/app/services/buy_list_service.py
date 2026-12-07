@@ -43,6 +43,7 @@ from sqlalchemy.orm import Session
 
 from app.models.production_order import ProductionOrder
 from app.models.product import Product
+from app.models.product_source import ProductSource
 from app.models.sales_order import SalesOrder, SalesOrderLine
 from app.models.vendor import Vendor
 from app.schemas.buy_list import (
@@ -57,6 +58,33 @@ from app.services.supply_netting import get_projected_available, get_projected_a
 from app.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+
+def _pick_preferred_sources(
+    db: Session, product_ids: List[int]
+) -> Dict[int, ProductSource]:
+    """One active source per product: preferred first, else lowest display_order."""
+    if not product_ids:
+        return {}
+    rows = (
+        db.query(ProductSource)
+        .filter(
+            ProductSource.product_id.in_(product_ids),
+            ProductSource.is_active.is_(True),
+        )
+        .order_by(
+            ProductSource.product_id,
+            ProductSource.is_preferred.desc(),
+            ProductSource.display_order,
+            ProductSource.id,
+        )
+        .all()
+    )
+    picked: Dict[int, ProductSource] = {}
+    for row in rows:
+        if row.product_id not in picked:
+            picked[row.product_id] = row
+    return picked
 
 # Sales order statuses that represent open/active demand.
 # Cancelled, completed, delivered, and shipped orders are not outstanding demand.
@@ -278,12 +306,18 @@ def get_buy_list(
         for p in db.query(Product).filter(Product.id.in_(product_ids)).all()
     }
 
-    # Vendor name lookup (only preferred_vendor_ids that appear)
+    # Preferred Taobao / shop listings (also may supply vendor_id when product has none)
+    preferred_sources = _pick_preferred_sources(db, product_ids)
+
+    # Vendor name lookup (preferred_vendor_id or preferred source vendor)
     vendor_ids = {
         p.preferred_vendor_id
         for p in products.values()
         if p.preferred_vendor_id
     }
+    for src in preferred_sources.values():
+        if src.vendor_id:
+            vendor_ids.add(src.vendor_id)
     vendors: Dict[int, Vendor] = {}
     if vendor_ids:
         vendors = {
@@ -351,17 +385,29 @@ def get_buy_list(
         min_oq = Decimal(str(product.min_order_qty or 0))
         suggested_qty = max(net_shortage, min_oq) if min_oq > Decimal("0") else net_shortage
 
-        # Vendor filter
-        pref_vendor_id = product.preferred_vendor_id
+        source = preferred_sources.get(pid)
+
+        # Vendor: product preferred, else preferred source's vendor
+        pref_vendor_id = product.preferred_vendor_id or (
+            source.vendor_id if source else None
+        )
         if vendor_id is not None and pref_vendor_id != vendor_id:
             continue
         pref_vendor_name: Optional[str] = None
         if pref_vendor_id and pref_vendor_id in vendors:
             pref_vendor_name = vendors[pref_vendor_id].name
+        elif source and source.shop_name and not pref_vendor_name:
+            pref_vendor_name = source.shop_name
 
-        # Cost per STOCK unit: suggested_qty is in the product's stock unit, so
-        # use the shared cost-basis rule.
-        unit_cost = cost_per_stock_unit(product) or Decimal("0")
+        # Cost: prefer listing reference price, else stock-unit cost basis
+        source_cost = (
+            Decimal(str(source.unit_cost))
+            if source and source.unit_cost is not None
+            else None
+        )
+        unit_cost = source_cost if source_cost is not None else (
+            cost_per_stock_unit(product) or Decimal("0")
+        )
 
         est_buy_value = suggested_qty * unit_cost
         total_buy_value += est_buy_value
@@ -403,6 +449,11 @@ def get_buy_list(
                 preferred_vendor_name=pref_vendor_name,
                 unit_cost=unit_cost,
                 estimated_buy_value=est_buy_value,
+                preferred_source_id=source.id if source else None,
+                preferred_source_channel=source.channel if source else None,
+                preferred_source_shop_name=source.shop_name if source else None,
+                preferred_source_url=source.product_url if source else None,
+                preferred_source_unit_cost=source_cost,
                 earliest_need=comp_demand.earliest_need,
                 incoming_details=incoming_details,
             )

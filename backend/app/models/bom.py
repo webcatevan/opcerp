@@ -35,6 +35,12 @@ class BOM(Base):
     # Notes
     notes = Column(Text, nullable=True)
 
+    # Routing sync (one-way: routing -> BOM lines). NULL = independent BOM,
+    # lines are edited by hand. Set = lines are generated from that routing.
+    routing_id = Column(Integer, ForeignKey("routings.id", ondelete="SET NULL"), nullable=True, index=True)
+    routing_synced_at = Column(DateTime, nullable=True)
+    routing_sync_error = Column(Text, nullable=True)
+
     # Metadata
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 

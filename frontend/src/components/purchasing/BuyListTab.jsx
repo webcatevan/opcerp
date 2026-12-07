@@ -1,19 +1,22 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
+import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useLocale } from "../../contexts/LocaleContext";
 
 /**
  * BuyListTab — consolidated buy list (HARD-7, Layer 1 live view).
  *
  * Answers "across ALL open demand, what do I buy, how much, by when?"
  *
- * Per-row "Create PO" navigates to /admin/purchasing?create_po=true&product_id=X&quantity=Y
- * so the existing POCreateModal pre-fills vendor + suggested qty without
- * any modification to purchase_order_service (human commits the PO).
+ * Per-row "Create PO" navigates with product / qty / preferred vendor / unit cost
+ * so POCreateModal pre-fills without extra API calls.
  */
 export default function BuyListTab() {
   const api = useApi();
   const navigate = useNavigate();
+  const formatMoney = useFormatCurrency();
+  const { locale } = useLocale();
 
   const [buyList, setBuyList] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -27,7 +30,7 @@ export default function BuyListTab() {
       const data = await api.get("/api/v1/buy-list");
       setBuyList(data);
     } catch (err) {
-      setError(err.message || "Failed to load buy list");
+      setError(err.message || "加载采购清单失败");
     } finally {
       setLoading(false);
     }
@@ -50,31 +53,32 @@ export default function BuyListTab() {
   };
 
   const handleCreatePO = (item) => {
-    // Navigate to the Purchasing page with URL params that pre-fill POCreateModal.
-    // This reuses the existing create_po param flow already in AdminPurchasing.jsx.
     const params = new URLSearchParams({
       tab: "orders",
       create_po: "true",
       product_id: String(item.product_id),
       quantity: String(item.suggested_qty),
     });
+    if (item.preferred_vendor_id) {
+      params.set("vendor_id", String(item.preferred_vendor_id));
+    }
+    if (item.unit_cost != null && item.unit_cost !== "") {
+      params.set("unit_cost", String(item.unit_cost));
+    }
     navigate(`/admin/purchasing?${params.toString()}`);
   };
 
   const formatQty = (qty) => {
     const n = parseFloat(qty);
-    if (Number.isInteger(n)) return n.toLocaleString();
-    return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    if (Number.isInteger(n)) return n.toLocaleString(locale);
+    return n.toLocaleString(locale, { maximumFractionDigits: 2 });
   };
 
-  const formatCurrency = (val) => {
-    const n = parseFloat(val);
-    return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
-  };
+  const formatCurrency = (val) => formatMoney(val);
 
   const formatDate = (d) => {
     if (!d) return "—";
-    return new Date(d).toLocaleDateString("en-US", {
+    return new Date(d).toLocaleDateString(locale || "zh-CN", {
       month: "short",
       day: "numeric",
     });
@@ -91,13 +95,13 @@ export default function BuyListTab() {
   if (error) {
     return (
       <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 text-red-400">
-        <p className="font-semibold mb-1">Failed to load buy list</p>
+        <p className="font-semibold mb-1">加载采购清单失败</p>
         <p className="text-sm">{error}</p>
         <button
           onClick={fetchBuyList}
           className="mt-3 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/40 rounded text-sm"
         >
-          Retry
+          重试
         </button>
       </div>
     );
@@ -115,25 +119,25 @@ export default function BuyListTab() {
           <div className="text-3xl font-bold text-red-400">
             {summary.components_short}
           </div>
-          <div className="text-sm text-gray-400 mt-1">Components Short</div>
+          <div className="text-sm text-gray-400 mt-1">缺料物料数</div>
         </div>
         <div className="bg-orange-500/10 border border-orange-500/30 rounded-xl p-4">
           <div className="text-2xl font-bold text-orange-400">
             {formatCurrency(summary.total_estimated_buy_value)}
           </div>
-          <div className="text-sm text-gray-400 mt-1">Est. Buy Value</div>
+          <div className="text-sm text-gray-400 mt-1">预估采购额</div>
         </div>
         <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4">
           <div className="text-3xl font-bold text-blue-400">
             {summary.open_sales_orders_included}
           </div>
-          <div className="text-sm text-gray-400 mt-1">Open Sales Orders</div>
+          <div className="text-sm text-gray-400 mt-1">关联销售订单</div>
         </div>
         <div className="bg-purple-500/10 border border-purple-500/30 rounded-xl p-4">
           <div className="text-3xl font-bold text-purple-400">
             {summary.open_production_orders_included}
           </div>
-          <div className="text-sm text-gray-400 mt-1">Open Work Orders</div>
+          <div className="text-sm text-gray-400 mt-1">关联生产订单</div>
         </div>
       </div>
 
@@ -154,12 +158,8 @@ export default function BuyListTab() {
             />
           </svg>
           <p className="text-yellow-300 text-sm">
-            <strong>
-              {formatQty(summary.draft_incoming_qty)} units
-            </strong>{" "}
-            of incoming supply shown below are on <strong>draft</strong> POs
-            — uncommitted. Rows marked "(draft)" in the Incoming column may
-            still be short if those POs are not placed.
+            下方在途量中有 <strong>{formatQty(summary.draft_incoming_qty)}</strong>{" "}
+            来自<strong>草稿</strong>采购单（尚未下单）。若这些草稿未确认，对应行仍可能缺料。
           </p>
         </div>
       )}
@@ -181,16 +181,16 @@ export default function BuyListTab() {
             />
           </svg>
           <h3 className="text-lg font-semibold text-white mb-2">
-            All components covered
+            当前无短缺
           </h3>
           <p className="text-gray-400 text-sm">
-            No shortages detected across open sales and production orders.
+            打开的销售订单与生产订单所需物料均可覆盖。
           </p>
           <button
             onClick={fetchBuyList}
             className="mt-4 px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded text-sm text-gray-300"
           >
-            Refresh
+            刷新
           </button>
         </div>
       )}
@@ -200,7 +200,7 @@ export default function BuyListTab() {
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between p-4 border-b border-gray-800">
             <h3 className="text-sm font-semibold text-white">
-              Components to Buy ({items.length})
+              待采购物料（{items.length}）
             </h3>
             <button
               onClick={fetchBuyList}
@@ -219,7 +219,7 @@ export default function BuyListTab() {
                   d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                 />
               </svg>
-              Refresh
+              刷新
             </button>
           </div>
 
@@ -228,27 +228,15 @@ export default function BuyListTab() {
               <thead>
                 <tr className="text-left text-gray-400 border-b border-gray-800">
                   <th className="px-4 py-3 font-medium w-6" />
-                  <th className="px-4 py-3 font-medium">Component</th>
-                  <th className="px-4 py-3 font-medium text-right">
-                    Gross Demand
-                  </th>
-                  <th className="px-4 py-3 font-medium text-right">
-                    On Hand
-                  </th>
-                  <th className="px-4 py-3 font-medium text-right">
-                    Incoming
-                  </th>
-                  <th className="px-4 py-3 font-medium text-right">
-                    Net Short
-                  </th>
-                  <th className="px-4 py-3 font-medium text-right">
-                    Suggest Qty
-                  </th>
-                  <th className="px-4 py-3 font-medium">Vendor</th>
-                  <th className="px-4 py-3 font-medium text-right">
-                    Est. Value
-                  </th>
-                  <th className="px-4 py-3 font-medium">Need By</th>
+                  <th className="px-4 py-3 font-medium">物料</th>
+                  <th className="px-4 py-3 font-medium text-right">毛需求</th>
+                  <th className="px-4 py-3 font-medium text-right">库存</th>
+                  <th className="px-4 py-3 font-medium text-right">在途</th>
+                  <th className="px-4 py-3 font-medium text-right">净短缺</th>
+                  <th className="px-4 py-3 font-medium text-right">建议量</th>
+                  <th className="px-4 py-3 font-medium">供应商/来源</th>
+                  <th className="px-4 py-3 font-medium text-right">预估金额</th>
+                  <th className="px-4 py-3 font-medium">需用日</th>
                   <th className="px-4 py-3 font-medium" />
                 </tr>
               </thead>
@@ -350,17 +338,29 @@ export default function BuyListTab() {
                           </span>
                         </td>
 
-                        {/* Vendor */}
+                        {/* Vendor / source */}
                         <td className="px-4 py-3">
-                          {item.preferred_vendor_name ? (
-                            <span className="text-gray-300">
-                              {item.preferred_vendor_name}
-                            </span>
-                          ) : (
-                            <span className="text-gray-600 italic text-xs">
-                              No vendor
-                            </span>
-                          )}
+                          <div className="space-y-1 min-w-[8rem]">
+                            {item.preferred_vendor_name || item.preferred_source_shop_name ? (
+                              <span className="text-gray-300 block truncate">
+                                {item.preferred_vendor_name || item.preferred_source_shop_name}
+                              </span>
+                            ) : (
+                              <span className="text-gray-600 italic text-xs">无供应商</span>
+                            )}
+                            {item.preferred_source_url && (
+                              <a
+                                href={item.preferred_source_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs text-blue-400 hover:underline block"
+                                data-zh-skip
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                打开采购链接
+                              </a>
+                            )}
+                          </div>
                         </td>
 
                         {/* Estimated value */}
@@ -378,9 +378,9 @@ export default function BuyListTab() {
                           <button
                             onClick={() => handleCreatePO(item)}
                             className="px-2.5 py-1 bg-blue-600/80 hover:bg-blue-600 rounded text-white text-xs font-medium whitespace-nowrap"
-                            title={`Create PO for ${item.sku} — ${formatQty(item.suggested_qty)} ${item.unit}${item.preferred_vendor_name ? " from " + item.preferred_vendor_name : ""}`}
+                            title={`为 ${item.sku} 建采购单 — ${formatQty(item.suggested_qty)} ${item.unit}${item.preferred_vendor_name ? " · " + item.preferred_vendor_name : ""}`}
                           >
-                            + Create PO
+                            + 建采购单
                           </button>
                         </td>
                       </tr>

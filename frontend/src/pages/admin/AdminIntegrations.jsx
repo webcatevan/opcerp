@@ -64,6 +64,9 @@ export default function AdminIntegrations() {
   useEffect(() => {
     refreshAiStatus();
     refreshBambuddyStatus();
+    const onAiChanged = () => refreshAiStatus();
+    window.addEventListener("filaops-ai-settings-changed", onAiChanged);
+    return () => window.removeEventListener("filaops-ai-settings-changed", onAiChanged);
   }, [refreshAiStatus, refreshBambuddyStatus]);
 
   return (
@@ -71,8 +74,8 @@ export default function AdminIntegrations() {
       <Header />
 
       <IntegrationCard
-        title="AI Assistant"
-        description="Configure AI-powered features like invoice parsing. API keys are encrypted at rest."
+        title="AI 助手"
+        description="配置 AI 功能（如发票识别）。API 密钥会加密存储。"
         status={aiStatus}
         testId="integration-card-ai"
       >
@@ -83,8 +86,8 @@ export default function AdminIntegrations() {
         title="Bambuddy"
         description={
           bambuddyAvailable
-            ? "Connect the managed Bambuddy service to FilaOps printer operations."
-            : "Bambu printer support is included with FilaOps PRO."
+            ? "将托管的 Bambuddy 服务连接到打印机作业。"
+            : "Bambu 打印机支持包含在 PRO 版本中。"
         }
         status={bambuddyStatus}
         testId="integration-card-bambuddy"
@@ -92,26 +95,25 @@ export default function AdminIntegrations() {
         {bambuddyAvailable ? (
           <div className="bg-gray-900/40 border border-gray-700/60 rounded-md p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-gray-400">
-              Configure the Bambuddy URL, API key, printer sync, and machine view.
+              配置 Bambuddy 地址、API 密钥、打印机同步和设备视图。
             </p>
             <Link
               to="/admin/bambuddy"
               className="inline-flex justify-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium whitespace-nowrap"
             >
-              Open Bambuddy
+              打开 Bambuddy
             </Link>
           </div>
         ) : (
           <div className="bg-gray-900/40 border border-gray-700/60 rounded-md p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-gray-400">
-              Activate PRO to start Bambuddy, connect its API key, and link Bambu
-              machines to existing FilaOps printers.
+              开通 PRO 后可启用 Bambuddy，连接 API 密钥，并把 Bambu 设备关联到现有打印机。
             </p>
             <Link
               to="/admin/license"
               className="inline-flex justify-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium whitespace-nowrap"
             >
-              Upgrade to PRO
+              升级到 PRO
             </Link>
           </div>
         )}
@@ -119,32 +121,32 @@ export default function AdminIntegrations() {
 
       <IntegrationCard
         title="Shopify"
-        description="Sync orders, inventory, and customers with your Shopify store."
+        description="与 Shopify 店铺同步订单、库存和客户。"
         status="not_configured"
         testId="integration-card-shopify"
       >
         <ComingSoonBody
-          headline="Coming in a future update."
+          headline="将在后续版本提供。"
           bullets={[
-            "Pull paid Shopify orders into FilaOps as production orders",
-            "Push inventory levels back to Shopify when items are produced",
-            "Map Shopify customers to FilaOps customer records",
+            "将已付款的 Shopify 订单导入为生产订单",
+            "生产完成后把库存数量回写到 Shopify",
+            "将 Shopify 客户映射到本系统客户档案",
           ]}
         />
       </IntegrationCard>
 
       <IntegrationCard
         title="QuickBooks Online"
-        description="Sync invoices, payments, and chart of accounts."
+        description="同步发票、收款和会计科目。"
         status="not_configured"
         testId="integration-card-qbo"
       >
         <ComingSoonBody
-          headline="Coming in a future update."
+          headline="将在后续版本提供。"
           bullets={[
-            "Push FilaOps invoices to QuickBooks Online",
-            "Reconcile QuickBooks payments back to FilaOps invoices",
-            "Map FilaOps GL accounts to your QuickBooks chart of accounts",
+            "将本系统发票推送到 QuickBooks Online",
+            "把 QuickBooks 收款核销回本系统发票",
+            "将本系统会计科目映射到 QuickBooks 科目表",
           ]}
         />
       </IntegrationCard>
@@ -156,11 +158,10 @@ function Header() {
   return (
     <div>
       <h1 className="text-2xl font-bold text-white">
-        Integrations &amp; Connections
+        集成与连接
       </h1>
       <p className="text-gray-400 mt-1">
-        Connect FilaOps to outside services. Each integration stores its
-        credentials encrypted at rest.
+        将系统连接到外部服务。各集成的凭据都会加密存储。
       </p>
     </div>
   );
@@ -203,23 +204,23 @@ export function IntegrationCard({
 function StatusBadge({ status }) {
   const variants = {
     configured: {
-      label: "Configured",
+      label: "已配置",
       classes: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
     },
     not_configured: {
-      label: "Not configured",
+      label: "未配置",
       classes: "bg-gray-500/15 text-gray-300 border-gray-500/30",
     },
     error: {
-      label: "Error",
+      label: "错误",
       classes: "bg-red-500/15 text-red-300 border-red-500/30",
     },
     loading: {
-      label: "Loading…",
+      label: "加载中…",
       classes: "bg-gray-500/15 text-gray-400 border-gray-500/30",
     },
     locked: {
-      label: "PRO feature",
+      label: "PRO 功能",
       classes: "bg-blue-500/15 text-blue-300 border-blue-500/30",
     },
   };
@@ -227,7 +228,7 @@ function StatusBadge({ status }) {
   return (
     <span
       role="status"
-      aria-label={`Status: ${v.label}`}
+      aria-label={`状态：${v.label}`}
       className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${v.classes}`}
     >
       {v.label}

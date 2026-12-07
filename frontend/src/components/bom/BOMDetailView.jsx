@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { API_URL } from "../../config/api.js";
 import { useToast } from "../Toast";
 import Modal from "../Modal";
 import PurchaseRequestModal from "./PurchaseRequestModal";
@@ -28,12 +29,135 @@ export default function BOMDetailView({
   });
 
   const bomLines = useBOMLines({ bom, toast, onUpdate });
+  const addLineRef = useRef(null);
+
+  // One-way routing sync: when linked, lines are derived from the routing
+  // and can only be changed through the routing editor below.
+  const isSynced = !!bom.routing_id;
+  const [productRoutings, setProductRoutings] = useState([]);
+  const [syncSaving, setSyncSaving] = useState(false);
+
+  async function loadProductRoutings() {
+    try {
+      const res = await fetch(
+        `${API_URL}/api/v1/routings?product_id=${bom.product_id}`,
+        { credentials: "include" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setProductRoutings((data || []).filter((r) => !r.is_template));
+      }
+    } catch {
+      // Non-critical: the selector just stays empty
+    }
+  }
+
+  async function saveRoutingLink(routingId) {
+    setSyncSaving(true);
+    try {
+      const res = await fetch(`${API_URL}/api/v1/admin/bom/${bom.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ routing_id: routingId }),
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        toast.error(`更新工艺路线同步失败：${errorData.detail || res.status}`);
+        return;
+      }
+      const updated = await res.json();
+      if (updated.routing_sync_error) {
+        toast.error(`同步失败：${updated.routing_sync_error}`);
+      } else {
+        toast.success(routingId ? "已开启工艺路线同步" : "已取消工艺路线同步");
+      }
+      onUpdate?.();
+    } catch (err) {
+      toast.error(`更新工艺路线同步失败：${err.message || "网络错误"}`);
+    } finally {
+      setSyncSaving(false);
+    }
+  }
+
+  function handleSyncToggle(checked) {
+    if (checked) {
+      const target = productRoutings[0];
+      if (!target) return;
+      if (
+        bomLines.lines.length > 0 &&
+        !window.confirm(
+          "开启同步后，物料清单会被所选工艺路线的物料整体替换，不在工艺路线中的现有物料行将被删除。确定继续吗？"
+        )
+      ) {
+        return;
+      }
+      saveRoutingLink(target.id);
+    } else {
+      if (
+        !window.confirm("取消同步后，物料清单恢复为可手动编辑，当前物料行会保留。确定吗？")
+      ) {
+        return;
+      }
+      saveRoutingLink(null);
+    }
+  }
+
+  function handleRoutingSelect(nextValue) {
+    const nextId = Number(nextValue);
+    if (!nextId || nextId === bom.routing_id) return;
+    if (
+      !window.confirm("切换工艺路线后，物料清单会按新工艺路线重新生成。确定继续吗？")
+    ) {
+      return;
+    }
+    saveRoutingLink(nextId);
+  }
+
+  async function handleResync() {
+    setSyncSaving(true);
+    try {
+      const res = await fetch(`${API_URL}/api/v1/admin/bom/${bom.id}/sync-routing`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        toast.error(`重新同步失败：${errorData.detail || res.status}`);
+        return;
+      }
+      const updated = await res.json();
+      if (updated.routing_sync_error) {
+        toast.error(`同步失败：${updated.routing_sync_error}`);
+      } else {
+        toast.success("已重新同步");
+      }
+      onUpdate?.();
+    } catch (err) {
+      toast.error(`重新同步失败：${err.message || "网络错误"}`);
+    } finally {
+      setSyncSaving(false);
+    }
+  }
+
+  // Called by the embedded routing editor after a persisted change.
+  function handleRoutingChanged() {
+    loadProductRoutings();
+    if (isSynced) onUpdate?.();
+  }
 
   // Fetch BOM line data on mount
   useEffect(() => {
     bomLines.fetchInitialLineData();
+    loadProductRoutings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bom.id, bom.product_id]);
+
+  useEffect(() => {
+    if (bomLines.showAddLine) {
+      addLineRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [bomLines.showAddLine]);
 
   return (
     <div className="space-y-6">
@@ -56,13 +180,26 @@ export default function BOMDetailView({
           </span>
         </div>
         <div>
+          {isSynced && routingData.routing ? (
+            // Synced: the routing total already includes the materials, so show it alone.
+            <>
+              <span className="text-gray-400">Total Cost:</span>
+              <span className="text-white ml-2">
+                ${routingData.laborCost.toFixed(2)}
+              </span>
+              <span className="text-gray-500 text-xs ml-2">Labor + materials from routing</span>
+            </>
+          ) : (
+            <>
           <span className="text-gray-400">
             {routingData.routing ? "Material Cost:" : "Total Cost:"}
           </span>
           <span className="text-white ml-2">
             ${parseFloat(bom.total_cost || 0).toFixed(2)}
           </span>
-          {routingData.routing && (
+          </>
+          )}
+          {!isSynced && routingData.routing && (
             <>
               <span className="text-gray-400 ml-4">+ Labor:</span>
               <span className="text-amber-400 ml-1">
@@ -90,18 +227,87 @@ export default function BOMDetailView({
         </div>
       </div>
 
+      {/* Routing sync */}
+      <div className="rounded-lg border border-gray-700 bg-gray-800/40 p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2 text-sm text-white cursor-pointer select-none">
+            <input
+              type="checkbox"
+              className="w-4 h-4"
+              checked={isSynced}
+              disabled={syncSaving || (!isSynced && productRoutings.length === 0)}
+              onChange={(e) => handleSyncToggle(e.target.checked)}
+            />
+            Sync from routing
+          </label>
+          {isSynced && (
+            <>
+              <select
+                value={bom.routing_id}
+                disabled={syncSaving}
+                onChange={(e) => handleRoutingSelect(e.target.value)}
+                className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
+                aria-label="Select routing"
+              >
+                {!productRoutings.some((r) => r.id === bom.routing_id) && (
+                  <option value={bom.routing_id}>{`#${bom.routing_id} (inactive)`}</option>
+                )}
+                {productRoutings.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {`${r.code}${r.name ? ` - ${r.name}` : ""} (v${r.version})`}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleResync}
+                disabled={syncSaving}
+                className="px-3 py-1.5 bg-gray-700 text-white rounded-lg text-sm hover:bg-gray-600 disabled:opacity-50"
+              >
+                Resync
+              </button>
+            </>
+          )}
+        </div>
+        {!isSynced && productRoutings.length === 0 && (
+          <p className="text-xs text-gray-400">
+            No routing for this product yet. Create one in Manufacturing Operations below first.
+          </p>
+        )}
+        {isSynced && (
+          <p className="text-xs text-gray-400">
+            Materials are generated from the selected routing. Add, edit or delete materials in Manufacturing Operations below.
+          </p>
+        )}
+        {isSynced && bom.routing_synced_at && (
+          <p className="text-xs text-gray-500">
+            Last synced: {new Date(bom.routing_synced_at).toLocaleString()}
+          </p>
+        )}
+        {bom.routing_sync_error && (
+          <div className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded p-2 space-y-1">
+            <p>
+              <strong>Sync failed:</strong> {bom.routing_sync_error}
+            </p>
+            <p>Lines stay as they were until the routing is fixed.</p>
+          </div>
+        )}
+      </div>
+
       {/* Cost Rollup Display */}
       <BOMCostRollupCard costRollup={bomLines.costRollup} />
 
       {/* Actions */}
       <div className="flex gap-2 flex-wrap">
-        <button
-          onClick={() => bomLines.setShowAddLine(true)}
-          disabled={bomLines.loading}
-          className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
-        >
-          Add Component
-        </button>
+        {!isSynced && (
+          <button
+            onClick={() => bomLines.setShowAddLine(true)}
+            disabled={bomLines.loading}
+            className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
+          >
+            Add Component
+          </button>
+        )}
         <button
           onClick={bomLines.fetchExploded}
           disabled={bomLines.loading}
@@ -143,8 +349,24 @@ export default function BOMDetailView({
         </button>
       </div>
 
+      {/* Add Line Form — kept next to the button. It used to render below the
+          routing editor, so on a short screen the click looked like it did nothing. */}
+      {bomLines.showAddLine && (
+        <div ref={addLineRef}>
+          <BOMAddLineForm
+            newLine={bomLines.newLine}
+            setNewLine={bomLines.setNewLine}
+            products={bomLines.products}
+            uoms={bomLines.uoms}
+            loading={bomLines.loading}
+            onAddLine={bomLines.handleAddLine}
+            onCancel={() => bomLines.setShowAddLine(false)}
+          />
+        </div>
+      )}
+
       {/* Routing Materials Precedence Warning */}
-      {routingData.routing && Object.values(routingData.operationMaterials).flat().length > 0 && (
+      {!isSynced && routingData.routing && Object.values(routingData.operationMaterials).flat().length > 0 && (
         <div className="bg-gradient-to-r from-amber-600/10 to-orange-600/10 border border-amber-500/30 rounded-lg p-4 mb-4">
           <div className="flex items-start gap-3">
             <svg
@@ -183,28 +405,19 @@ export default function BOMDetailView({
         uoms={bomLines.uoms}
         onUpdateLine={bomLines.handleUpdateLine}
         onDeleteLine={bomLines.handleDeleteLine}
+        readOnly={isSynced}
       />
 
-      {/* Manufacturing Operations — embedded routing editor */}
+      {/* Manufacturing Operations — embedded routing editor.
+          Shows the routing this BOM is synced from, not just the product's default one. */}
       <RoutingEditorContent
         productId={bom.product_id}
+        routingId={bom.routing_id ?? null}
         isActive={true}
         embedded={true}
         onRoutingDataChange={setRoutingData}
+        onRoutingChanged={handleRoutingChanged}
       />
-
-      {/* Add Line Form */}
-      {bomLines.showAddLine && (
-        <BOMAddLineForm
-          newLine={bomLines.newLine}
-          setNewLine={bomLines.setNewLine}
-          products={bomLines.products}
-          uoms={bomLines.uoms}
-          loading={bomLines.loading}
-          onAddLine={bomLines.handleAddLine}
-          onCancel={() => bomLines.setShowAddLine(false)}
-        />
-      )}
 
       <div className="flex justify-end pt-4 border-t border-gray-800">
         <button

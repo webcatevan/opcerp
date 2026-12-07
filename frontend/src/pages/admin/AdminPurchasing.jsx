@@ -23,6 +23,7 @@ export default function AdminPurchasing() {
 
   // Initial items for PO modal (from URL params)
   const [initialItemsForPO, setInitialItemsForPO] = useState([]);
+  const [preselectedVendorId, setPreselectedVendorId] = useState(null);
 
   // Track if we've already processed the create_po URL param
   const createPOProcessedRef = useRef(false);
@@ -64,11 +65,13 @@ export default function AdminPurchasing() {
   const [trendPeriod, setTrendPeriod] = useState("MTD");
   const [trendLoading, setTrendLoading] = useState(false);
 
-  // Handle create_po URL param - auto-open PO modal with pre-filled item
+  // Handle create_po URL param - auto-open PO modal with pre-filled item + vendor
   useEffect(() => {
     const createPO = searchParams.get("create_po");
     const productId = searchParams.get("product_id");
     const quantity = searchParams.get("quantity");
+    const vendorIdParam = searchParams.get("vendor_id");
+    const unitCostParam = searchParams.get("unit_cost");
 
     // Only process if we have the create_po flag and product_id
     if (createPO !== "true" || !productId) {
@@ -90,11 +93,20 @@ export default function AdminPurchasing() {
     // Mark as processed BEFORE doing anything else
     createPOProcessedRef.current = true;
 
+    const vendorId = vendorIdParam ? parseInt(vendorIdParam, 10) : null;
+    if (vendorId && !Number.isNaN(vendorId)) {
+      setPreselectedVendorId(vendorId);
+    } else {
+      setPreselectedVendorId(null);
+    }
+
     // Find the product in the products list
     const product = products.find(p => String(p.id) === String(productId));
+    const costFromUrl = unitCostParam != null && unitCostParam !== ""
+      ? parseFloat(unitCostParam)
+      : null;
 
     if (product) {
-
       // Build initial items for the PO modal
       const initialItems = [{
         id: product.id,
@@ -102,7 +114,9 @@ export default function AdminPurchasing() {
         name: product.name,
         unit: product.unit || "EA",
         shortfall: quantity ? parseFloat(quantity) : 1,
-        last_cost: product.last_cost || product.cost || 0,
+        last_cost: (costFromUrl != null && !Number.isNaN(costFromUrl))
+          ? costFromUrl
+          : (product.last_cost || product.cost || 0),
       }];
 
       setInitialItemsForPO(initialItems);
@@ -112,10 +126,10 @@ export default function AdminPurchasing() {
       // Ensure we're on the orders tab
       setActiveTab("orders");
 
-      toast.info(`Creating PO for ${product.sku}`);
+      toast.info(`正在为 ${product.sku} 创建采购单`);
     } else {
       console.warn(`[AdminPurchasing] Product ID ${productId} not found in products list`);
-      toast.warning(`Product not found. Opening empty PO form.`);
+      toast.warning(`未找到物料，已打开空白采购单`);
 
       // Still open the modal but without pre-filled data
       setSelectedPO(null);
@@ -128,6 +142,8 @@ export default function AdminPurchasing() {
     newParams.delete("create_po");
     newParams.delete("product_id");
     newParams.delete("quantity");
+    newParams.delete("vendor_id");
+    newParams.delete("unit_cost");
     setSearchParams(newParams, { replace: true });
   }, [searchParams, products, setSearchParams, toast]);
 
@@ -475,6 +491,7 @@ export default function AdminPurchasing() {
 
     // Set initial items and open PO modal
     setInitialItemsForPO(initialItems);
+    setPreselectedVendorId(vendorGroup.vendorId || null);
     setSelectedPO(null);
 
     // Ensure company settings are loaded
@@ -488,7 +505,7 @@ export default function AdminPurchasing() {
     // Clear selection after creating PO
     clearLowStockSelection();
 
-    toast.info(`Creating PO for ${vendorGroup.vendorName} with ${initialItems.length} items`);
+    toast.info(`正在为 ${vendorGroup.vendorName} 创建采购单（${initialItems.length} 项）`);
   };
 
   // Handle "Create PO" from individual low-stock row
@@ -796,13 +813,13 @@ export default function AdminPurchasing() {
           }}
           onCreatePO={async () => {
             setShowVendorDetail(false);
-            // Pre-select the vendor for the new PO
             setSelectedPO(null);
+            setInitialItemsForPO([]);
+            setPreselectedVendorId(selectedVendor?.id || null);
             if (!companySettings) {
               await fetchCompanySettings();
             }
             setShowPOModal(true);
-            // TODO: POCreateModal could accept preselectedVendorId prop
           }}
           onViewPO={async (poId) => {
             setShowVendorDetail(false);
@@ -819,10 +836,12 @@ export default function AdminPurchasing() {
           products={enhancedProducts}
           companySettings={companySettings}
           initialItems={initialItemsForPO}
+          preselectedVendorId={preselectedVendorId}
           onClose={() => {
             setShowPOModal(false);
             setSelectedPO(null);
-            setInitialItemsForPO([]); // Clear initial items when closing
+            setInitialItemsForPO([]);
+            setPreselectedVendorId(null);
           }}
           onSave={handleSavePO}
           onProductsRefresh={fetchProducts}

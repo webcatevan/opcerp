@@ -81,9 +81,9 @@ class CompanySettings(Base):
     business_work_days = Column(String(20), nullable=True, default="0,1,2,3,4")  # Mon-Fri
 
     # AI Configuration (for invoice parsing, etc.)
-    # Provider: 'anthropic', 'ollama', or None (disabled)
-    ai_provider = Column(String(20), nullable=True)
-    # API key for Anthropic — encrypted at rest via Fernet+HKDF (PR-05).
+    # Provider: anthropic | ollama | deepseek | bailian | volcano | None
+    ai_provider = Column(String(40), nullable=True)
+    # API key for cloud providers — encrypted at rest via Fernet+HKDF (PR-05).
     # Stored as TEXT (no length cap) since Fernet ciphertext is ~1.5x the
     # plaintext plus ~57 bytes of overhead. Migration 081 widened this column
     # from VARCHAR(500) so longer integration secrets in PR-06+ also fit.
@@ -96,6 +96,10 @@ class CompanySettings(Base):
     # so the API and the settings page agree on it. (Migration 037's
     # server_default is older; the ORM always sends this value on insert.)
     ai_anthropic_model = Column(String(100), nullable=True, default=DEFAULT_ANTHROPIC_MODEL)
+    # OpenAI-compatible providers (DeepSeek / 百炼 / 火山): optional overrides.
+    # Empty means use the built-in default for the selected provider.
+    ai_openai_base_url = Column(String(255), nullable=True)
+    ai_openai_model = Column(String(100), nullable=True)
     # Block external AI services (force local-only for data privacy)
     external_ai_blocked = Column(Boolean, nullable=False, default=False)
 

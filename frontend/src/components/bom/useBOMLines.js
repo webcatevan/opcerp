@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api.js";
 
 /**
@@ -7,6 +7,12 @@ import { API_URL } from "../../config/api.js";
  */
 export default function useBOMLines({ bom, toast, onUpdate }) {
   const [lines, setLines] = useState(bom.lines || []);
+
+  // The parent refetches the BOM after changes (and after a routing sync
+  // regenerates the lines), so take the lines from the latest bom prop.
+  useEffect(() => {
+    setLines(bom.lines || []);
+  }, [bom]);
   const [loading, setLoading] = useState(false);
   const [editingLine, setEditingLine] = useState(null);
   const [newLine, setNewLine] = useState({

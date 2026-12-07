@@ -10,38 +10,34 @@ import {
 } from "../../utils/validation";
 import { RequiredIndicator } from "../ErrorMessage";
 
+function categoryToForm(category) {
+  if (!category) {
+    return {
+      code: "",
+      name: "",
+      description: "",
+      parent_id: null,
+      sort_order: 0,
+      is_active: true,
+    };
+  }
+  return {
+    code: category.code || "",
+    name: category.name || "",
+    description: category.description || "",
+    parent_id: category.parent_id ?? null,
+    sort_order: category.sort_order ?? 0,
+    is_active: category.is_active !== false,
+  };
+}
+
 export default function CategoryModal({ category, categories, onSave, onClose }) {
-  const [formData, setFormData] = useState({
-    code: "",
-    name: "",
-    description: "",
-    parent_id: null,
-    sort_order: 0,
-    is_active: true,
-  });
+  const [formData, setFormData] = useState(() => categoryToForm(category));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (category) {
-      setFormData({
-        code: category.code || "",
-        name: category.name || "",
-        description: category.description || "",
-        parent_id: category.parent_id || null,
-        sort_order: category.sort_order || 0,
-        is_active: category.is_active !== false,
-      });
-    } else {
-      setFormData({
-        code: "",
-        name: "",
-        description: "",
-        parent_id: null,
-        sort_order: 0,
-        is_active: true,
-      });
-    }
+    setFormData(categoryToForm(category));
     setErrors({});
   }, [category]);
 
@@ -84,11 +80,33 @@ export default function CategoryModal({ category, categories, onSave, onClose })
     }
   };
 
-  // Filter categories to exclude self and children (for parent dropdown)
-  const availableParents = categories.filter((c) => {
-    if (category && c.id === category.id) return false;
-    return c.is_active;
-  });
+  // Parent options: active categories, excluding self and descendants
+  // (a category cannot be its own ancestor).
+  const blockedIds = (() => {
+    if (!category?.id) return new Set();
+    const byParent = new Map();
+    for (const c of categories) {
+      const pid = c.parent_id ?? null;
+      if (!byParent.has(pid)) byParent.set(pid, []);
+      byParent.get(pid).push(c.id);
+    }
+    const blocked = new Set([category.id]);
+    const stack = [category.id];
+    while (stack.length) {
+      const id = stack.pop();
+      for (const childId of byParent.get(id) || []) {
+        if (!blocked.has(childId)) {
+          blocked.add(childId);
+          stack.push(childId);
+        }
+      }
+    }
+    return blocked;
+  })();
+
+  const availableParents = categories.filter(
+    (c) => c.is_active && !blockedIds.has(c.id),
+  );
 
   return (
     <Modal
@@ -161,7 +179,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
           >
             <option value="">None (Top-level)</option>
             {availableParents.map((c) => (
-              <option key={c.id} value={c.id}>
+              <option key={c.id} value={c.id} data-zh-skip>
                 {c.code} - {c.name}
               </option>
             ))}

@@ -47,8 +47,15 @@ class BuyListItem(BaseModel):
     # Purchasing hint
     preferred_vendor_id: Optional[int]
     preferred_vendor_name: Optional[str]
-    unit_cost: Decimal          # standard_cost or last_cost
+    unit_cost: Decimal          # preferred source cost, else standard/last cost
     estimated_buy_value: Decimal  # suggested_qty × unit_cost
+
+    # Preferred purchase source (Taobao / shop listing) for quick reorder
+    preferred_source_id: Optional[int] = None
+    preferred_source_channel: Optional[str] = None
+    preferred_source_shop_name: Optional[str] = None
+    preferred_source_url: Optional[str] = None
+    preferred_source_unit_cost: Optional[Decimal] = None
 
     # Earliest-need hint (earliest due / completion date among demanding orders)
     earliest_need: Optional[date]

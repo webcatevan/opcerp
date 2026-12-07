@@ -6,6 +6,7 @@ import POActivityTimeline from "../POActivityTimeline";
 import DocumentUploadPanel from "./DocumentUploadPanel";
 import { statusColors } from "./constants";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useLocale } from "../../contexts/LocaleContext";
 import { API_URL } from "../../config/api";
 
 export default function PODetailModal({
@@ -16,6 +17,9 @@ export default function PODetailModal({
   onReceive,
 }) {
   const formatCurrency = useFormatCurrency();
+  const { locale } = useLocale();
+  const formatDate = (value) =>
+    value ? new Date(value).toLocaleDateString(locale || "zh-CN") : "-";
 
   return (
     <Modal isOpen={true} onClose={onClose} title={`Purchase Order ${po.po_number}`} className="max-w-3xl w-full mx-auto p-6 max-h-[90vh] overflow-y-auto">
@@ -59,35 +63,19 @@ export default function PODetailModal({
           <div className="grid grid-cols-4 gap-4 mb-6 text-sm">
             <div>
               <span className="text-gray-400">Order Date</span>
-              <p className="text-white">
-                {po.order_date
-                  ? new Date(po.order_date).toLocaleDateString()
-                  : "-"}
-              </p>
+              <p className="text-white">{formatDate(po.order_date)}</p>
             </div>
             <div>
               <span className="text-gray-400">Expected</span>
-              <p className="text-white">
-                {po.expected_date
-                  ? new Date(po.expected_date).toLocaleDateString()
-                  : "-"}
-              </p>
+              <p className="text-white">{formatDate(po.expected_date)}</p>
             </div>
             <div>
               <span className="text-gray-400">Shipped</span>
-              <p className="text-white">
-                {po.shipped_date
-                  ? new Date(po.shipped_date).toLocaleDateString()
-                  : "-"}
-              </p>
+              <p className="text-white">{formatDate(po.shipped_date)}</p>
             </div>
             <div>
               <span className="text-gray-400">Received</span>
-              <p className="text-white">
-                {po.received_date
-                  ? new Date(po.received_date).toLocaleDateString()
-                  : "-"}
-              </p>
+              <p className="text-white">{formatDate(po.received_date)}</p>
             </div>
           </div>
 

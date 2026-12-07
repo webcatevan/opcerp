@@ -553,6 +553,7 @@ export default function Onboarding() {
   };
 
   const handleComplete = () => {
+    window.dispatchEvent(new Event("filaops-locale-refresh"));
     navigate("/admin");
   };
 

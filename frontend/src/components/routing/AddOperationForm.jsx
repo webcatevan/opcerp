@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CANONICAL_OPERATION_CODE,
   categoryLabel,
@@ -33,6 +33,11 @@ export default function AddOperationForm({
     Boolean(newOperation.operation_code)
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    formRef.current?.scrollIntoView({ block: "center" });
+  }, []);
 
   function updateField(field, value) {
     onOperationChange({ ...newOperation, [field]: value });
@@ -58,11 +63,15 @@ export default function AddOperationForm({
   );
 
   return (
-    <div className="mb-6 p-4 bg-gray-800 rounded-lg border border-gray-700">
-      <h4 className="font-semibold mb-3 text-white">
+    <div
+      ref={formRef}
+      className="mb-6 flex max-h-[min(24rem,70vh)] flex-col overflow-hidden rounded-lg border border-gray-700 bg-gray-800 p-4"
+    >
+      <h4 className="mb-3 shrink-0 font-semibold text-white">
         Add Operation
       </h4>
 
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
       <div className="mb-4">
         <label
           htmlFor="new-operation-type"
@@ -95,7 +104,7 @@ export default function AddOperationForm({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label
             htmlFor="new-operation-work-center"
@@ -198,8 +207,9 @@ export default function AddOperationForm({
           </div>
         )}
       </div>
+      </div>
 
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex shrink-0 gap-2 border-t border-gray-700 bg-gray-800 pt-3">
         <button
           onClick={onAdd}
           disabled={!newOperation.operation_type}

@@ -13,6 +13,7 @@ from app.api.v1.endpoints import (
     inventory,
     products,
     items,
+    product_sources,
     materials,
     vendors,
     purchase_orders,
@@ -76,6 +77,13 @@ router.include_router(
     items.router,
     prefix="/items",
     tags=["items"]
+)
+
+# Product purchase sources (Taobao / vendor) — nested under /items/{id}/sources
+router.include_router(
+    product_sources.router,
+    prefix="/items",
+    tags=["items"],
 )
 
 # QC Inspection Photos (nested under a specific inspection). Registered BEFORE

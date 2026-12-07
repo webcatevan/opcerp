@@ -1,5 +1,5 @@
-import { Outlet, Link, NavLink, useNavigate } from "react-router-dom";
-import { useState, useEffect, useRef } from "react";
+import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router-dom";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Breadcrumbs from "./Breadcrumbs";
 import SecurityBadge from "./SecurityBadge";
 import useActivityTokenRefresh from "../hooks/useActivityTokenRefresh";
@@ -14,6 +14,39 @@ import { useFeatureFlags } from "../hooks/useFeatureFlags";
 import logoNavbar from "../assets/logo_navbar.png";
 import { LogoutIcon, MenuIcon } from "./nav/navIcons";
 import { navGroups } from "./nav/navConfig";
+import { localizeNavGroups, navLabel } from "./nav/navI18n";
+import { useLocale } from "../contexts/LocaleContext";
+import { AiAutoConfirmProvider } from "./ai/AiAutoConfirmProvider";
+
+const NAV_COLLAPSED_GROUPS_KEY = "navCollapsedGroups";
+
+function pathMatchesItem(pathname, item) {
+  if (item.end) return pathname === item.path;
+  return pathname === item.path || pathname.startsWith(`${item.path}/`);
+}
+
+function groupContainsPath(group, pathname) {
+  return group.items.some((item) => pathMatchesItem(pathname, item));
+}
+
+function ChevronIcon({ open }) {
+  return (
+    <svg
+      className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-90" : ""}`}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M9 5l7 7-7 7"
+      />
+    </svg>
+  );
+}
 
 /**
  * The sidebar brand mark. A shop's uploaded logo replaces the FilaOps
@@ -41,7 +74,9 @@ function SidebarBrand({ companyLogoUrl, compact = false, onLogoError }) {
  * replaced the FilaOps wordmark at the top.
  */
 function PoweredBy({ companyLogoUrl, compact = false }) {
+  const { locale } = useLocale();
   if (!companyLogoUrl) return null;
+  const credit = navLabel(locale, "Powered by FilaOps");
   return (
     <div
       className="shrink-0 px-4 py-3 text-xs text-center"
@@ -50,9 +85,9 @@ function PoweredBy({ companyLogoUrl, compact = false }) {
         color: "var(--text-secondary)",
         opacity: 0.7,
       }}
-      title="Powered by FilaOps"
+      title={credit}
     >
-      {compact ? "FilaOps" : "Powered by FilaOps"}
+      {compact ? "FilaOps" : credit}
     </div>
   );
 }
@@ -67,7 +102,9 @@ function PoweredBy({ companyLogoUrl, compact = false }) {
  */
 export default function AdminLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const api = useApi();
+  const { locale } = useLocale();
   // Persist sidebar state in localStorage
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     const saved = localStorage.getItem("sidebarOpen");
@@ -76,6 +113,16 @@ export default function AdminLayout() {
       return JSON.parse(saved);
     } catch {
       return true;
+    }
+  });
+  // Group labels the user has collapsed (keys are English group labels).
+  const [collapsedGroups, setCollapsedGroups] = useState(() => {
+    try {
+      const saved = localStorage.getItem(NAV_COLLAPSED_GROUPS_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -97,6 +144,23 @@ export default function AdminLayout() {
   useEffect(() => {
     localStorage.setItem("sidebarOpen", JSON.stringify(sidebarOpen));
   }, [sidebarOpen]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      NAV_COLLAPSED_GROUPS_KEY,
+      JSON.stringify([...collapsedGroups]),
+    );
+  }, [collapsedGroups]);
+
+  const toggleGroup = useCallback((groupKey) => {
+    if (!groupKey) return;
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
+      return next;
+    });
+  }, []);
 
   // Auto-refresh tokens when user is active to prevent losing work
   useActivityTokenRefresh();
@@ -133,39 +197,31 @@ export default function AdminLayout() {
     checkCompanyLogo();
   }, []);
 
-  // AI Settings for SecurityBadge
+  // AI Settings for SecurityBadge — use api client so 401 triggers silent refresh
   const [aiSettings, setAiSettings] = useState(null);
-  const [aiSettingsFailed, setAiSettingsFailed] = useState(false);
   const [portalLinkLoading, setPortalLinkLoading] = useState(false);
 
+  const fetchAiSettings = useCallback(async () => {
+    if (!localStorage.getItem("adminUser")) return;
+    try {
+      const data = await api.get("/api/v1/settings/ai");
+      setAiSettings(data);
+    } catch (error) {
+      // Keep last known badge state on transient errors; auth death redirects via useApi.
+      console.error("Failed to fetch AI settings:", error);
+    }
+  }, [api]);
+
   useEffect(() => {
-    const fetchAiSettings = async () => {
-      if (!localStorage.getItem("adminUser")) return;
-
-      try {
-        const response = await fetch(`${API_URL}/api/v1/settings/ai`, {
-          credentials: "include",
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setAiSettings(data);
-          setAiSettingsFailed(false);
-        } else if (response.status === 401 || response.status === 403) {
-          // Stop polling on auth failure to avoid console spam
-          setAiSettingsFailed(true);
-        }
-      } catch (error) {
-        console.error("Failed to fetch AI settings:", error);
-      }
-    };
-
     fetchAiSettings();
-    // Refresh every 30 seconds in case settings change, but stop on auth failure
-    const interval = setInterval(() => {
-      if (!aiSettingsFailed) fetchAiSettings();
-    }, 30000);
-    return () => clearInterval(interval);
-  }, [aiSettingsFailed]);
+    const interval = setInterval(fetchAiSettings, 30000);
+    const onChanged = () => fetchAiSettings();
+    window.addEventListener("filaops-ai-settings-changed", onChanged);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("filaops-ai-settings-changed", onChanged);
+    };
+  }, [fetchAiSettings]);
 
   // Filter nav items based on user role
   const isAdmin = user?.account_type === "admin";
@@ -188,6 +244,99 @@ export default function AdminLayout() {
       }),
     }))
     .filter((group) => group.items.length > 0);
+
+  const localizedNavGroups = localizeNavGroups(filteredNavGroups, locale);
+
+  // Keep the section that owns the current page expanded.
+  useEffect(() => {
+    const active = localizedNavGroups.find(
+      (group) => group.groupKey && groupContainsPath(group, location.pathname),
+    );
+    if (!active?.groupKey) return;
+    setCollapsedGroups((prev) => {
+      if (!prev.has(active.groupKey)) return prev;
+      const next = new Set(prev);
+      next.delete(active.groupKey);
+      return next;
+    });
+  }, [location.pathname, localizedNavGroups]);
+
+  const renderNavGroups = ({
+    showLabels,
+    allowCollapse,
+    onItemClick,
+  }) =>
+    localizedNavGroups.map((group, groupIndex) => {
+      const canCollapse = Boolean(allowCollapse && group.groupKey && showLabels);
+      const isExpanded =
+        !canCollapse || !collapsedGroups.has(group.groupKey);
+
+      return (
+        <div key={group.groupKey || `nav-${groupIndex}`} className={group.label ? "mt-4" : ""}>
+          {group.label && showLabels && (
+            canCollapse ? (
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.groupKey)}
+                aria-expanded={isExpanded}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors hover:bg-[var(--bg-card)]"
+                style={{ color: "var(--text-muted)" }}
+              >
+                <span>{group.label}</span>
+                <ChevronIcon open={isExpanded} />
+              </button>
+            ) : (
+              <div
+                className="px-3 py-2 text-xs font-semibold uppercase tracking-wider"
+                style={{ color: "var(--text-muted)" }}
+              >
+                {group.label}
+              </div>
+            )
+          )}
+          {group.label && !showLabels && <div className="h-4" />}
+          {isExpanded && (
+            <div className="space-y-1">
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  end={item.end}
+                  title={!showLabels ? item.label : undefined}
+                  onClick={onItemClick}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all ${
+                      isActive ? "nav-item-active" : "nav-item"
+                    } ${!showLabels ? "justify-center" : ""}`
+                  }
+                >
+                  <item.icon />
+                  {showLabels && <span>{item.label}</span>}
+                  {showLabels &&
+                    (group.proOnly || item.proOnly) &&
+                    !isPro && (
+                      <svg
+                        className="w-3 h-3 ml-auto"
+                        style={{ color: "var(--text-muted)" }}
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                        />
+                      </svg>
+                    )}
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    });
 
   useEffect(() => {
     if (!localStorage.getItem("adminUser")) {
@@ -281,7 +430,7 @@ export default function AdminLayout() {
   };
 
   return (
-    <>
+    <AiAutoConfirmProvider>
       {/* Skip to content link for keyboard accessibility */}
       <a
         href="#main-content"
@@ -328,7 +477,7 @@ export default function AdminLayout() {
               >
                 <Link
                   to="/admin"
-                  aria-label="Go to Command Center"
+                  aria-label={navLabel(locale, "Go to Command Center")}
                   className="flex items-center gap-3 min-w-0"
                 >
                   <SidebarBrand
@@ -339,7 +488,7 @@ export default function AdminLayout() {
                 <button
                   ref={menuCloseRef}
                   onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close navigation menu"
+                  aria-label={navLabel(locale, "Close navigation menu")}
                   className="p-2 rounded-lg transition-colors"
                   style={{ color: "var(--text-secondary)" }}
                 >
@@ -359,52 +508,11 @@ export default function AdminLayout() {
                 </button>
               </div>
               <nav className="flex-1 p-4 overflow-y-auto">
-                {filteredNavGroups.map((group, groupIndex) => (
-                  <div key={groupIndex} className={group.label ? "mt-4" : ""}>
-                    {group.label && (
-                      <div
-                        className="px-3 py-2 text-xs font-semibold uppercase tracking-wider"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        {group.label}
-                      </div>
-                    )}
-                    <div className="space-y-1">
-                      {group.items.map((item) => (
-                        <NavLink
-                          key={item.path}
-                          to={item.path}
-                          end={item.end}
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={({ isActive }) =>
-                            `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all ${
-                              isActive ? "nav-item-active" : "nav-item"
-                            }`
-                          }
-                        >
-                          <item.icon />
-                          <span>{item.label}</span>
-                          {(group.proOnly || item.proOnly) && !isPro && (
-                            <svg
-                              className="w-3 h-3 ml-auto"
-                              style={{ color: "var(--text-muted)" }}
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                              />
-                            </svg>
-                          )}
-                        </NavLink>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+                {renderNavGroups({
+                  showLabels: true,
+                  allowCollapse: true,
+                  onItemClick: () => setMobileMenuOpen(false),
+                })}
               </nav>
               <PoweredBy companyLogoUrl={companyLogoUrl} />
             </aside>
@@ -427,7 +535,7 @@ export default function AdminLayout() {
           >
             <Link
               to="/admin"
-              aria-label="Go to Command Center"
+              aria-label={navLabel(locale, "Go to Command Center")}
               className={`flex items-center ${sidebarOpen ? "gap-3" : "justify-center w-full"}`}
             >
               <SidebarBrand
@@ -461,56 +569,10 @@ export default function AdminLayout() {
             </div>
           )}
           <nav className="flex-1 p-4 overflow-y-auto">
-            {filteredNavGroups.map((group, groupIndex) => (
-              <div key={groupIndex} className={group.label ? "mt-4" : ""}>
-                {group.label && sidebarOpen && (
-                  <div
-                    className="px-3 py-2 text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: "var(--text-muted)" }}
-                  >
-                    {group.label}
-                  </div>
-                )}
-                {/* When collapsed, add spacing where header would be */}
-                {group.label && !sidebarOpen && <div className="h-4" />}
-                <div className="space-y-1">
-                  {group.items.map((item) => (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      end={item.end}
-                      title={!sidebarOpen ? item.label : undefined}
-                      className={({ isActive }) =>
-                        `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all ${
-                          isActive ? "nav-item-active" : "nav-item"
-                        } ${!sidebarOpen ? "justify-center" : ""}`
-                      }
-                    >
-                      <item.icon />
-                      {sidebarOpen && <span>{item.label}</span>}
-                      {sidebarOpen &&
-                        (group.proOnly || item.proOnly) &&
-                        !isPro && (
-                          <svg
-                            className="w-3 h-3 ml-auto"
-                            style={{ color: "var(--text-muted)" }}
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                            />
-                          </svg>
-                        )}
-                    </NavLink>
-                  ))}
-                </div>
-              </div>
-            ))}
+            {renderNavGroups({
+              showLabels: sidebarOpen,
+              allowCollapse: sidebarOpen,
+            })}
           </nav>
           <PoweredBy companyLogoUrl={companyLogoUrl} compact={!sidebarOpen} />
         </aside>
@@ -549,7 +611,7 @@ export default function AdminLayout() {
                       border: "1px solid var(--accent)",
                       opacity: portalLinkLoading ? 0.6 : 1,
                     }}
-                    title="Open B2B Portal Admin"
+                    title={navLabel(locale, "Open B2B Portal Admin")}
                   >
                     <svg
                       className="w-4 h-4"
@@ -565,7 +627,9 @@ export default function AdminLayout() {
                       />
                     </svg>
                     <span>
-                      {portalLinkLoading ? "Opening..." : "Portal Admin"}
+                      {portalLinkLoading
+                        ? navLabel(locale, "Opening...")
+                        : navLabel(locale, "Portal Admin")}
                     </span>
                   </button>
                 )}
@@ -579,9 +643,9 @@ export default function AdminLayout() {
                       color: "var(--text-secondary)",
                       border: "1px solid var(--border-subtle)",
                     }}
-                    title="Open the buyer-facing portal"
+                    title={navLabel(locale, "Open the buyer-facing portal")}
                   >
-                    Buyer Portal
+                    {navLabel(locale, "Buyer Portal")}
                   </a>
                 )}
                 {user && (
@@ -600,7 +664,7 @@ export default function AdminLayout() {
                   style={{ color: "var(--text-secondary)" }}
                 >
                   <LogoutIcon />
-                  <span>Logout</span>
+                  <span>{navLabel(locale, "Logout")}</span>
                 </button>
               </div>
             </div>
@@ -615,6 +679,6 @@ export default function AdminLayout() {
           </main>
         </div>
       </div>
-    </>
+    </AiAutoConfirmProvider>
   );
 }
