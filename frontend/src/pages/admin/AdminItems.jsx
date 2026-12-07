@@ -9,7 +9,6 @@ import EmptyState from "../../components/EmptyState";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
 import CategorySidebar from "../../components/items/CategorySidebar";
-import CategoryModal from "../../components/items/CategoryModal";
 import BulkUpdateModal from "../../components/items/BulkUpdateModal";
 import ItemsTable from "../../components/items/ItemsTable";
 import ItemsPageHeader from "../../components/items/ItemsPageHeader";
@@ -75,11 +74,9 @@ export default function AdminItems() {
   // Modal states
   const [showItemModal, setShowItemModal] = useState(false);
   const [showMaterialModal, setShowMaterialModal] = useState(false);
-  const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showRoutingEditor, setShowRoutingEditor] = useState(false);
   const [selectedItemForRouting, setSelectedItemForRouting] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
-  const [editingCategory, setEditingCategory] = useState(null);
 
   // Recost states
   const [recosting, setRecosting] = useState(false);
@@ -102,8 +99,6 @@ export default function AdminItems() {
   const [suggestPricesResult, setSuggestPricesResult] = useState(null);
 
   // Confirm dialog states
-  const [showDeleteCategoryConfirm, setShowDeleteCategoryConfirm] = useState(false);
-  const [categoryToDelete, setCategoryToDelete] = useState(null);
   const [showRecostConfirm, setShowRecostConfirm] = useState(false);
 
   const fetchCategories = useCallback(async () => {
@@ -301,45 +296,7 @@ export default function AdminItems() {
     });
   };
 
-  // Delete category handler
-  const handleDeleteCategory = (category) => {
-    setCategoryToDelete(category);
-    setShowDeleteCategoryConfirm(true);
-  };
-
-  const confirmDeleteCategory = async () => {
-    if (!categoryToDelete) return;
-    try {
-      await api.del(`/api/v1/items/categories/${categoryToDelete.id}`);
-      toast.success("Category deleted");
-      fetchCategories();
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setShowDeleteCategoryConfirm(false);
-      setCategoryToDelete(null);
-    }
-  };
-
   const stats = allItemsStats;
-
-  // Save category
-  const handleSaveCategory = async (catData) => {
-    try {
-      if (editingCategory) {
-        await api.patch(`/api/v1/items/categories/${editingCategory.id}`, catData);
-      } else {
-        await api.post(`/api/v1/items/categories`, catData);
-      }
-
-      toast.success(editingCategory ? "Category updated" : "Category created");
-      setShowCategoryModal(false);
-      setEditingCategory(null);
-      fetchCategories();
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
 
   // Bulk selection handlers
   const handleSelectAll = (e) => {
@@ -497,13 +454,6 @@ export default function AdminItems() {
         selectedCategory={selectedCategory}
         onToggleExpand={toggleExpand}
         onSelectCategory={setSelectedCategory}
-        onEditCategory={setEditingCategory}
-        onShowCategoryModal={setShowCategoryModal}
-        onAddCategory={() => {
-          setEditingCategory(null);
-          setShowCategoryModal(true);
-        }}
-        onDeleteCategory={handleDeleteCategory}
       />
 
       {/* Main Content */}
@@ -748,19 +698,6 @@ export default function AdminItems() {
         }}
       />
 
-      {/* Category Modal */}
-      {showCategoryModal && (
-        <CategoryModal
-          category={editingCategory}
-          categories={categories}
-          onSave={handleSaveCategory}
-          onClose={() => {
-            setShowCategoryModal(false);
-            setEditingCategory(null);
-          }}
-        />
-      )}
-
       {/* Bulk Update Modal */}
       {showBulkUpdateModal && (
         <BulkUpdateModal
@@ -787,20 +724,6 @@ export default function AdminItems() {
           setShowAdjustmentModal(false);
           setAdjustmentReason("");
           setAdjustmentNotes("");
-        }}
-      />
-
-      {/* Delete Category Confirm Dialog */}
-      <ConfirmDialog
-        isOpen={showDeleteCategoryConfirm}
-        title="Delete Category"
-        message={`Delete category "${categoryToDelete?.name}"? Items in this category will become uncategorized.`}
-        confirmLabel="Delete"
-        confirmVariant="danger"
-        onConfirm={confirmDeleteCategory}
-        onCancel={() => {
-          setShowDeleteCategoryConfirm(false);
-          setCategoryToDelete(null);
         }}
       />
 

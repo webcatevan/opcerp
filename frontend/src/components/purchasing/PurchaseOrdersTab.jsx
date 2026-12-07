@@ -1,5 +1,7 @@
 import { statusColors } from "./constants";
 import EmptyState from "../EmptyState";
+import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useLocale } from "../../contexts/LocaleContext";
 
 export default function PurchaseOrdersTab({
   filteredOrders,
@@ -13,6 +15,15 @@ export default function PurchaseOrdersTab({
   onDeletePO,
   onCancelPO,
 }) {
+  const formatCurrency = useFormatCurrency();
+  const { locale } = useLocale();
+  const formatDate = (value) =>
+    value
+      ? new Date(value.includes("T") ? value : `${value}T00:00:00`).toLocaleDateString(
+          locale || "zh-CN",
+        )
+      : "-";
+
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
       <table className="w-full">
@@ -67,22 +78,16 @@ export default function PurchaseOrdersTab({
                 </span>
               </td>
               <td className="py-3 px-4 text-gray-400">
-                {po.order_date
-                  ? new Date(po.order_date + "T00:00:00").toLocaleDateString()
-                  : "-"}
+                {formatDate(po.order_date)}
               </td>
               <td className="py-3 px-4 text-gray-400">
-                {po.expected_date
-                  ? new Date(po.expected_date + "T00:00:00").toLocaleDateString()
-                  : "-"}
+                {formatDate(po.expected_date)}
               </td>
               <td className="py-3 px-4 text-gray-400">
-                {po.received_date
-                  ? new Date(po.received_date + "T00:00:00").toLocaleDateString()
-                  : "-"}
+                {formatDate(po.received_date)}
               </td>
               <td className="py-3 px-4 text-right text-green-400 font-medium">
-                ${parseFloat(po.total_amount || 0).toFixed(2)}
+                {formatCurrency(po.total_amount || 0)}
               </td>
               <td className="py-3 px-4 text-center text-gray-400">
                 {po.line_count}

@@ -24,6 +24,7 @@ export default function POCreateModal({
   onProductsRefresh,
   initialItems = [], // Pre-selected items from low stock
   companySettings = null, // For auto-calc tax
+  preselectedVendorId = null, // From Buy List / vendor detail
 }) {
   const toast = useToast();
   const [showCreateItemModal, setShowCreateItemModal] = useState(false);
@@ -70,7 +71,7 @@ export default function POCreateModal({
   };
 
   const [form, setForm] = useState({
-    vendor_id: po?.vendor_id ?? null,
+    vendor_id: po?.vendor_id ?? preselectedVendorId ?? null,
     order_date: po?.order_date || new Date().toISOString().split("T")[0], // Default to today
     expected_date: po?.expected_date || "",
     tracking_number: po?.tracking_number || "",

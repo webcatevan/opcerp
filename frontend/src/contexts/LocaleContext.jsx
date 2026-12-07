@@ -6,6 +6,7 @@
  *   { currency_code, locale, updateLocaleSettings }
  *
  * Falls back to USD / en-US when not authenticated or fetch fails.
+ * Cached in localStorage so a refresh with zh-* does not flash English UI.
  *
  * Usage:
  *   const { currency_code, locale } = useLocale();
@@ -18,11 +19,59 @@ import { API_URL } from "../config/api";
 import { setLocaleDefaults } from "../lib/number";
 
 const DEFAULTS = { currency_code: "USD", locale: "en-US" };
+const CACHE_KEY = "filaops.localeSettings";
 
-const LocaleContext = createContext({ ...DEFAULTS, updateLocaleSettings: () => {} });
+function readCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      currency_code: parsed.currency_code || DEFAULTS.currency_code,
+      locale: parsed.locale || DEFAULTS.locale,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(settings) {
+  try {
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({
+        currency_code: settings.currency_code,
+        locale: settings.locale,
+      }),
+    );
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+const initialSettings = readCache() || DEFAULTS;
+
+const LocaleContext = createContext({
+  ...DEFAULTS,
+  updateLocaleSettings: () => {},
+});
 
 export function LocaleProvider({ children }) {
-  const [settings, setSettings] = useState(DEFAULTS);
+  const [settings, setSettings] = useState(() => {
+    setLocaleDefaults(initialSettings.currency_code, initialSettings.locale);
+    return initialSettings;
+  });
+
+  const applySettings = useCallback((currency_code, locale) => {
+    const next = {
+      currency_code: currency_code || DEFAULTS.currency_code,
+      locale: locale || DEFAULTS.locale,
+    };
+    setLocaleDefaults(next.currency_code, next.locale);
+    writeCache(next);
+    setSettings(next);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,31 +80,43 @@ export function LocaleProvider({ children }) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
-        const currency_code = data.currency_code || DEFAULTS.currency_code;
-        const locale = data.locale || DEFAULTS.locale;
-        setLocaleDefaults(currency_code, locale); // sync module-level defaults for non-hook code
-        setSettings({ currency_code, locale });
+        applySettings(data.currency_code, data.locale);
       })
       .catch(() => {
-        // Unauthenticated or network error — keep defaults
+        // Unauthenticated or network error — keep cache/defaults
       });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applySettings]);
+
+  useEffect(() => {
+    const refresh = () => {
+      fetch(`${API_URL}/api/v1/settings/company`, { credentials: "include" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return;
+          applySettings(data.currency_code, data.locale);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("filaops-locale-refresh", refresh);
+    return () => window.removeEventListener("filaops-locale-refresh", refresh);
+  }, [applySettings]);
 
   const updateLocaleSettings = useCallback((patch) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      setLocaleDefaults(next.currency_code, next.locale); // keep module-level in sync
+      setLocaleDefaults(next.currency_code, next.locale);
+      writeCache(next);
       return next;
     });
   }, []);
 
   const value = useMemo(
     () => ({ ...settings, updateLocaleSettings }),
-    [settings, updateLocaleSettings]
+    [settings, updateLocaleSettings],
   );
 
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;

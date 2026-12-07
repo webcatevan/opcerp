@@ -36,6 +36,7 @@ export const ROUTE_LABELS = {
   "/admin/production": "Production",
   "/admin/manufacturing": "Work Centers & Routings",
   "/admin/printers": "Printers",
+  "/admin/equipment": "Equipment Ledger",
   "/admin/bambuddy": "Bambuddy",
   "/admin/purchasing": "Purchasing",
   "/admin/shipping": "Shipping",
@@ -53,6 +54,7 @@ export const ROUTE_LABELS = {
   "/admin/scrap-reasons": "Scrap Reasons",
   "/admin/analytics": "Analytics",
   "/admin/settings": "Settings",
+  "/admin/system-parameters": "System Parameters",
   "/admin/security": "Security Audit",
   "/admin/command-center": "Command Center",
 };

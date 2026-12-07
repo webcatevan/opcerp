@@ -19,9 +19,9 @@ function optionLabel(model, recommended) {
     ? `${model.display_name} (${model.id})`
     : model.id;
   const notes = [];
-  if (model.id === recommended) notes.push("recommended");
-  if (model.lifecycle === "deprecated") notes.push("deprecated, retiring soon");
-  return notes.length ? `${name} - ${notes.join(", ")}` : name;
+  if (model.id === recommended) notes.push("推荐");
+  if (model.lifecycle === "deprecated") notes.push("已弃用，即将下线");
+  return notes.length ? `${name} - ${notes.join("，")}` : name;
 }
 
 /** Fetch the model list. Resolves to the next component state; never throws. */
@@ -33,11 +33,11 @@ async function requestModels(refresh) {
     });
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.detail || `Error ${response.status}`);
+      throw new Error(errData.detail || `错误 ${response.status}`);
     }
     return { status: "ready", data: await response.json(), error: null };
   } catch (error) {
-    return { status: "failed", data: null, error: error.message || "Request failed" };
+    return { status: "failed", data: null, error: error.message || "请求失败" };
   }
 }
 
@@ -71,14 +71,14 @@ export default function AnthropicModelSelect({ value, savedModel, onChange, apiK
   // Keep the saved and the current value selectable even if no list has them.
   const extraIds = [...new Set([savedModel, value].filter((id) => id && !listedIds.has(id)))];
   const unlistedLabel = fromAnthropic
-    ? "not listed by Anthropic (may be retired)"
-    : "saved value, not checked with Anthropic";
+    ? "未出现在 Anthropic 列表中（可能已下线）"
+    : "已保存，尚未向 Anthropic 核对";
   const valueIsUnlisted = Boolean(value) && !listedIds.has(value);
 
   return (
     <div>
       <label htmlFor="ai_anthropic_model" className="block text-sm font-medium text-gray-300 mb-1">
-        Model
+        模型
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <select
@@ -89,7 +89,7 @@ export default function AnthropicModelSelect({ value, savedModel, onChange, apiK
           disabled={state.status === "loading" && !data}
           className="w-full md:w-auto md:min-w-[28rem] max-w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
         >
-          {!value && <option value="">Select a model</option>}
+          {!value && <option value="">选择模型</option>}
           {extraIds.map((id) => (
             <option key={`unlisted-${id}`} value={id}>
               {`${id} - ${unlistedLabel}`}
@@ -107,41 +107,40 @@ export default function AnthropicModelSelect({ value, savedModel, onChange, apiK
           disabled={state.status === "loading"}
           className="text-sm text-blue-400 hover:underline disabled:text-gray-500"
         >
-          {state.status === "loading" ? "Loading models..." : "Refresh list"}
+          {state.status === "loading" ? "正在加载模型…" : "刷新列表"}
         </button>
       </div>
 
       {state.status === "failed" && (
         <p role="alert" className="text-sm text-red-300 mt-1">
-          Couldn&apos;t load the model list: {state.error}. The saved model is still selected;
-          use Test Connection to check it.
+          无法加载模型列表：{state.error}。仍保留已保存的模型；请用「测试连接」核对。
         </p>
       )}
       {data && !fromAnthropic && data.error && (
         <p role="status" className="text-sm text-yellow-300 mt-1">
-          Showing a built-in list of current models. {data.error}
+          正在显示内置的当前模型列表。{data.error}
         </p>
       )}
       {valueIsUnlisted && data && (
         <p role="alert" className="text-sm text-yellow-300 mt-1">
           {fromAnthropic
-            ? `Anthropic does not list "${value}" for this API key. It may be retired or mistyped. Pick a listed model, then Test Connection.`
-            : `"${value}" could not be checked with Anthropic. Use Test Connection before relying on it.`}
+            ? `Anthropic 未为该 API 密钥列出「${value}」。可能已下线或填写有误。请选择列表中的模型，然后测试连接。`
+            : `无法与 Anthropic 核对「${value}」。正式使用前请先测试连接。`}
         </p>
       )}
 
       <p className="text-sm text-gray-400 mt-1">
-        {recommended ? `Recommended for invoice parsing: ${recommended}. ` : ""}
-        Cost depends on the model and the invoice size; see{" "}
+        {recommended ? `发票识别推荐：${recommended}。` : ""}
+        费用取决于模型和发票大小；详见{" "}
         <a
           href={pricingUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="text-blue-400 hover:underline"
         >
-          Anthropic&apos;s pricing
+          Anthropic 定价
         </a>
-        .
+        。
       </p>
     </div>
   );

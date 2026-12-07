@@ -19,6 +19,7 @@ import { ITEM_TYPES } from "./item-wizard/constants";
 import Modal from "./Modal";
 import ItemActiveControls from "./items/ItemActiveControls";
 import ItemFormLoadState from "./items/ItemFormLoadState";
+import ProductSourcesSection from "./items/ProductSourcesSection";
 import useItemEditSource from "../hooks/useItemEditSource";
 
 const PROCUREMENT_TYPES = [
@@ -54,6 +55,10 @@ const buildFormState = (item) => ({
   standard_cost: item?.standard_cost || "",
   selling_price: item?.selling_price || "",
   reorder_point: item?.reorder_point || "",
+  safety_stock: item?.safety_stock ?? "",
+  lead_time_days: item?.lead_time_days ?? "",
+  min_order_qty: item?.min_order_qty ?? "",
+  preferred_vendor_id: item?.preferred_vendor_id || null,
   weight_oz: item?.weight_oz || "",
   length_in: item?.length_in || "",
   width_in: item?.width_in || "",
@@ -72,6 +77,7 @@ export default function ItemForm({
   const [error, setError] = useState(null);
   const [errors, setErrors] = useState({});
   const [categories, setCategories] = useState([]);
+  const [vendors, setVendors] = useState([]);
   const [uomClasses, setUomClasses] = useState([]);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
@@ -122,15 +128,33 @@ export default function ItemForm({
     }
   }, []);
 
+  const fetchVendors = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/v1/vendors?active_only=true`, {
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setVendors(Array.isArray(data) ? data : data.items || []);
+      }
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error("ItemForm: fetchVendors failed", err);
+      }
+      setVendors([]);
+    }
+  }, []);
+
   useEffect(() => {
     if (isOpen && sourceStatus === "ready") {
       fetchCategories();
       fetchUomClasses();
+      fetchVendors();
       setFormData(buildFormState(sourceItem));
       setError(null);
       setErrors({});
     }
-  }, [isOpen, sourceStatus, sourceItem, fetchCategories, fetchUomClasses]);
+  }, [isOpen, sourceStatus, sourceItem, fetchCategories, fetchUomClasses, fetchVendors]);
 
   // Auto-configure material type settings
   useEffect(() => {
@@ -218,6 +242,19 @@ export default function ItemForm({
         reorder_point: formData.stocking_policy === "stocked" && formData.reorder_point
           ? parseFloat(formData.reorder_point)
           : null,
+        safety_stock:
+          formData.safety_stock === "" || formData.safety_stock == null
+            ? null
+            : parseFloat(formData.safety_stock),
+        lead_time_days:
+          formData.lead_time_days === "" || formData.lead_time_days == null
+            ? null
+            : parseInt(formData.lead_time_days, 10),
+        min_order_qty:
+          formData.min_order_qty === "" || formData.min_order_qty == null
+            ? null
+            : parseFloat(formData.min_order_qty),
+        preferred_vendor_id: formData.preferred_vendor_id || null,
         category_id: formData.category_id || null,
         image_url: formData.image_url || null,
       };
@@ -349,7 +386,7 @@ export default function ItemForm({
                       >
                         {cls.units.map((u) => (
                           <option key={u.code} value={u.code}>
-                            {u.code} - {u.name}
+                            {`${u.code} - ${u.name}`}
                           </option>
                         ))}
                       </optgroup>
@@ -634,6 +671,86 @@ export default function ItemForm({
               )}
             </div>
 
+            {/* Purchasing planning */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <label htmlFor="item-safety-stock" className="block text-sm font-medium text-gray-300 mb-1">
+                  安全库存
+                </label>
+                <input
+                  id="item-safety-stock"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.safety_stock}
+                  onChange={(e) =>
+                    setFormData({ ...formData, safety_stock: e.target.value })
+                  }
+                  className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
+                  placeholder="0"
+                />
+              </div>
+              <div>
+                <label htmlFor="item-min-order-qty" className="block text-sm font-medium text-gray-300 mb-1">
+                  最小订购量
+                </label>
+                <input
+                  id="item-min-order-qty"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.min_order_qty}
+                  onChange={(e) =>
+                    setFormData({ ...formData, min_order_qty: e.target.value })
+                  }
+                  className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
+                  placeholder="0"
+                />
+              </div>
+              <div>
+                <label htmlFor="item-lead-time" className="block text-sm font-medium text-gray-300 mb-1">
+                  交期（天）
+                </label>
+                <input
+                  id="item-lead-time"
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={formData.lead_time_days}
+                  onChange={(e) =>
+                    setFormData({ ...formData, lead_time_days: e.target.value })
+                  }
+                  className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
+                  placeholder="0"
+                />
+              </div>
+              <div>
+                <label htmlFor="item-preferred-vendor" className="block text-sm font-medium text-gray-300 mb-1">
+                  首选供应商
+                </label>
+                <select
+                  id="item-preferred-vendor"
+                  value={formData.preferred_vendor_id || ""}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      preferred_vendor_id: e.target.value
+                        ? parseInt(e.target.value, 10)
+                        : null,
+                    })
+                  }
+                  className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="">无</option>
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div>
               <label htmlFor="item-category" className="block text-sm font-medium text-gray-300 mb-1">
                 Category
@@ -769,6 +886,11 @@ export default function ItemForm({
                 )}
               </div>
             </div>
+
+            {/* Purchase sources (Taobao etc.) — only after the item exists */}
+            {(sourceItem?.id || editingItem?.id) && (
+              <ProductSourcesSection productId={sourceItem?.id || editingItem?.id} />
+            )}
 
             {/* Actions */}
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-700">

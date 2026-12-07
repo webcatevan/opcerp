@@ -6,7 +6,14 @@ import { useToast } from "../../components/Toast";
 import { useVersionCheck } from "../../hooks/useVersionCheck";
 import { getCurrentVersion, getCurrentVersionSync, formatVersion } from "../../utils/version";
 import { formatPhoneNumber, timezoneOptions } from "../../components/settings/constants";
-import { currencyOptions, localeOptions } from "../../components/settings/i18nConstants";
+import {
+  currencyOptions,
+  languageFromLocale,
+  languageOptions,
+  localeOptions,
+  localizedOptionLabel,
+  isChineseUiLocale,
+} from "../../components/settings/i18nConstants";
 import { useLocale } from "../../contexts/LocaleContext";
 import LicenseSection from "../../components/LicenseSection";
 import QualitySettingsSection from "../../components/settings/QualitySettingsSection";
@@ -17,7 +24,8 @@ const AdminSettings = () => {
   const api = useApi();
   const toast = useToast();
   const { smtpConfigured } = useApp();
-  const { updateLocaleSettings } = useLocale();
+  const { locale: uiLocale, updateLocaleSettings } = useLocale();
+  const zhUi = isChineseUiLocale(uiLocale);
   const [taxRates, setTaxRates] = useState([]);
   const [newTaxRate, setNewTaxRate] = useState({ name: "", rate_percent: "", is_default: false });
   const [savingTaxRate, setSavingTaxRate] = useState(false);
@@ -92,6 +100,8 @@ const AdminSettings = () => {
     try {
       const data = await api.get(`/api/v1/settings/company`);
       setSettings(data);
+      const currency_code = data.currency_code || "USD";
+      const locale = data.locale || "en-US";
       setForm({
         company_name: data.company_name || "",
         company_address_line1: data.company_address_line1 || "",
@@ -101,8 +111,8 @@ const AdminSettings = () => {
         company_zip: data.company_zip || "",
         company_country: data.company_country || "USA",
         timezone: data.timezone || "America/New_York",
-        currency_code: data.currency_code || "USD",
-        locale: data.locale || "en-US",
+        currency_code,
+        locale,
         company_phone: data.company_phone || "",
         company_email: data.company_email || "",
         company_website: data.company_website || "",
@@ -120,6 +130,8 @@ const AdminSettings = () => {
         default_margin_percent: data.default_margin_percent ?? "",
         auto_dispatch: Boolean(data.auto_dispatch),
       });
+      // Keep global UI locale in sync with the saved company setting on load.
+      updateLocaleSettings({ currency_code, locale });
     } catch (error) {
       toast.error("Failed to load settings: " + error.message);
     } finally {
@@ -454,8 +466,8 @@ const AdminSettings = () => {
                 className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
               >
                 {timezoneOptions.map((tz) => (
-                  <option key={tz.value} value={tz.value}>
-                    {tz.label}
+                  <option key={tz.value} value={tz.value} data-zh-skip>
+                    {localizedOptionLabel(tz, uiLocale)}
                   </option>
                 ))}
               </select>
@@ -516,15 +528,52 @@ const AdminSettings = () => {
         {/* Regional Settings */}
         <div className="bg-gray-800 rounded-lg p-6">
           <h2 className="text-xl font-semibold text-white mb-1">
-            Regional Settings
+            {zhUi ? "区域设置" : "Regional Settings"}
           </h2>
           <p className="text-sm text-gray-400 mb-4">
-            Controls how currency amounts and numbers are displayed across the entire application.
+            {zhUi
+              ? "语言控制管理界面文字；货币与数字/日期格式控制金额和日期的显示方式。"
+              : "Language controls the admin UI. Currency and number/date format control how amounts and dates are displayed."}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                Currency
+                {zhUi ? "语言" : "Language"}
+              </label>
+              <select
+                name="ui_language"
+                value={languageFromLocale(form.locale)}
+                onChange={(e) => {
+                  const selected = languageOptions.find((opt) => opt.value === e.target.value);
+                  if (!selected) return;
+                  setForm((prev) => ({
+                    ...prev,
+                    locale: selected.defaultLocale,
+                    // Default China timezone when switching to Chinese UI.
+                    timezone:
+                      selected.value.startsWith("zh") &&
+                      (prev.timezone === "America/New_York" || !prev.timezone)
+                        ? "Asia/Shanghai"
+                        : prev.timezone,
+                  }));
+                }}
+                className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
+              >
+                {languageOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value} data-zh-skip>
+                    {localizedOptionLabel(opt, uiLocale)}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                {zhUi
+                  ? "选择中文后，侧边栏、面包屑和页面文字会切换为中文。"
+                  : "Chinese switches the sidebar, breadcrumbs, and on-screen text to Chinese."}
+              </p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1">
+                {zhUi ? "货币" : "Currency"}
               </label>
               <select
                 name="currency_code"
@@ -533,13 +582,15 @@ const AdminSettings = () => {
                 className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
               >
                 {currencyOptions.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+                  <option key={c.value} value={c.value} data-zh-skip>
+                    {localizedOptionLabel(c, uiLocale)}
+                  </option>
                 ))}
               </select>
             </div>
-            <div>
+            <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                Number &amp; Date Format
+                {zhUi ? "数字与日期格式" : "Number & Date Format"}
               </label>
               <select
                 name="locale"
@@ -548,11 +599,15 @@ const AdminSettings = () => {
                 className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
               >
                 {localeOptions.map((l) => (
-                  <option key={l.value} value={l.value}>{l.label}</option>
+                  <option key={l.value} value={l.value} data-zh-skip>
+                    {localizedOptionLabel(l, uiLocale)}
+                  </option>
                 ))}
               </select>
               <p className="text-xs text-gray-500 mt-1">
-                Controls decimal separators, thousands separators, and date formats.
+                {zhUi
+                  ? "控制小数点、千分位和日期格式。若选择中文格式，界面语言也会切到中文。"
+                  : "Controls decimal separators, thousands separators, and date formats. Choosing a Chinese format also sets the UI language to Chinese."}
               </p>
             </div>
           </div>

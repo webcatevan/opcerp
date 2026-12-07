@@ -174,7 +174,15 @@ def get_config_dir() -> Path:
 def ensure_config_dir() -> Path:
     """Create the config directory if missing. Returns the path."""
     cfg_dir = get_config_dir()
-    cfg_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+    except PermissionError as exc:
+        raise RuntimeError(
+            f"Cannot create LICENSE_CONFIG_DIR at {cfg_dir}: permission denied. "
+            "For local development set LICENSE_CONFIG_DIR in backend/.env to a "
+            "writable path (for example backend/.filaops-config), then restart "
+            "the API server."
+        ) from exc
     return cfg_dir
 
 

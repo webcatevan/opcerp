@@ -137,5 +137,13 @@ class Product(Base):
     material_type = relationship("MaterialType", foreign_keys=[material_type_id])
     color = relationship("Color", foreign_keys=[color_id])
 
+    # Purchase sources (Taobao listings / vendors) — one product, many sources
+    sources = relationship(
+        "ProductSource",
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="ProductSource.display_order, ProductSource.id",
+    )
+
     def __repr__(self):
         return f"<Product {self.sku}: {self.name}>"

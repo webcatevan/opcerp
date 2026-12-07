@@ -105,7 +105,8 @@ def get_category_tree(db: Session) -> list[dict]:
     """
     Get categories as a nested tree structure.
 
-    Returns list of dicts with: id, code, name, description, is_active, children.
+    Returns list of dicts with: id, code, name, description, parent_id,
+    sort_order, is_active, children.
     """
     categories = (
         db.query(ItemCategory)
@@ -124,6 +125,8 @@ def get_category_tree(db: Session) -> list[dict]:
                         "code": cat.code,
                         "name": cat.name,
                         "description": cat.description,
+                        "parent_id": cat.parent_id,
+                        "sort_order": cat.sort_order or 0,
                         "is_active": cat.is_active,
                         "children": build_tree(cat.id),
                     }
@@ -979,7 +982,10 @@ def build_item_response_data(item: Product, db: Session) -> dict:
         "height_in": item.height_in,
         "lead_time_days": item.lead_time_days,
         "min_order_qty": item.min_order_qty,
+        "safety_stock": item.safety_stock,
         "reorder_point": item.reorder_point,
+        "stocking_policy": item.stocking_policy or "on_demand",
+        "preferred_vendor_id": item.preferred_vendor_id,
         "upc": item.upc,
         "legacy_sku": item.legacy_sku,
         "active": item.active,

@@ -5,6 +5,7 @@ import { createApiClient } from "./lib/apiClient";
 import { API_URL } from "./config/api";
 import { AppProvider } from "./contexts/AppContext";
 import { LocaleProvider } from "./contexts/LocaleContext";
+import ZhText from "./components/i18n/ZhText";
 import { useFeatureFlags } from "./hooks/useFeatureFlags";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ApiErrorToaster from "./components/ApiErrorToaster";
@@ -55,8 +56,12 @@ const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
 const AdminLocations = lazy(() => import("./pages/admin/AdminLocations"));
 const AdminAccounting = lazy(() => import("./pages/admin/AdminAccounting"));
 const AdminPrinters = lazy(() => import("./pages/admin/AdminPrinters"));
+const AdminEquipment = lazy(() => import("./pages/admin/AdminEquipment"));
 const AdminBambuddy = lazy(() => import("./pages/admin/AdminBambuddy"));
 const AdminScrapReasons = lazy(() => import("./pages/admin/AdminScrapReasons"));
+const AdminSystemParameters = lazy(
+  () => import("./pages/admin/AdminSystemParameters"),
+);
 const AdminSpools = lazy(() => import("./pages/admin/AdminSpools"));
 const AdminSecurity = lazy(() => import("./pages/admin/AdminSecurity"));
 const AdminCycleCount = lazy(() => import("./pages/admin/AdminCycleCount"));
@@ -134,6 +139,7 @@ export default function App() {
     <ErrorBoundary>
       <AppProvider>
         <LocaleProvider>
+          <ZhText />
           <ApiContext.Provider value={api}>
             <ToastProvider>
               {/* Global API error toasts */}
@@ -378,12 +384,28 @@ export default function App() {
                       }
                     />
                     <Route
+                      path="equipment"
+                      element={
+                        <Suspense fallback={<PageLoader />}>
+                          <AdminEquipment />
+                        </Suspense>
+                      }
+                    />
+                    <Route
                       path="bambuddy"
                       element={
                         <Suspense fallback={<PageLoader />}>
                           <ProGate>
                             <AdminBambuddy />
                           </ProGate>
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="system-parameters"
+                      element={
+                        <Suspense fallback={<PageLoader />}>
+                          <AdminSystemParameters />
                         </Suspense>
                       }
                     />

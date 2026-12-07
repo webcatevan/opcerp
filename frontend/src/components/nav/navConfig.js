@@ -17,6 +17,7 @@ import {
   PurchasingIcon,
   WorkCentersIcon,
   PrintersIcon,
+  EquipmentIcon,
   CustomersIcon,
   MaterialImportIcon,
   InventoryIcon,
@@ -107,6 +108,12 @@ const navGroups = [
         icon: WorkCentersIcon,
       },
       { path: "/admin/printers", label: "Printers", icon: PrintersIcon },
+      {
+        path: "/admin/equipment",
+        label: "Equipment Ledger",
+        icon: EquipmentIcon,
+        adminOnly: true,
+      },
       {
         path: "/admin/bambuddy",
         label: "Bambuddy",
@@ -254,6 +261,12 @@ const navGroups = [
       {
         path: "/admin/settings",
         label: "Settings",
+        icon: SettingsIcon,
+        adminOnly: true,
+      },
+      {
+        path: "/admin/system-parameters",
+        label: "System Parameters",
         icon: SettingsIcon,
         adminOnly: true,
       },

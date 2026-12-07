@@ -1,0 +1,44 @@
+---
+description: opcerp 项目总体规则（FilaOps fork 的分支流程、本地环境、迁移、中文化、BOM 与工艺路线同步）
+alwaysApply: true
+---
+
+# opcerp 项目总体规则
+
+## 项目定位
+- opcerp 是 BLB3DPrinting/filaops 的二次开发 fork：`origin` = webcatevan/opcerp，`upstream` = BLB3DPrinting/filaops。
+- 通用约束沿用 `AGENT_POLICY.md`（技术栈、UOM 只走 `backend/app/core/uom_config.py`、文件大小限制、Core/PRO 边界）。其中 Windows 路径、PR 闭环、Aeonyx 会话流程针对上游仓库，本 fork 以本文件为准。
+
+## 分支与提交
+- 日常开发在 `custom` 分支。同步上游用 `git fetch upstream && git merge upstream/main`，不要 rebase。
+- 未经用户明确要求，不 commit、不 push。
+- 为减少合并冲突：新功能优先放新文件；必须改上游文件时，改动小而集中。
+
+## 本地环境
+- 后端：在 `backend/` 下运行 `uvicorn app.main:app --reload`，解释器是 `/Library/Frameworks/Python.framework/Versions/3.11/bin/python3`（`backend/venv` 没装依赖，不要用）。
+- 前端：Node 24，在 `frontend/` 下 `npm run dev`；用 `http://localhost:5173` 访问（用 127.0.0.1 登录 cookie 会失效）。
+- 数据库：`backend/.env` 指向 192.168.0.19 上的 `filaops` 库，这是共享开发库。`.env` 含密钥，不外泄、不提交。
+- 测试：pytest 会在同一服务器上创建 `filaops_test` 并建表，运行前先征得用户同意。vitest 在 Node 24 下有 jsdom ESM 加载问题，前端改动至少用 `npx vite build` 验证能编译。
+
+## 数据库迁移
+- 迁移放在 `backend/migrations/versions/`，按序号命名（如 `107_bom_routing_sync.py`），`down_revision` 接当前 head；动手前先 `python3 -m alembic heads` 确认只有一个 head。
+- 参照 106/107 的写法：只加可空列、用 inspector 判断列是否已存在、可重复执行。
+
+## 中文化（overlay 方式）
+- 翻译层在 `frontend/src/components/i18n/`：`ZhText.jsx` 用 MutationObserver 翻译 DOM 文本，以及 placeholder/title/aria-label/alt/label 属性；词条在 `pageZh.js`（EXACT 整句、TERMS 词语、patterns 动态句式）；菜单在 `components/nav/navI18n.js`。
+- JSX 保留上游英文文案，在 `pageZh.js` 的 EXACT 里加整句翻译，不要把上游 JSX 直接改成中文。
+- `window.confirm`、toast 等动态拼接的提示无法被 DOM 翻译命中，直接写中文。后端新增的用户可见错误信息也用中文。
+- 新增词条后用 node 验证，例如：
+
+```bash
+node --input-type=module -e 'import { translateUiText } from "./frontend/src/components/i18n/pageZh.js"; console.log(translateUiText("zh-CN", "Add Component"))'
+```
+
+## BOM 与工艺路线（单向同步）
+- 两者独立维护。`boms.routing_id` 为空表示独立 BOM；有值表示从该路线单向同步，BOM 行只读，只能在工艺路线里修改。
+- 同步逻辑在 `backend/app/services/bom_routing_sync.py`。修改路线、工序、工序物料的服务函数，必须在 commit 前调用 `_sync_bound_boms(db, routing_id)`。
+- 任何写 `bom_lines` 的新代码，必须先调用 `assert_bom_lines_editable(bom)`。
+- 成本口径：同步的 BOM 总成本取路线总成本（已含物料），不再叠加 BOM 行成本。
+
+## 沟通
+- 回复使用中文。

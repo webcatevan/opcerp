@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -21,9 +21,19 @@ from app.models.manufacturing import (
 from app.models.work_center import WorkCenter
 from app.models.product import Product
 from app.core.utils import get_or_404
+from app.services.bom_routing_sync import sync_boms_for_routing
 from app.services.operation_material_mapping import alias_operation_type_for_code
 
 logger = get_logger(__name__)
+
+
+def _sync_bound_boms(db: Session, routing_id: int | None) -> None:
+    """Regenerate lines of BOMs synced from this routing, in the same transaction.
+
+    Must be called before the routing write commits so both commit together.
+    """
+    if routing_id is not None:
+        sync_boms_for_routing(db, routing_id)
 
 
 # ---------------------------------------------------------------------------
@@ -177,7 +187,7 @@ def get_product_routing(db: Session, product_id: int) -> Routing:
             joinedload(Routing.operations).joinedload(RoutingOperation.work_center),
         )
         .filter(Routing.product_id == product_id, Routing.is_active.is_(True))
-        .order_by(desc(Routing.version))
+        .order_by(desc(Routing.version), desc(Routing.id))
         .first()
     )
     if not routing:
@@ -202,7 +212,16 @@ def create_routing(db: Session, *, data: dict, operations: list[dict] | None = N
         if not product_id:
             raise HTTPException(status_code=400, detail="Product ID is required for non-template routings")
         product = get_or_404(db, Product, product_id, "Product not found")
-        code = data.get("code") or f"RTG-{product.sku}-V{data.get('version', 1)}"
+        version = data.get("version", 1)
+        max_version = (
+            db.query(func.max(Routing.version))
+            .filter(Routing.product_id == product_id)
+            .scalar()
+        )
+        if max_version is not None and version <= max_version:
+            version = max_version + 1
+        data = {**data, "version": version}
+        code = data.get("code") or f"RTG-{product.sku}-V{version}"
         name = data.get("name") or f"{product.name} Routing"
 
     routing = Routing(
@@ -255,6 +274,7 @@ def update_routing(db: Session, routing_id: int, *, data: dict) -> Routing:
         setattr(routing, field, value)
 
     routing.updated_at = datetime.now(timezone.utc)
+    _sync_bound_boms(db, routing.id)
     db.commit()
     db.refresh(routing)
 
@@ -267,6 +287,7 @@ def delete_routing(db: Session, routing_id: int) -> None:
     routing = get_or_404(db, Routing, routing_id, "Routing not found")
     routing.is_active = False
     routing.updated_at = datetime.now(timezone.utc)
+    _sync_bound_boms(db, routing.id)
     db.commit()
     logger.info(f"Deactivated routing: {routing.code}")
 
@@ -473,6 +494,7 @@ def apply_template_to_product(
 
     db.flush()
     recalculate_routing_totals(routing, db)
+    _sync_bound_boms(db, routing.id)
     db.commit()
     db.refresh(routing)
 
@@ -521,6 +543,7 @@ def add_operation(db: Session, routing_id: int, *, data: dict) -> RoutingOperati
     db.flush()
 
     recalculate_routing_totals(routing, db)
+    _sync_bound_boms(db, routing_id)
     db.commit()
     db.refresh(operation)
 
@@ -583,6 +606,7 @@ def update_operation(db: Session, operation_id: int, *, data: dict) -> RoutingOp
 
     operation.updated_at = datetime.now(timezone.utc)
     recalculate_routing_totals(operation.routing, db)
+    _sync_bound_boms(db, operation.routing_id)
     db.commit()
     db.refresh(operation)
 
@@ -596,6 +620,7 @@ def delete_operation(db: Session, operation_id: int) -> None:
     operation.is_active = False
     operation.updated_at = datetime.now(timezone.utc)
     recalculate_routing_totals(operation.routing, db)
+    _sync_bound_boms(db, operation.routing_id)
     db.commit()
     logger.info(f"Deactivated operation {operation_id}")
 
@@ -664,6 +689,8 @@ def add_operation_material(
     operation = db.query(RoutingOperation).filter(RoutingOperation.id == operation_id).first()
     if operation and operation.routing:
         recalculate_routing_totals(operation.routing, db)
+    if operation:
+        _sync_bound_boms(db, operation.routing_id)
 
     db.commit()
     db.refresh(material)
@@ -708,6 +735,8 @@ def update_operation_material(
     # Recalculate routing totals to reflect the material change
     if material.routing_operation and material.routing_operation.routing:
         recalculate_routing_totals(material.routing_operation.routing, db)
+    if material.routing_operation:
+        _sync_bound_boms(db, material.routing_operation.routing_id)
 
     db.commit()
     db.refresh(material)
@@ -733,6 +762,7 @@ def delete_operation_material(db: Session, material_id: int) -> None:
     # Recalculate routing totals after material removal
     if routing:
         recalculate_routing_totals(routing, db)
+        _sync_bound_boms(db, routing.id)
 
     db.commit()
     logger.info(f"Deleted material {material_id}")
@@ -759,7 +789,7 @@ def get_manufacturing_bom(db: Session, product_id: int) -> tuple[Routing, Produc
             .joinedload(RoutingOperationMaterial.component),
         )
         .filter(Routing.product_id == product_id, Routing.is_active.is_(True))
-        .order_by(desc(Routing.version))
+        .order_by(desc(Routing.version), desc(Routing.id))
         .first()
     )
     if not routing:

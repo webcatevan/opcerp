@@ -29,6 +29,11 @@ from app.schemas.bom import (
 )
 from app.services.bom_component_cost import component_cost_for_bom, convert_line_quantity
 from app.services.uom_service import convert_quantity_safe
+from app.services.bom_routing_sync import (
+    assert_bom_lines_editable,
+    sync_bom_from_routing,
+    validate_routing_link,
+)
 
 logger = get_logger(__name__)
 
@@ -309,6 +314,9 @@ def build_bom_response(bom: BOM, db: Session) -> dict:
         "effective_date": bom.effective_date,
         "notes": bom.notes,
         "created_at": bom.created_at,
+        "routing_id": bom.routing_id,
+        "routing_synced_at": bom.routing_synced_at,
+        "routing_sync_error": bom.routing_sync_error,
         "lines": lines,
     }
 
@@ -629,17 +637,31 @@ def list_boms(
             if r.product_id not in routings_by_product:
                 routings_by_product[r.product_id] = r
 
+    # Routings bound to synced BOMs (may not be the product's default routing)
+    bound_ids = {bom.routing_id for bom in boms if bom.routing_id is not None}
+    bound_routings = {}
+    if bound_ids:
+        for r in db.query(Routing).filter(Routing.id.in_(bound_ids)).all():
+            bound_routings[r.id] = r
+
     result = []
     for bom in boms:
         product = bom.product
         material_cost = bom.total_cost or Decimal("0")
 
         # Get routing process cost from batch-loaded data
-        routing = routings_by_product.get(bom.product_id)
+        if bom.routing_id is not None:
+            routing = bound_routings.get(bom.routing_id)
+        else:
+            routing = routings_by_product.get(bom.product_id)
         process_cost = routing.total_cost if routing and routing.total_cost else Decimal("0")
 
-        # Combined total
-        combined_total = material_cost + process_cost
+        # Combined total. A synced BOM's lines are the routing's materials, and
+        # the routing total already includes them, so use the routing total alone.
+        if bom.routing_id is not None:
+            combined_total = process_cost
+        else:
+            combined_total = material_cost + process_cost
 
         result.append({
             "id": bom.id,
@@ -651,6 +673,7 @@ def list_boms(
             "version": bom.version,
             "revision": bom.revision,
             "active": bom.active,
+            "routing_id": bom.routing_id,
             "material_cost": material_cost,
             "process_cost": process_cost,
             "total_cost": combined_total,
@@ -708,6 +731,8 @@ def create_bom(
 
     # If BOM exists and we're not forcing a new version, add lines to existing BOM
     if existing_bom and not force_new:
+        if bom_data.lines:
+            assert_bom_lines_editable(existing_bom)
         logger.info(
             "Adding lines to existing BOM (upsert)",
             extra={
@@ -857,9 +882,39 @@ def update_bom_header(db: Session, bom_id: int, bom_data: BOMUpdate) -> dict:
 
     # Update provided fields
     update_data = bom_data.model_dump(exclude_unset=True)
+
+    routing_changed = "routing_id" in update_data and update_data["routing_id"] != bom.routing_id
+    if routing_changed and update_data["routing_id"] is not None:
+        validate_routing_link(db, bom.product_id, update_data["routing_id"])
+
     for field, value in update_data.items():
         setattr(bom, field, value)
 
+    # Linking/unlinking a routing regenerates (or freezes) the lines right away.
+    if routing_changed:
+        sync_bom_from_routing(db, bom)
+
+    db.commit()
+    db.refresh(bom)
+
+    return build_bom_response(bom, db)
+
+
+def resync_bom_from_routing(db: Session, bom_id: int) -> dict:
+    """Force-regenerate lines from the linked routing and return the BOM."""
+    bom = db.query(BOM).filter(BOM.id == bom_id).first()
+    if not bom:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="BOM not found"
+        )
+    if bom.routing_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="该物料清单未同步工艺路线",
+        )
+
+    sync_bom_from_routing(db, bom)
     db.commit()
     db.refresh(bom)
 
@@ -893,6 +948,7 @@ def add_bom_line(db: Session, bom_id: int, line_data: BOMLineCreate) -> dict:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="BOM not found"
         )
+    assert_bom_lines_editable(bom)
 
     # Verify component exists
     component = db.query(Product).filter(Product.id == line_data.component_id).first()
@@ -973,6 +1029,7 @@ def update_bom_line(db: Session, bom_id: int, line_id: int, line_data: BOMLineUp
             status_code=status.HTTP_404_NOT_FOUND,
             detail="BOM line not found"
         )
+    assert_bom_lines_editable(line.bom)
 
     # If changing component, verify it exists
     new_component = None
@@ -1029,6 +1086,7 @@ def delete_bom_line(db: Session, bom_id: int, line_id: int) -> None:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="BOM line not found"
         )
+    assert_bom_lines_editable(line.bom)
 
     db.delete(line)
 

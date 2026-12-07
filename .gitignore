@@ -24,6 +24,9 @@ backend/.env.production
 secrets/
 credentials/
 
+# Local install_uuid / license config (AI key encryption on macOS/dev)
+backend/.filaops-config/
+
 # Claude Code local settings (may contain secrets)
 .claude/settings.local.json
 .claude/*.lock
