@@ -1352,6 +1352,8 @@ export default function Onboarding() {
                           }}
                         >
                           <option value="">Select model…</option>
+                          <option value="H3C">H3C</option>
+                          <option value="H2D">H2D</option>
                           <option value="X1C">X1 Carbon</option>
                           <option value="X1E">X1E</option>
                           <option value="P1S">P1S</option>

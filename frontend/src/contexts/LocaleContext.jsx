@@ -3,13 +3,13 @@
  * LocaleContext — company locale and currency settings.
  *
  * Fetches /api/v1/settings/company (cookie-auth) once at mount and provides:
- *   { currency_code, locale, updateLocaleSettings }
+ *   { currency_code, locale, weight_unit, updateLocaleSettings }
  *
- * Falls back to USD / en-US when not authenticated or fetch fails.
+ * Falls back to USD / en-US / oz when not authenticated or fetch fails.
  * Cached in localStorage so a refresh with zh-* does not flash English UI.
  *
  * Usage:
- *   const { currency_code, locale } = useLocale();
+ *   const { currency_code, locale, weight_unit } = useLocale();
  *
  * After saving settings in AdminSettings, call updateLocaleSettings() so all
  * components reflect the new locale without a full page reload.
@@ -17,8 +17,9 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
 import { API_URL } from "../config/api";
 import { setLocaleDefaults } from "../lib/number";
+import { normalizeWeightUnit } from "../lib/weightUnit";
 
-const DEFAULTS = { currency_code: "USD", locale: "en-US" };
+const DEFAULTS = { currency_code: "USD", locale: "en-US", weight_unit: "oz" };
 const CACHE_KEY = "filaops.localeSettings";
 
 function readCache() {
@@ -30,6 +31,7 @@ function readCache() {
     return {
       currency_code: parsed.currency_code || DEFAULTS.currency_code,
       locale: parsed.locale || DEFAULTS.locale,
+      weight_unit: normalizeWeightUnit(parsed.weight_unit || DEFAULTS.weight_unit),
     };
   } catch {
     return null;
@@ -43,6 +45,7 @@ function writeCache(settings) {
       JSON.stringify({
         currency_code: settings.currency_code,
         locale: settings.locale,
+        weight_unit: normalizeWeightUnit(settings.weight_unit),
       }),
     );
   } catch {
@@ -63,10 +66,11 @@ export function LocaleProvider({ children }) {
     return initialSettings;
   });
 
-  const applySettings = useCallback((currency_code, locale) => {
+  const applySettings = useCallback((currency_code, locale, weight_unit) => {
     const next = {
       currency_code: currency_code || DEFAULTS.currency_code,
       locale: locale || DEFAULTS.locale,
+      weight_unit: normalizeWeightUnit(weight_unit || DEFAULTS.weight_unit),
     };
     setLocaleDefaults(next.currency_code, next.locale);
     writeCache(next);
@@ -80,7 +84,7 @@ export function LocaleProvider({ children }) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
-        applySettings(data.currency_code, data.locale);
+        applySettings(data.currency_code, data.locale, data.weight_unit);
       })
       .catch(() => {
         // Unauthenticated or network error — keep cache/defaults
@@ -97,7 +101,7 @@ export function LocaleProvider({ children }) {
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!data) return;
-          applySettings(data.currency_code, data.locale);
+          applySettings(data.currency_code, data.locale, data.weight_unit);
         })
         .catch(() => {});
     };
@@ -107,7 +111,13 @@ export function LocaleProvider({ children }) {
 
   const updateLocaleSettings = useCallback((patch) => {
     setSettings((prev) => {
-      const next = { ...prev, ...patch };
+      const next = {
+        ...prev,
+        ...patch,
+        weight_unit: normalizeWeightUnit(
+          patch.weight_unit !== undefined ? patch.weight_unit : prev.weight_unit,
+        ),
+      };
       setLocaleDefaults(next.currency_code, next.locale);
       writeCache(next);
       return next;

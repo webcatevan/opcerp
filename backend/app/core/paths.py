@@ -145,6 +145,19 @@ def resolve_upload_qc_photos_dir(override: str | None = None) -> Path:
     return BACKEND_DIR / "uploads" / "qc_photos"
 
 
+def resolve_upload_routing_models_dir(override: str | None = None) -> Path:
+    """Routing CAD / modeling file upload directory.
+
+    Default: ``<backend>/uploads/routing_model_files`` (authenticated download
+    only — not served via public ``/static``).
+    Override: ``UPLOAD_ROUTING_MODELS_DIR`` env / ``settings.UPLOAD_ROUTING_MODELS_DIR``.
+    """
+    overridden = _coerce_override(override)
+    if overridden is not None:
+        return overridden
+    return BACKEND_DIR / "uploads" / "routing_model_files"
+
+
 def resolve_frontend_dist(override: str | None = None) -> Path | None:
     """React SPA dist directory, OR None if unset.
 

@@ -188,6 +188,8 @@ class DiscoveredPrinter(BaseModel):
 # checked against the official manufacturer spec page on 2026-07-11. Source
 # per model (secondary URL where the primary page omits a value):
 #
+#   bambulab:H3C        https://bambulab.com/en-us/h3c/specs
+#                       (AMS 3H 9 slots; expand to 24 via AMS/AMS 2 Pro/AMS HT)
 #   bambulab:H2D        https://bambulab.com/en-us/h2d/tech-specs
 #                       (24 slots: https://us.store.bambulab.com/products/h2d)
 #   bambulab:H2D Pro    https://bambulab.com/en-us/h2d-pro/tech-specs
@@ -253,6 +255,18 @@ class DiscoveredPrinter(BaseModel):
 # quotes a chamber figure.
 KNOWN_PRINTER_MODELS: Dict[str, Dict[str, Any]] = {
     # ---- Bambu Lab — current lineup ----
+    "bambulab:H3C": {
+        "brand": PrinterBrand.BAMBULAB,
+        "model": "H3C",
+        "capabilities": PrinterCapabilities(
+            bed_width_mm=330, bed_depth_mm=320, bed_height_mm=325,
+            has_enclosure=True, has_active_chamber_heat=True, chamber_temp_max_c=65,
+            nozzle_count=9, nozzle_temp_max_c=350,
+            has_ams_support=True, max_material_slots=24,
+            has_heated_chamber=True, filament_count=9,
+            has_camera=True, max_bed_temp=120,
+        ),
+    },
     "bambulab:H2D": {
         "brand": PrinterBrand.BAMBULAB,
         "model": "H2D",

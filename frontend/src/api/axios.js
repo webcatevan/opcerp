@@ -137,14 +137,22 @@ const post = async (path, body, config = {}) => {
     });
   }
 
-  // Standard fetch for non-progress requests
+  // Standard fetch for non-progress requests.
+  // For FormData, never force Content-Type — the browser must set multipart
+  // boundary. Callers that pass Content-Type: multipart/form-data break uploads.
+  const mergedHeaders = {
+    ...headers,
+    ...config.headers,
+  };
+  if (body instanceof FormData) {
+    delete mergedHeaders['Content-Type'];
+    delete mergedHeaders['content-type'];
+  }
+
   const response = await fetch(buildUrl(path), {
     method: 'POST',
     credentials: 'include',
-    headers: {
-      ...headers,
-      ...config.headers,
-    },
+    headers: mergedHeaders,
     body,
   });
 

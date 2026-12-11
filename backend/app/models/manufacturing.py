@@ -109,6 +109,12 @@ class Routing(Base):
     product = relationship("Product", back_populates="routings")
     operations = relationship("RoutingOperation", back_populates="routing",
                               cascade="all, delete-orphan", order_by="RoutingOperation.sequence")
+    model_files = relationship(
+        "RoutingModelFile",
+        back_populates="routing",
+        cascade="all, delete-orphan",
+        order_by="RoutingModelFile.id",
+    )
 
     def __repr__(self):
         return f"<Routing {self.code} for product_id={self.product_id}>"
@@ -371,6 +377,51 @@ class RoutingOperationMaterial(Base):
             gross_qty = base_qty
 
         return gross_qty * (1 + scrap)
+
+
+class RoutingModelFile(Base):
+    """CAD / modeling file attached to a routing (工艺建模文件)."""
+
+    __tablename__ = "routing_model_files"
+
+    id = Column(Integer, primary_key=True, index=True)
+    routing_id = Column(
+        Integer,
+        ForeignKey("routings.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    file_name = Column(String(255), nullable=False)
+    original_file_name = Column(String(255), nullable=True)
+    file_path = Column(String(500), nullable=False)
+    file_size = Column(Integer, nullable=True)
+    mime_type = Column(String(100), nullable=True)
+    file_format = Column(String(20), nullable=True)  # .stl / .3mf / .step …
+    notes = Column(Text, nullable=True)
+
+    uploaded_by = Column(String(100), nullable=True)
+    uploaded_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    created_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    routing = relationship("Routing", back_populates="model_files")
+
+    def __repr__(self):
+        return f"<RoutingModelFile {self.id}: {self.original_file_name or self.file_name}>"
 
 
 class OperationType(Base):
