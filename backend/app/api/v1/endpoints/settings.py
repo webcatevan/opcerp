@@ -86,6 +86,7 @@ class CompanySettingsResponse(BaseModel):
     # i18n / Locale
     currency_code: Optional[str] = "USD"  # ISO 4217 (e.g., "USD", "EUR", "CAD")
     locale: Optional[str] = "en-US"  # BCP-47 (e.g., "en-US", "fr-CA", "ar-SA")
+    weight_unit: Optional[str] = "oz"  # oz | g — label only; value stored as entered
 
     # Business hours settings
     business_hours_start: Optional[int] = None  # Hour of day (0-23), default 8am
@@ -137,6 +138,7 @@ class CompanySettingsUpdate(BaseModel):
     # i18n / Locale
     currency_code: Optional[str] = Field(None, max_length=10, pattern=r"^[A-Z]{3}$")
     locale: Optional[str] = Field(None, max_length=20)
+    weight_unit: Optional[str] = Field(None, pattern=r"^(oz|g)$")
 
     # Business hours settings
     business_hours_start: Optional[int] = Field(None, ge=0, le=23)  # Hour of day (0-23)
@@ -213,6 +215,7 @@ def settings_to_response(settings: CompanySettings) -> CompanySettingsResponse:
         timezone=settings.timezone,
         currency_code=settings.currency_code or "USD",
         locale=settings.locale or "en-US",
+        weight_unit=getattr(settings, "weight_unit", None) or "oz",
         business_hours_start=settings.business_hours_start,
         business_hours_end=settings.business_hours_end,
         business_days_per_week=settings.business_days_per_week,

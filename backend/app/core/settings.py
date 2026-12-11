@@ -432,6 +432,10 @@ class Settings(BaseSettings):
         default="",
         description="QC inspection photo upload dir (defaults to <backend>/uploads/qc_photos)",
     )
+    UPLOAD_ROUTING_MODELS_DIR: str = Field(
+        default="",
+        description="Routing modeling file upload dir (defaults to <backend>/uploads/routing_model_files)",
+    )
     FRONTEND_DIST: str = Field(
         default="",
         description=(

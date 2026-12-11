@@ -68,6 +68,10 @@ class CompanySettings(Base):
     # BCP-47 locale string — controls number/date formatting (e.g. "en-US", "fr-CA", "ar-SA")
     locale = Column(String(20), nullable=True, default="en-US")
 
+    # Item shipping weight unit label (oz | g). Value in products.weight_oz
+    # is stored as entered — no g↔oz conversion.
+    weight_unit = Column(String(5), nullable=True, default="oz")  # oz | g
+
     # Timezone
     # IANA timezone name (e.g., "America/New_York", "America/Chicago")
     timezone = Column(String(50), nullable=True, default="America/New_York")

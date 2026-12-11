@@ -61,6 +61,7 @@ const AdminSettings = () => {
     timezone: "America/New_York",
     currency_code: "USD",
     locale: "en-US",
+    weight_unit: "oz",
     company_phone: "",
     company_email: "",
     company_website: "",
@@ -102,6 +103,7 @@ const AdminSettings = () => {
       setSettings(data);
       const currency_code = data.currency_code || "USD";
       const locale = data.locale || "en-US";
+      const weight_unit = data.weight_unit === "g" ? "g" : "oz";
       setForm({
         company_name: data.company_name || "",
         company_address_line1: data.company_address_line1 || "",
@@ -113,6 +115,7 @@ const AdminSettings = () => {
         timezone: data.timezone || "America/New_York",
         currency_code,
         locale,
+        weight_unit,
         company_phone: data.company_phone || "",
         company_email: data.company_email || "",
         company_website: data.company_website || "",
@@ -131,7 +134,7 @@ const AdminSettings = () => {
         auto_dispatch: Boolean(data.auto_dispatch),
       });
       // Keep global UI locale in sync with the saved company setting on load.
-      updateLocaleSettings({ currency_code, locale });
+      updateLocaleSettings({ currency_code, locale, weight_unit });
     } catch (error) {
       toast.error("Failed to load settings: " + error.message);
     } finally {
@@ -171,7 +174,11 @@ const AdminSettings = () => {
       });
       setSettings(data);
       // Push locale changes so all components reflect immediately without reload
-      updateLocaleSettings({ currency_code: data.currency_code, locale: data.locale });
+      updateLocaleSettings({
+        currency_code: data.currency_code,
+        locale: data.locale,
+        weight_unit: data.weight_unit === "g" ? "g" : "oz",
+      });
       toast.success("Settings saved successfully!");
     } catch (error) {
       toast.error("Failed to save settings: " + error.message);
@@ -608,6 +615,25 @@ const AdminSettings = () => {
                 {zhUi
                   ? "控制小数点、千分位和日期格式。若选择中文格式，界面语言也会切到中文。"
                   : "Controls decimal separators, thousands separators, and date formats. Choosing a Chinese format also sets the UI language to Chinese."}
+              </p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1">
+                {zhUi ? "重量单位" : "Weight Unit"}
+              </label>
+              <select
+                name="weight_unit"
+                value={form.weight_unit || "oz"}
+                onChange={handleChange}
+                className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
+              >
+                <option value="g">{zhUi ? "克 (g)" : "Grams (g)"}</option>
+                <option value="oz">{zhUi ? "盎司 (oz)" : "Ounces (oz)"}</option>
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                {zhUi
+                  ? "物料表单中「重量」字段的单位标签。输入数值原样保存，不做克/盎司换算。"
+                  : "Label for the Weight field on item forms. Values are stored as entered, with no g/oz conversion."}
               </p>
             </div>
           </div>

@@ -7,32 +7,48 @@ Uses routing_service for business logic (ARCHITECT-003).
 # pyright: reportArgumentType=false
 # pyright: reportAssignmentType=false
 # SQLAlchemy Column types resolve to actual values at runtime
-from fastapi import APIRouter, Depends, Query, status
-from typing import List, Optional
+import mimetypes
+import os
+import uuid
+from datetime import datetime, timezone
 from decimal import Decimal
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
+from app.api.v1.deps import get_current_staff_user
+from app.core.paths import resolve_upload_routing_models_dir
+from app.core.settings import settings
 from app.db.session import get_db
 from app.logging_config import get_logger
-from app.models.manufacturing import Routing, RoutingOperation, RoutingOperationMaterial
+from app.models.manufacturing import (
+    Routing,
+    RoutingModelFile,
+    RoutingOperation,
+    RoutingOperationMaterial,
+)
 from app.models.product import Product
-from app.api.v1.deps import get_current_staff_user
 from app.models.user import User
 from app.schemas.manufacturing import (
-    RoutingCreate,
-    RoutingUpdate,
-    RoutingResponse,
-    RoutingListResponse,
-    RoutingOperationCreate,
-    RoutingOperationUpdate,
-    RoutingOperationResponse,
     ApplyTemplateRequest,
     ApplyTemplateResponse,
-    RoutingOperationMaterialCreate,
-    RoutingOperationMaterialUpdate,
-    RoutingOperationMaterialResponse,
-    RoutingOperationWithMaterialsResponse,
     ManufacturingBOMResponse,
+    RoutingCreate,
+    RoutingListResponse,
+    RoutingModelFileResponse,
+    RoutingModelFileUpdate,
+    RoutingOperationCreate,
+    RoutingOperationMaterialCreate,
+    RoutingOperationMaterialResponse,
+    RoutingOperationMaterialUpdate,
+    RoutingOperationResponse,
+    RoutingOperationUpdate,
+    RoutingOperationWithMaterialsResponse,
+    RoutingResponse,
+    RoutingUpdate,
 )
 from app.services import routing_service
 
@@ -516,3 +532,235 @@ def _build_manufacturing_bom_response(
         created_at=routing.created_at,
         updated_at=routing.updated_at,
     )
+
+
+# ============================================================================
+# Routing Modeling Files (CAD / 建模文件)
+# ============================================================================
+
+ALLOWED_MODEL_EXTENSIONS = {
+    ".stl",
+    ".3mf",
+    ".obj",
+    ".step",
+    ".stp",
+    ".iges",
+    ".igs",
+    ".fbx",
+    ".dae",
+    ".glb",
+    ".gltf",
+    ".f3d",
+    ".zip",
+    ".7z",
+    ".rar",
+    ".pdf",
+}
+MAX_MODEL_FILE_BYTES = 200 * 1024 * 1024  # 200 MB
+UPLOAD_MODEL_DIR = resolve_upload_routing_models_dir(settings.UPLOAD_ROUTING_MODELS_DIR)
+
+
+def _ensure_model_upload_dir() -> None:
+    UPLOAD_MODEL_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _model_file_to_response(doc: RoutingModelFile) -> RoutingModelFileResponse:
+    return RoutingModelFileResponse(
+        id=doc.id,
+        routing_id=doc.routing_id,
+        file_name=doc.file_name,
+        original_file_name=doc.original_file_name,
+        file_size=doc.file_size,
+        mime_type=doc.mime_type,
+        file_format=doc.file_format,
+        notes=doc.notes,
+        uploaded_by=doc.uploaded_by,
+        uploaded_at=doc.uploaded_at,
+        download_url=f"/api/v1/routings/{doc.routing_id}/model-files/{doc.id}/download",
+    )
+
+
+def _safe_model_filename(original_filename: str, routing_code: str) -> str:
+    ext = os.path.splitext(original_filename)[1].lower() or ".bin"
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    unique_id = str(uuid.uuid4())[:8]
+    safe_code = "".join(c if c.isalnum() or c in "-_" else "_" for c in (routing_code or "routing"))
+    return f"{safe_code}_{timestamp}_{unique_id}{ext}"
+
+
+@router.get("/{routing_id}/model-files", response_model=List[RoutingModelFileResponse])
+async def list_routing_model_files(
+    routing_id: int,
+    db: Session = Depends(get_db),
+):
+    """List CAD / modeling files attached to a routing."""
+    routing = db.query(Routing).filter(Routing.id == routing_id).first()
+    if not routing:
+        raise HTTPException(status_code=404, detail="Routing not found")
+
+    docs = (
+        db.query(RoutingModelFile)
+        .filter(RoutingModelFile.routing_id == routing_id)
+        .order_by(desc(RoutingModelFile.uploaded_at))
+        .all()
+    )
+    return [_model_file_to_response(d) for d in docs]
+
+
+@router.post(
+    "/{routing_id}/model-files",
+    response_model=RoutingModelFileResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_routing_model_file(
+    routing_id: int,
+    file: UploadFile = File(...),
+    notes: Optional[str] = Form(None),
+    current_user: User = Depends(get_current_staff_user),
+    db: Session = Depends(get_db),
+):
+    """Upload a CAD / modeling file for a routing."""
+    routing = db.query(Routing).filter(Routing.id == routing_id).first()
+    if not routing:
+        raise HTTPException(status_code=404, detail="Routing not found")
+
+    original_filename = file.filename or "model"
+    ext = os.path.splitext(original_filename)[1].lower()
+    if ext not in ALLOWED_MODEL_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"File type '{ext or '(none)'}' not allowed. "
+                f"Allowed: {', '.join(sorted(ALLOWED_MODEL_EXTENSIONS))}"
+            ),
+        )
+
+    content = await file.read()
+    if len(content) > MAX_MODEL_FILE_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large. Maximum size is {MAX_MODEL_FILE_BYTES // (1024 * 1024)} MB",
+        )
+
+    mime_type = (
+        file.content_type
+        or mimetypes.guess_type(original_filename)[0]
+        or "application/octet-stream"
+    )
+    safe_filename = _safe_model_filename(original_filename, routing.code or f"R{routing_id}")
+
+    _ensure_model_upload_dir()
+    local_path = os.path.join(str(UPLOAD_MODEL_DIR), safe_filename)
+    with open(local_path, "wb") as f:
+        f.write(content)
+
+    doc = RoutingModelFile(
+        routing_id=routing_id,
+        file_name=safe_filename,
+        original_file_name=original_filename,
+        file_path=local_path,
+        file_size=len(content),
+        mime_type=mime_type,
+        file_format=ext,
+        notes=notes,
+        uploaded_by=current_user.email,
+        uploaded_at=datetime.now(timezone.utc),
+    )
+    db.add(doc)
+    db.commit()
+    db.refresh(doc)
+
+    logger.info(
+        "Uploaded model file %s for routing %s (%s)",
+        doc.id,
+        routing.code,
+        original_filename,
+    )
+    return _model_file_to_response(doc)
+
+
+@router.get("/{routing_id}/model-files/{file_id}/download")
+async def download_routing_model_file(
+    routing_id: int,
+    file_id: int,
+    db: Session = Depends(get_db),
+):
+    """Download a routing modeling file."""
+    doc = (
+        db.query(RoutingModelFile)
+        .filter(
+            RoutingModelFile.id == file_id,
+            RoutingModelFile.routing_id == routing_id,
+        )
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Model file not found")
+
+    if not doc.file_path or not os.path.exists(doc.file_path):
+        raise HTTPException(status_code=404, detail="File not found on storage")
+
+    return FileResponse(
+        path=doc.file_path,
+        filename=doc.original_file_name or doc.file_name,
+        media_type=doc.mime_type or "application/octet-stream",
+    )
+
+
+@router.patch(
+    "/{routing_id}/model-files/{file_id}",
+    response_model=RoutingModelFileResponse,
+)
+async def update_routing_model_file(
+    routing_id: int,
+    file_id: int,
+    data: RoutingModelFileUpdate,
+    db: Session = Depends(get_db),
+):
+    """Update modeling-file metadata (notes)."""
+    doc = (
+        db.query(RoutingModelFile)
+        .filter(
+            RoutingModelFile.id == file_id,
+            RoutingModelFile.routing_id == routing_id,
+        )
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Model file not found")
+
+    if data.notes is not None:
+        doc.notes = data.notes
+    doc.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(doc)
+    return _model_file_to_response(doc)
+
+
+@router.delete("/{routing_id}/model-files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_routing_model_file(
+    routing_id: int,
+    file_id: int,
+    db: Session = Depends(get_db),
+):
+    """Delete a routing modeling file and its stored content."""
+    doc = (
+        db.query(RoutingModelFile)
+        .filter(
+            RoutingModelFile.id == file_id,
+            RoutingModelFile.routing_id == routing_id,
+        )
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Model file not found")
+
+    if doc.file_path and os.path.exists(doc.file_path):
+        try:
+            os.remove(doc.file_path)
+        except OSError as exc:
+            logger.warning("Failed to delete model file from disk: %s", exc)
+
+    db.delete(doc)
+    db.commit()
+    return None

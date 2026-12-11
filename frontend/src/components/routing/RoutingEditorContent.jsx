@@ -10,6 +10,8 @@ import { API_URL } from "../../config/api";
 import OperationMaterialModal from "../OperationMaterialModal";
 import OperationRow from "./OperationRow";
 import AddOperationForm from "./AddOperationForm";
+import RoutingModelFiles from "./RoutingModelFiles";
+import RoutingProductSearch from "./RoutingProductSearch";
 
 export default function RoutingEditorContent({
   productId = null,
@@ -696,25 +698,16 @@ export default function RoutingEditorContent({
           <label className="block text-sm font-medium text-gray-300 mb-2">
             Select Product *
           </label>
-          <select
+          <RoutingProductSearch
+            products={productList}
             value={selectedProductId}
-            onChange={(e) => {
-              const nextProductId = e.target.value;
+            onChange={(nextProductId) => {
               setSelectedProductId(nextProductId);
               if (nextProductId) {
                 fetchRoutingByProduct(nextProductId);
               }
             }}
-            className="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white"
-            required
-          >
-            <option value="">Select a product...</option>
-            {productList.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.sku} - {p.name}
-              </option>
-            ))}
-          </select>
+          />
           <p className="text-xs text-gray-500 mt-2">
             Select a product to create or edit its routing
           </p>
@@ -753,6 +746,9 @@ export default function RoutingEditorContent({
               </div>
             </div>
           )}
+
+          {/* Modeling files — available after routing is persisted */}
+          <RoutingModelFiles routingId={routing?.id || routingId || null} />
 
           {/* Operations */}
           <div className="mb-6">

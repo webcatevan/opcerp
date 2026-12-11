@@ -4,7 +4,7 @@
  * Replaces the complex ItemWizard with a clean, focused form.
  * BOM and Routing are managed separately via dedicated editors.
  */
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { API_URL } from "../config/api";
 import {
   validateRequired,
@@ -21,6 +21,8 @@ import ItemActiveControls from "./items/ItemActiveControls";
 import ItemFormLoadState from "./items/ItemFormLoadState";
 import ProductSourcesSection from "./items/ProductSourcesSection";
 import useItemEditSource from "../hooks/useItemEditSource";
+import { useLocale } from "../contexts/LocaleContext";
+import { weightFieldLabel } from "../lib/weightUnit";
 
 const PROCUREMENT_TYPES = [
   { value: "make", label: "Make (Manufactured)" },
@@ -33,8 +35,7 @@ const STOCKING_POLICIES = [
   { value: "stocked", label: "Stocked (Reorder Point)" },
 ];
 
-const PHYSICAL_FIELDS = [
-  { name: "weight_oz", label: "Weight (oz)" },
+const DIMENSION_FIELDS = [
   { name: "length_in", label: "Length (in)" },
   { name: "width_in", label: "Width (in)" },
   { name: "height_in", label: "Height (in)" },
@@ -59,6 +60,7 @@ const buildFormState = (item) => ({
   lead_time_days: item?.lead_time_days ?? "",
   min_order_qty: item?.min_order_qty ?? "",
   preferred_vendor_id: item?.preferred_vendor_id || null,
+  // Stored as-entered; unit label comes from company weight_unit setting.
   weight_oz: item?.weight_oz || "",
   length_in: item?.length_in || "",
   width_in: item?.width_in || "",
@@ -73,6 +75,15 @@ export default function ItemForm({
   onSuccess,
   editingItem = null,
 }) {
+  const { weight_unit: weightUnit = "oz" } = useLocale();
+  const physicalFields = useMemo(
+    () => [
+      { name: "weight_oz", label: weightFieldLabel(weightUnit) },
+      ...DIMENSION_FIELDS,
+    ],
+    [weightUnit],
+  );
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [errors, setErrors] = useState({});
@@ -194,7 +205,7 @@ export default function ItemForm({
       ];
     }
 
-    for (const field of PHYSICAL_FIELDS) {
+    for (const field of physicalFields) {
       if (isPackaging || (formData[field.name] !== "" && formData[field.name] !== null)) {
         validationRules[field.name] = [
           ...(isPackaging ? [(v) => validateRequired(v, field.label)] : []),
@@ -783,7 +794,7 @@ export default function ItemForm({
                 Physical / Shipping
               </h3>
               <div className="grid grid-cols-2 gap-4">
-                {PHYSICAL_FIELDS.map((field) => (
+                {physicalFields.map((field) => (
                   <div key={field.name}>
                     <label
                       htmlFor={`item-${field.name.replace("_", "-")}`}
@@ -816,8 +827,7 @@ export default function ItemForm({
                     />
                     {errors[field.name] && (
                       <p
-                        id={`item-${field.name.replace("_", "-")}-error`}
-                        role="alert"
+                        id={`item-${field.name.replace("_", "-")}-error`}                        role="alert"
                         className="text-red-400 text-sm mt-1"
                       >
                         {errors[field.name]}

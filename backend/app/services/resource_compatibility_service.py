@@ -107,7 +107,7 @@ def machine_has_enclosure(resource: Union[Resource, _ResourceAdapter]) -> bool:
     # BambuLab models with enclosures (substring match to handle stored values
     # like "Bambu Lab X1C", "X1 Carbon", "X1", etc.).
     # P1P has no enclosure; X1 (non-Carbon) does.
-    enclosed_models = ['X1C', 'X1 CARBON', 'X1', 'P1S']
+    enclosed_models = ['H3C', 'H2D', 'H2D PRO', 'H2S', 'X2D', 'P2S', 'X1C', 'X1 CARBON', 'X1', 'X1E', 'P1S']
     if any(m in machine_type_upper for m in enclosed_models):
         return True
 

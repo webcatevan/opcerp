@@ -336,6 +336,29 @@ class RoutingListResponse(BaseModel):
         from_attributes = True
 
 
+class RoutingModelFileResponse(BaseModel):
+    """CAD / modeling file attached to a routing"""
+    id: int
+    routing_id: int
+    file_name: str
+    original_file_name: Optional[str] = None
+    file_size: Optional[int] = None
+    mime_type: Optional[str] = None
+    file_format: Optional[str] = None
+    notes: Optional[str] = None
+    uploaded_by: Optional[str] = None
+    uploaded_at: datetime
+    download_url: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class RoutingModelFileUpdate(BaseModel):
+    """Update modeling-file metadata"""
+    notes: Optional[str] = None
+
+
 # ============================================================================
 # Capacity Schemas
 # ============================================================================

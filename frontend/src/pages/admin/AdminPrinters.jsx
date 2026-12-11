@@ -19,14 +19,9 @@ export default function AdminPrinters() {
   const api = useApi();
   const toast = useToast();
   const { isPro, hasFeature, loading: featureFlagsLoading } = useFeatureFlags();
-  // HUD view mode is a PRO visual layer gated behind the filafarm feature.
-  // Core shows the existing tailwind table view; PRO can toggle into the
-  // industrial control panel HUD with live gauges, AMS, and status glow.
-  //
-  // We gate on !featureFlagsLoading too so the locked CTA + upsell toast
-  // don't flash on first paint before /system/info returns. A true PRO user
-  // would otherwise see the "upgrade to unlock" toast briefly on cold load.
-  const canUseHud = !featureFlagsLoading && isPro && hasFeature("filafarm");
+  // Live FilaFarm telemetry / remote commands stay PRO-gated.
+  // Card (HUD) layout itself is available to everyone.
+  const hasFilaFarmLive = !featureFlagsLoading && isPro && hasFeature("filafarm");
   const [activeTab, setActiveTab] = useState("list"); // list | discovery | import | maintenance
   const [viewMode, setViewMode] = useState("table"); // table | hud
   const [printers, setPrinters] = useState([]);
@@ -97,24 +92,9 @@ export default function AdminPrinters() {
     }
   }, [activeTab, filters.brand, filters.status]);
 
-  // Force viewMode back to "table" if the PRO/filafarm license is revoked
-  // mid-session. Prevents users from being stranded in a locked HUD view
-  // after a downgrade event. The render path also double-gates on canUseHud
-  // below so the HUD never renders without the feature flag.
-  useEffect(() => {
-    if (!canUseHud && viewMode === "hud") {
-      setViewMode("table");
-    }
-  }, [canUseHud, viewMode]);
-
-  // Live telemetry polling (table and HUD views alike, whenever PRO's
-  // FilaFarm is available). Re-fetches when viewMode, canUseHud,
-  // or activeTab changes so:
-  //   - gaining the feature immediately picks up live telemetry
-  //   - switching tabs clears the interval (no leaked polling)
-  //   - losing PRO license stops the polling
-  // Uses a ref guard to skip the initial mount (the mount effect at
-  // line 67 already calls fetchPrinters, so this avoids a double fetch).
+  // Live telemetry polling whenever FilaFarm is available.
+  // Uses a ref guard to skip the initial mount (the mount effect already
+  // calls fetchPrinters, so this avoids a double fetch).
   const hudEffectMounted = useRef(false);
   useEffect(() => {
     if (!hudEffectMounted.current) {
@@ -123,11 +103,11 @@ export default function AdminPrinters() {
     }
     if (activeTab !== "list") return;
     fetchPrinters();
-    if (canUseHud) {
+    if (hasFilaFarmLive) {
       const hudInterval = setInterval(() => fetchPrinters({ silent: true }), 15000);
       return () => clearInterval(hudInterval);
     }
-  }, [viewMode, canUseHud, activeTab]);
+  }, [viewMode, hasFilaFarmLive, activeTab]);
 
   // ============================================================================
   // Data Fetching
@@ -154,13 +134,12 @@ export default function AdminPrinters() {
       // (often weeks old), so without the overlay the table read "offline"
       // for printers that were printing. mergeLiveTelemetry matches by
       // string ID (PRO sends strings) and keeps Core's numeric `id`.
-      if (canUseHud) {
+      if (hasFilaFarmLive) {
         try {
           const proData = await api.get("/api/v1/pro/filafarm/printers");
           printerList = mergeLiveTelemetry(printerList, proData.printers);
         } catch (err) {
-          // PRO endpoint unavailable (fleet not started, license issue,
-          // etc.) — degrade gracefully, HUD shows "--" for telemetry.
+          // PRO endpoint unavailable — degrade gracefully, cards show "--".
           if (import.meta.env.DEV) {
             console.debug("[AdminPrinters] PRO telemetry fetch failed:", err);
           }
@@ -402,8 +381,6 @@ export default function AdminPrinters() {
           </p>
         </div>
         <div className="flex gap-3 items-center">
-          {/* View-mode toggle: PRO unlocks the industrial HUD. In Core the
-              HUD button is shown locked as a visible daily upgrade prompt. */}
           {activeTab === "list" && (
             <div className="inline-flex rounded-lg border border-gray-700 overflow-hidden" role="group" aria-label="View mode">
               <button
@@ -418,28 +395,14 @@ export default function AdminPrinters() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (!canUseHud) {
-                    toast.info("Cards view is a PRO feature. Upgrade to unlock the fleet dashboard.");
-                    return;
-                  }
-                  setViewMode("hud");
-                }}
-                // aria-disabled (not disabled) so the click handler still fires
-                // in Core tier — that's how the upgrade toast reaches the user.
-                aria-disabled={!canUseHud}
-                title={canUseHud ? "Industrial HUD view" : "PRO feature — upgrade to unlock"}
+                onClick={() => setViewMode("hud")}
+                title="Card view"
                 className={`px-3 py-2 text-sm transition-colors flex items-center gap-1.5 border-l border-gray-700 ${
                   viewMode === "hud" ? "bg-amber-900/40 text-amber-400" : "text-gray-400 hover:text-white"
-                } ${!canUseHud ? "opacity-60 cursor-not-allowed" : ""}`}
+                }`}
                 aria-pressed={viewMode === "hud"}
               >
                 Cards
-                {!canUseHud && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-900/40 text-amber-400 border border-amber-700/40" aria-label="PRO feature">
-                    🔒 PRO
-                  </span>
-                )}
               </button>
             </div>
           )}
@@ -558,9 +521,8 @@ export default function AdminPrinters() {
                 Try network discovery to find printers
               </button>
             </div>
-          ) : viewMode === "hud" && canUseHud ? (
-            // PRO fleet dashboard — rich card view with live telemetry,
-            // summary stats, contextual actions, and gradient accents.
+          ) : viewMode === "hud" ? (
+            // Card / fleet dashboard — live telemetry overlays when FilaFarm is on.
             <div className="space-y-6">
               {/* Summary stats bar */}
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
