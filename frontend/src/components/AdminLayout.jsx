@@ -66,7 +66,13 @@ function SidebarBrand({ companyLogoUrl, compact = false, onLogoError }) {
     );
   }
   if (compact) return null;
-  return <img src={logoNavbar} alt="FilaOps" className="h-32" />;
+  return (
+    <img
+      src={logoNavbar}
+      alt="OPCERP"
+      className="h-10 w-auto max-w-[10rem] object-contain object-left"
+    />
+  );
 }
 
 /**

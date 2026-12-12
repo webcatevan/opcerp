@@ -4,9 +4,11 @@
 import { useState } from "react";
 import { useToast } from "../Toast";
 import Modal from "../Modal";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function VendorModal({ vendor, onClose, onSave }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [form, setForm] = useState({
     name: vendor?.name || "",
     code: vendor?.code || "",
@@ -29,17 +31,17 @@ export default function VendorModal({ vendor, onClose, onSave }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.name.trim()) {
-      toast.warning("Vendor name is required");
+      toast.warning(t("purchasing.vendor.nameRequired"));
       return;
     }
     onSave(form);
   };
 
   return (
-    <Modal isOpen={true} onClose={onClose} title={vendor ? "Edit Vendor" : "New Vendor"} className="max-w-2xl w-full mx-auto p-6">
+    <Modal isOpen={true} onClose={onClose} title={vendor ? t("purchasing.vendor.editTitle") : t("purchasing.vendor.newTitle")} className="max-w-2xl w-full mx-auto p-6">
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-lg font-semibold text-white">
-              {vendor ? "Edit Vendor" : "New Vendor"}
+              {vendor ? t("purchasing.vendor.editTitle") : t("purchasing.vendor.newTitle")}
             </h3>
             <button
               onClick={onClose}
@@ -61,11 +63,11 @@ export default function VendorModal({ vendor, onClose, onSave }) {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" data-zh-skip>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Name *
+                  {t("purchasing.vendor.name")}
                 </label>
                 <input
                   type="text"
@@ -77,19 +79,19 @@ export default function VendorModal({ vendor, onClose, onSave }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Code (auto if empty)
+                  {t("purchasing.vendor.code")}
                 </label>
                 <input
                   type="text"
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
-                  placeholder="VND-001"
+                  placeholder={t("purchasing.vendor.codePlaceholder")}
                 />
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Contact Name
+                  {t("purchasing.vendor.contactName")}
                 </label>
                 <input
                   type="text"
@@ -102,7 +104,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Email
+                  {t("purchasing.vendor.email")}
                 </label>
                 <input
                   type="email"
@@ -113,7 +115,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Phone
+                  {t("purchasing.vendor.phone")}
                 </label>
                 <input
                   type="text"
@@ -124,7 +126,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Website
+                  {t("purchasing.vendor.website")}
                 </label>
                 <input
                   type="text"
@@ -139,7 +141,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
 
             <div className="border-t border-gray-800 pt-4">
               <h4 className="text-sm font-medium text-gray-300 mb-3">
-                Address
+                {t("purchasing.vendor.address")}
               </h4>
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
@@ -149,7 +151,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                     onChange={(e) =>
                       setForm({ ...form, address_line1: e.target.value })
                     }
-                    placeholder="Address Line 1"
+                    placeholder={t("purchasing.vendor.address1")}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
@@ -160,7 +162,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                     onChange={(e) =>
                       setForm({ ...form, address_line2: e.target.value })
                     }
-                    placeholder="Address Line 2"
+                    placeholder={t("purchasing.vendor.address2")}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
@@ -169,7 +171,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                     type="text"
                     value={form.city}
                     onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    placeholder="City"
+                    placeholder={t("purchasing.vendor.city")}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
@@ -180,7 +182,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                     onChange={(e) =>
                       setForm({ ...form, state: e.target.value })
                     }
-                    placeholder="State"
+                    placeholder={t("purchasing.vendor.state")}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
@@ -191,7 +193,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                     onChange={(e) =>
                       setForm({ ...form, postal_code: e.target.value })
                     }
-                    placeholder="Postal Code"
+                    placeholder={t("purchasing.vendor.postal")}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
@@ -202,7 +204,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                     onChange={(e) =>
                       setForm({ ...form, country: e.target.value })
                     }
-                    placeholder="Country"
+                    placeholder={t("purchasing.vendor.country")}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
@@ -211,12 +213,12 @@ export default function VendorModal({ vendor, onClose, onSave }) {
 
             <div className="border-t border-gray-800 pt-4">
               <h4 className="text-sm font-medium text-gray-300 mb-3">
-                Business Info
+                {t("purchasing.vendor.businessInfo")}
               </h4>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    Payment Terms
+                    {t("purchasing.vendor.paymentTerms")}
                   </label>
                   <input
                     type="text"
@@ -224,13 +226,13 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                     onChange={(e) =>
                       setForm({ ...form, payment_terms: e.target.value })
                     }
-                    placeholder="Net 30, COD, etc."
+                    placeholder={t("purchasing.vendor.paymentTermsPlaceholder")}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    Account Number
+                    {t("purchasing.vendor.accountNumber")}
                   </label>
                   <input
                     type="text"
@@ -238,7 +240,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                     onChange={(e) =>
                       setForm({ ...form, account_number: e.target.value })
                     }
-                    placeholder="Our account with them"
+                    placeholder={t("purchasing.vendor.accountPlaceholder")}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
@@ -246,7 +248,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
             </div>
 
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Notes</label>
+              <label className="block text-sm text-gray-400 mb-1">{t("purchasing.vendor.notes")}</label>
               <textarea
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -266,7 +268,7 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                 className="rounded bg-gray-800 border-gray-700"
               />
               <label htmlFor="is_active" className="text-sm text-gray-300">
-                Active
+                {t("purchasing.vendor.active")}
               </label>
             </div>
 
@@ -276,13 +278,13 @@ export default function VendorModal({ vendor, onClose, onSave }) {
                 onClick={onClose}
                 className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-300"
               >
-                Cancel
+                {t("purchasing.common.cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-medium"
               >
-                {vendor ? "Save Changes" : "Create Vendor"}
+                {vendor ? t("purchasing.vendor.save") : t("purchasing.vendor.create")}
               </button>
             </div>
           </form>

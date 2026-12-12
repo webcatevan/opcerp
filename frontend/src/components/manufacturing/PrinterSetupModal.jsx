@@ -2,8 +2,10 @@
  * PrinterSetupModal - Printer setup wizard with work center selection and enterprise upsell.
  */
 import { useState } from "react";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }) {
+  const { t } = useI18n();
   const [selectedWorkCenter, setSelectedWorkCenter] = useState("");
 
   // Filter to only show Machine Pool type work centers
@@ -19,7 +21,10 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div
+      className="fixed inset-0 bg-black/70 flex items-center justify-center z-50"
+      data-zh-skip
+    >
       <div className="bg-gray-900 rounded-lg border border-gray-700 w-full max-w-lg">
         <div className="p-6 border-b border-gray-800">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
@@ -36,10 +41,10 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
                 d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
               />
             </svg>
-            Printer Setup
+            {t("manufacturing.printerSetup.title")}
           </h2>
           <p className="text-sm text-gray-400 mt-1">
-            Add printers and machines to your work centers for scheduling
+            {t("manufacturing.printerSetup.subtitle")}
           </p>
         </div>
 
@@ -64,12 +69,10 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
               </div>
               <div>
                 <h3 className="text-sm font-medium text-purple-300">
-                  Automatic Printer Sync
+                  {t("manufacturing.printerSetup.enterpriseTitle")}
                 </h3>
                 <p className="text-xs text-gray-400 mt-1">
-                  FilaOps Enterprise integrates directly with Bambu Cloud to
-                  auto-sync your printers, monitor status, and track jobs in
-                  real-time.
+                  {t("manufacturing.printerSetup.enterpriseBody")}
                 </p>
                 <a
                   href="https://filaops.com/enterprise"
@@ -77,7 +80,7 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
                   rel="noopener noreferrer"
                   className="text-xs text-purple-400 hover:text-purple-300 mt-2 inline-block"
                 >
-                  Learn more →
+                  {t("manufacturing.printerSetup.learnMore")}
                 </a>
               </div>
             </div>
@@ -86,19 +89,19 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
           {/* Manual setup section */}
           <div>
             <h3 className="text-sm font-medium text-white mb-3">
-              Manual Setup
+              {t("manufacturing.printerSetup.manualTitle")}
             </h3>
             <p className="text-sm text-gray-400 mb-4">
-              Select a work center to add a printer or machine:
+              {t("manufacturing.printerSetup.manualIntro")}
             </p>
 
             {machineWorkCenters.length === 0 ? (
               <div className="text-center py-6 bg-gray-800/50 rounded-lg border border-gray-700">
                 <p className="text-gray-400 text-sm">
-                  No Machine Pool work centers found.
+                  {t("manufacturing.printerSetup.noMachinePool")}
                 </p>
                 <p className="text-gray-500 text-xs mt-1">
-                  Create a work center with type "Machine Pool" first.
+                  {t("manufacturing.printerSetup.createMachinePoolHint")}
                 </p>
               </div>
             ) : (
@@ -108,7 +111,9 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
                   onChange={(e) => setSelectedWorkCenter(e.target.value)}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-purple-500"
                 >
-                  <option value="">Select a work center...</option>
+                  <option value="">
+                    {t("manufacturing.printerSetup.selectWc")}
+                  </option>
                   {machineWorkCenters.map((wc) => (
                     <option key={wc.id} value={wc.id}>
                       {wc.code} - {wc.name}
@@ -134,7 +139,7 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
                       d="M12 4v16m8-8H4"
                     />
                   </svg>
-                  Add Printer to Work Center
+                  {t("manufacturing.printerSetup.addButton")}
                 </button>
               </div>
             )}
@@ -143,9 +148,10 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
           {/* Quick tip */}
           <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700">
             <p className="text-xs text-gray-400">
-              <span className="text-blue-400 font-medium">Tip:</span> You can
-              also add printers by clicking on a work center card and selecting
-              "Add Resource".
+              <span className="text-blue-400 font-medium">
+                {t("manufacturing.printerSetup.tipLabel")}
+              </span>{" "}
+              {t("manufacturing.printerSetup.tipBody")}
             </p>
           </div>
         </div>
@@ -155,7 +161,7 @@ export default function PrinterSetupModal({ workCenters, onClose, onAddPrinter }
             onClick={onClose}
             className="w-full px-4 py-2 text-gray-400 hover:text-white border border-gray-700 rounded-lg transition-colors"
           >
-            Close
+            {t("manufacturing.printerSetup.close")}
           </button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useApi } from "../../../hooks/useApi";
+import { useI18n } from "../../../hooks/useI18n";
 import StatCard from "../../../components/StatCard";
 import QCInspectionModal from "../../../components/QCInspectionModal";
 
@@ -14,6 +15,7 @@ import QCInspectionModal from "../../../components/QCInspectionModal";
  */
 export default function QualityDashboard() {
   const api = useApi();
+  const { t } = useI18n();
   const [metrics, setMetrics] = useState(null);
   const [queue, setQueue] = useState({ items: [], total: 0 });
   const [recentInspections, setRecentInspections] = useState([]);
@@ -48,14 +50,12 @@ export default function QualityDashboard() {
 
       const rejected = results.filter((r) => r.status === "rejected");
       if (rejected.length === results.length) {
-        setError("Failed to load quality data");
+        setError(t("quality.dashboard.loadFailed"));
       } else if (rejected.length > 0) {
-        setError(
-          "Some quality data could not be loaded. Displayed information may be incomplete."
-        );
+        setError(t("quality.dashboard.partialLoad"));
       }
     } catch (err) {
-      setError("Failed to load quality data");
+      setError(t("quality.dashboard.loadFailed"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -70,20 +70,23 @@ export default function QualityDashboard() {
       pending: "bg-blue-500/20 text-blue-400 border border-blue-500/30",
       in_progress: "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30",
     };
+    const label = t(`quality.status.${status}`);
     return (
       <span
         className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${styles[status] || "bg-gray-500/20 text-gray-400"}`}
       >
-        {status?.replace("_", " ")}
+        {label.startsWith("quality.status.")
+          ? status?.replace("_", " ")
+          : label}
       </span>
     );
   };
 
   if (loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="p-6 space-y-6" data-zh-skip>
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-          Quality Dashboard
+          {t("quality.dashboard.title")}
         </h1>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
@@ -99,7 +102,7 @@ export default function QualityDashboard() {
 
   if (error && !metrics && queue.items.length === 0) {
     return (
-      <div className="p-6">
+      <div className="p-6" data-zh-skip>
         <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400">
           {error}
         </div>
@@ -108,13 +111,13 @@ export default function QualityDashboard() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-          Quality Dashboard
+          {t("quality.dashboard.title")}
         </h1>
-        <span className="text-sm text-[var(--text-muted)]">Last 30 days</span>
+        <span className="text-sm text-[var(--text-muted)]">{t("quality.dashboard.last30Days")}</span>
       </div>
 
       {/* Partial error banner */}
@@ -128,7 +131,7 @@ export default function QualityDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           variant="gradient"
-          title="First-Pass Yield"
+          title={t("quality.dashboard.stat.firstPassYield")}
           value={
             metrics?.first_pass_yield != null
               ? `${metrics.first_pass_yield}%`
@@ -146,13 +149,13 @@ export default function QualityDashboard() {
         />
         <StatCard
           variant="gradient"
-          title="Pending Inspections"
+          title={t("quality.dashboard.stat.pendingInspections")}
           value={metrics?.pending_inspections ?? 0}
           color={metrics?.pending_inspections > 5 ? "warning" : "primary"}
         />
         <StatCard
           variant="gradient"
-          title="Scrap Rate"
+          title={t("quality.dashboard.stat.scrapRate")}
           value={metrics?.scrap_rate != null ? `${metrics.scrap_rate}%` : "—"}
           color={
             metrics?.scrap_rate == null
@@ -164,7 +167,7 @@ export default function QualityDashboard() {
         />
         <StatCard
           variant="gradient"
-          title="Total Inspections"
+          title={t("quality.dashboard.stat.totalInspections")}
           value={metrics?.total_inspections ?? 0}
           color="neutral"
         />
@@ -176,15 +179,15 @@ export default function QualityDashboard() {
         <div className="bg-[var(--bg-card)] rounded-lg border border-[var(--border-subtle)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
             <h2 className="text-sm font-semibold text-[var(--text-primary)] uppercase tracking-wider">
-              Inspection Queue
+              {t("quality.dashboard.queue.title")}
             </h2>
             <span className="text-xs text-[var(--text-muted)]">
-              {queue.total} pending
+              {t("quality.dashboard.queue.pending", { count: queue.total })}
             </span>
           </div>
           {queue.items.length === 0 ? (
             <div className="p-8 text-center text-[var(--text-muted)] text-sm">
-              No orders awaiting inspection
+              {t("quality.dashboard.queue.empty")}
             </div>
           ) : (
             <div className="divide-y divide-[var(--border-subtle)]">
@@ -200,7 +203,7 @@ export default function QualityDashboard() {
                       {item.code}
                     </div>
                     <div className="text-xs text-[var(--text-muted)] truncate">
-                      {item.product_name || "Unknown product"}
+                      {item.product_name || t("quality.dashboard.unknownProduct")}
                     </div>
                   </div>
                   <div className="flex items-center gap-3 ml-4">
@@ -219,12 +222,12 @@ export default function QualityDashboard() {
         <div className="bg-[var(--bg-card)] rounded-lg border border-[var(--border-subtle)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
             <h2 className="text-sm font-semibold text-[var(--text-primary)] uppercase tracking-wider">
-              Recent Inspections
+              {t("quality.dashboard.recent.title")}
             </h2>
           </div>
           {recentInspections.length === 0 ? (
             <div className="p-8 text-center text-[var(--text-muted)] text-sm">
-              No inspections recorded yet
+              {t("quality.dashboard.recent.empty")}
             </div>
           ) : (
             <div className="divide-y divide-[var(--border-subtle)]">
@@ -238,8 +241,10 @@ export default function QualityDashboard() {
                       {item.code}
                     </div>
                     <div className="text-xs text-[var(--text-muted)] truncate">
-                      {item.product_name || "Unknown"} — by{" "}
-                      {item.qc_inspected_by || "—"}
+                      {t("quality.dashboard.recent.by", {
+                        product: item.product_name || t("quality.dashboard.unknown"),
+                        inspector: item.qc_inspected_by || "—",
+                      })}
                     </div>
                   </div>
                   <div className="flex items-center gap-3 ml-4">
@@ -257,7 +262,7 @@ export default function QualityDashboard() {
         <div className="bg-[var(--bg-card)] rounded-lg border border-[var(--border-subtle)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
             <h2 className="text-sm font-semibold text-[var(--text-primary)] uppercase tracking-wider">
-              Scrap by Reason (30 days)
+              {t("quality.dashboard.scrap.title")}
             </h2>
           </div>
           <div className="overflow-x-auto">
@@ -265,16 +270,16 @@ export default function QualityDashboard() {
               <thead>
                 <tr className="border-b border-[var(--border-subtle)]">
                   <th className="text-left px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Reason
+                    {t("quality.dashboard.scrap.reason")}
                   </th>
                   <th className="text-right px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Count
+                    {t("quality.dashboard.scrap.count")}
                   </th>
                   <th className="text-right px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Qty
+                    {t("quality.dashboard.scrap.qty")}
                   </th>
                   <th className="text-right px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Cost
+                    {t("quality.dashboard.scrap.cost")}
                   </th>
                 </tr>
               </thead>

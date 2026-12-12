@@ -15,16 +15,9 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../config/api";
 import { errorMessageFromResponse, messageForCaughtError } from "../lib/responseError";
+import { useI18n } from "../hooks/useI18n";
 
-// API field names on the account step -> the labels the form shows, so a
-// server-side validation error names the field the user can see.
-const ACCOUNT_FIELD_LABELS = {
-  email: "Email Address",
-  password: "Password",
-  full_name: "Your Name",
-  company_name: "Company Name",
-  company_email: "Customer Contact Email",
-};
+// API field names on the account step -> labels resolved via t() inside the component.
 
 const STEPS = {
   ACCOUNT: 1,
@@ -40,43 +33,32 @@ const STEPS = {
 // Community-tier brands (no PRO required).  Must stay in sync with
 // _CORE_BRAND_CODES in backend/app/api/v1/endpoints/printers.py.
 const COMMUNITY_BRANDS = [
-  { value: "generic", label: "Generic / Other" },
+  { value: "generic", labelKey: "onboarding.printer.brandGeneric" },
   { value: "bambulab", label: "Bambu Lab" },
 ];
 
 // Common currency options surfaced in the onboarding wizard.
 // Full list is available in Admin → Settings after first login.
 const COMMON_CURRENCIES = [
-  { code: "USD", label: "USD — US Dollar" },
-  { code: "CAD", label: "CAD — Canadian Dollar" },
-  { code: "EUR", label: "EUR — Euro" },
-  { code: "GBP", label: "GBP — British Pound" },
-  { code: "AUD", label: "AUD — Australian Dollar" },
-  { code: "NZD", label: "NZD — New Zealand Dollar" },
-  { code: "JPY", label: "JPY — Japanese Yen" },
-  { code: "MXN", label: "MXN — Mexican Peso" },
-  { code: "BRL", label: "BRL — Brazilian Real" },
-  { code: "INR", label: "INR — Indian Rupee" },
+  "USD", "CAD", "EUR", "GBP", "AUD", "NZD", "JPY", "MXN", "BRL", "INR",
 ];
 
 // Common BCP-47 locale options.
 const COMMON_LOCALES = [
-  { code: "en-US", label: "English (United States)" },
-  { code: "en-CA", label: "English (Canada)" },
-  { code: "en-GB", label: "English (United Kingdom)" },
-  { code: "en-AU", label: "English (Australia)" },
-  { code: "en-NZ", label: "English (New Zealand)" },
-  { code: "fr-CA", label: "French (Canada)" },
-  { code: "fr-FR", label: "French (France)" },
-  { code: "de-DE", label: "German (Germany)" },
-  { code: "es-MX", label: "Spanish (Mexico)" },
-  { code: "es-ES", label: "Spanish (Spain)" },
-  { code: "pt-BR", label: "Portuguese (Brazil)" },
-  { code: "ja-JP", label: "Japanese (Japan)" },
+  "en-US", "en-CA", "en-GB", "en-AU", "en-NZ",
+  "fr-CA", "fr-FR", "de-DE", "es-MX", "es-ES", "pt-BR", "ja-JP",
 ];
 
 export default function Onboarding() {
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const accountFieldLabels = {
+    email: t("onboarding.field.email"),
+    password: t("onboarding.field.password"),
+    full_name: t("onboarding.field.name"),
+    company_name: t("onboarding.field.companyName"),
+    company_email: t("onboarding.field.companyEmail"),
+  };
   const [currentStep, setCurrentStep] = useState(STEPS.ACCOUNT);
   const advanceTimeoutRef = useRef(null);
   const [loading, setLoading] = useState(true);
@@ -165,7 +147,7 @@ export default function Onboarding() {
         navigate("/admin/login");
       }
     } catch {
-      setError("Cannot connect to server. Please ensure FilaOps is running.");
+      setError(t("onboarding.connectError"));
     } finally {
       setLoading(false);
     }
@@ -177,15 +159,15 @@ export default function Onboarding() {
   };
 
   const validatePassword = (password) => {
-    if (password.length < 8) return "Password must be at least 8 characters";
+    if (password.length < 8) return t("onboarding.validation.passwordMin");
     if (!/[A-Z]/.test(password))
-      return "Password must contain at least one uppercase letter";
+      return t("onboarding.validation.passwordUpper");
     if (!/[a-z]/.test(password))
-      return "Password must contain at least one lowercase letter";
+      return t("onboarding.validation.passwordLower");
     if (!/\d/.test(password))
-      return "Password must contain at least one number";
+      return t("onboarding.validation.passwordNumber");
     if (!/[!@#$%^&*(),.?":{}|<>_\-+=[\]\\/`~]/.test(password)) {
-      return "Password must contain at least one special character (!@#$%^&*)";
+      return t("onboarding.validation.passwordSpecial");
     }
     return null;
   };
@@ -195,7 +177,7 @@ export default function Onboarding() {
     setError(null);
 
     if (accountData.password !== accountData.confirmPassword) {
-      setError("Passwords do not match");
+      setError(t("onboarding.validation.mismatch"));
       return;
     }
 
@@ -222,7 +204,7 @@ export default function Onboarding() {
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessageFromResponse(res, "Setup failed", ACCOUNT_FIELD_LABELS));
+        throw new Error(await errorMessageFromResponse(res, t("onboarding.err.setupFailed"), accountFieldLabels));
       }
 
       const data = await res.json();
@@ -299,7 +281,7 @@ export default function Onboarding() {
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessageFromResponse(res, "Seeding failed"));
+        throw new Error(await errorMessageFromResponse(res, t("onboarding.err.seedingFailed")));
       }
 
       const data = await res.json();
@@ -334,7 +316,7 @@ export default function Onboarding() {
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessageFromResponse(res, "Import failed"));
+        throw new Error(await errorMessageFromResponse(res, t("onboarding.err.importFailed")));
       }
 
       const data = await res.json();
@@ -369,7 +351,7 @@ export default function Onboarding() {
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessageFromResponse(res, "Import failed"));
+        throw new Error(await errorMessageFromResponse(res, t("onboarding.err.importFailed")));
       }
 
       const data = await res.json();
@@ -410,7 +392,7 @@ export default function Onboarding() {
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessageFromResponse(res, "Import failed"));
+        throw new Error(await errorMessageFromResponse(res, t("onboarding.err.importFailed")));
       }
 
       const data = await res.json();
@@ -444,7 +426,7 @@ export default function Onboarding() {
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessageFromResponse(res, "Import failed"));
+        throw new Error(await errorMessageFromResponse(res, t("onboarding.err.importFailed")));
       }
 
       const data = await res.json();
@@ -473,7 +455,7 @@ export default function Onboarding() {
     const { name, brand, model } = printerData;
 
     if (!name.trim() || !model.trim()) {
-      setError("Printer name and model are required.");
+      setError(t("onboarding.err.printerRequired"));
       return;
     }
 
@@ -523,7 +505,7 @@ export default function Onboarding() {
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessageFromResponse(res, "Failed to add printer"));
+        throw new Error(await errorMessageFromResponse(res, t("onboarding.err.addPrinter")));
       }
 
       const data = await res.json();
@@ -559,8 +541,8 @@ export default function Onboarding() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--bg-primary)' }}>
-        <div style={{ color: 'var(--text-primary)' }}>Checking setup status...</div>
+      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--bg-primary)' }} data-zh-skip>
+        <div style={{ color: 'var(--text-primary)' }}>{t("onboarding.checking")}</div>
       </div>
     );
   }
@@ -572,23 +554,23 @@ export default function Onboarding() {
   const getStepTitle = () => {
     switch (currentStep) {
       case STEPS.ACCOUNT:
-        return "Create Admin Account";
+        return t("onboarding.step.account");
       case STEPS.EXAMPLE_DATA:
-        return "Load Example Data";
+        return t("onboarding.step.exampleData");
       case STEPS.PRODUCTS:
-        return "Import Products";
+        return t("onboarding.step.products");
       case STEPS.CUSTOMERS:
-        return "Import Customers";
+        return t("onboarding.step.customers");
       case STEPS.ORDERS:
-        return "Import Orders";
+        return t("onboarding.step.orders");
       case STEPS.INVENTORY:
-        return "Import Inventory (Optional)";
+        return t("onboarding.step.inventory");
       case STEPS.PRINTER:
-        return "Connect Your First Printer";
+        return t("onboarding.step.printer");
       case STEPS.COMPLETE:
-        return "Setup Complete!";
+        return t("onboarding.step.complete");
       default:
-        return "Welcome to FilaOps";
+        return t("onboarding.step.welcome");
     }
   };
 
@@ -601,13 +583,13 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-primary)' }} data-zh-skip>
       <div className="max-w-2xl w-full">
         {/* Progress Bar */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Step {getStepNumber()} of {getTotalSteps()}
+              {t("onboarding.stepOf", { current: getStepNumber(), total: getTotalSteps() })}
             </span>
             <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
               {Math.round((getStepNumber() / getTotalSteps()) * 100)}%
@@ -628,21 +610,21 @@ export default function Onboarding() {
           </h1>
           <p style={{ color: 'var(--text-secondary)' }}>
             {currentStep === STEPS.ACCOUNT &&
-              "Create your admin account to get started"}
+              t("onboarding.desc.account")}
             {currentStep === STEPS.EXAMPLE_DATA &&
-              "Load example items and materials to help you get started"}
+              t("onboarding.desc.exampleData")}
             {currentStep === STEPS.PRODUCTS &&
-              "Upload a CSV file with your products, or skip to add them later"}
+              t("onboarding.desc.products")}
             {currentStep === STEPS.CUSTOMERS &&
-              "Upload a CSV file with your customers, or skip to add them later"}
+              t("onboarding.desc.customers")}
             {currentStep === STEPS.ORDERS &&
-              "Upload a CSV file with your orders from your e-commerce platform, or skip to add them later"}
+              t("onboarding.desc.orders")}
             {currentStep === STEPS.INVENTORY &&
-              "Upload a CSV file with your inventory levels, or skip to add them later"}
+              t("onboarding.desc.inventory")}
             {currentStep === STEPS.PRINTER &&
-              "Add your first printer, or skip to set up your fleet later"}
+              t("onboarding.desc.printer")}
             {currentStep === STEPS.COMPLETE &&
-              "You're all set! Start managing your print farm."}
+              t("onboarding.desc.complete")}
           </p>
         </div>
 
@@ -661,7 +643,7 @@ export default function Onboarding() {
               <div>
                 <label className="block text-sm font-medium mb-1"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Your Name
+                  {t("onboarding.field.name")}
                 </label>
                 <input
                   type="text"
@@ -675,14 +657,14 @@ export default function Onboarding() {
                     border: '1px solid var(--border-subtle)',
                     color: 'var(--text-primary)'
                   }}
-                  placeholder="John Smith"
+                  placeholder={t("onboarding.placeholder.name")}
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-1"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Email Address
+                  {t("onboarding.field.email")}
                 </label>
                 <input
                   type="email"
@@ -696,14 +678,14 @@ export default function Onboarding() {
                     border: '1px solid var(--border-subtle)',
                     color: 'var(--text-primary)'
                   }}
-                  placeholder="you@yourcompany.com"
+                  placeholder={t("onboarding.placeholder.email")}
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-1"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Password
+                  {t("onboarding.field.password")}
                 </label>
                 <input
                   type="password"
@@ -722,17 +704,17 @@ export default function Onboarding() {
                 />
                 <ul className="text-xs mt-1 space-y-0.5"
                 style={{ color: 'var(--text-secondary)' }}>
-                  <li>• At least 8 characters</li>
-                  <li>• Uppercase and lowercase letters</li>
-                  <li>• At least one number</li>
-                  <li>• At least one special character</li>
+                  <li>• {t("onboarding.passwordRule.len")}</li>
+                  <li>• {t("onboarding.passwordRule.case")}</li>
+                  <li>• {t("onboarding.passwordRule.number")}</li>
+                  <li>• {t("onboarding.passwordRule.special")}</li>
                 </ul>
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-1"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Confirm Password
+                  {t("onboarding.field.confirmPassword")}
                 </label>
                 <input
                   type="password"
@@ -753,7 +735,7 @@ export default function Onboarding() {
               <div>
                 <label className="block text-sm font-medium mb-1"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Company Name <span style={{ color: 'var(--text-secondary)' }}>(optional)</span>
+                  {t("onboarding.field.companyName")} <span style={{ color: 'var(--text-secondary)' }}>{t("onboarding.optional")}</span>
                 </label>
                 <input
                   type="text"
@@ -766,14 +748,14 @@ export default function Onboarding() {
                     border: '1px solid var(--border-subtle)',
                     color: 'var(--text-primary)'
                   }}
-                  placeholder="Your Print Farm"
+                  placeholder={t("onboarding.placeholder.company")}
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-1"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Customer Contact Email <span style={{ color: 'var(--text-secondary)' }}>(optional)</span>
+                  {t("onboarding.field.companyEmail")} <span style={{ color: 'var(--text-secondary)' }}>{t("onboarding.optional")}</span>
                 </label>
                 <input
                   type="email"
@@ -786,24 +768,23 @@ export default function Onboarding() {
                     border: '1px solid var(--border-subtle)',
                     color: 'var(--text-primary)'
                   }}
-                  placeholder={accountData.email || "support@example.com"}
+                  placeholder={accountData.email || t("onboarding.placeholder.supportEmail")}
                 />
                 <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                  Shown to customers in emails as the address to contact. Leave blank to use your email above.
+                  {t("onboarding.companyEmailHint")}
                 </p>
               </div>
 
               {/* Currency & Locale — affects invoices and number formatting */}
               <div className="pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                 <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>
-                  These settings control how money and dates appear on invoices and reports.
-                  You can change them later in Admin → Settings.
+                  {t("onboarding.currencyLocaleHint")}
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium mb-1"
                     style={{ color: 'var(--text-secondary)' }}>
-                      Currency
+                      {t("onboarding.currency")}
                     </label>
                     <select
                       name="currency_code"
@@ -816,15 +797,15 @@ export default function Onboarding() {
                         color: 'var(--text-primary)'
                       }}
                     >
-                      {COMMON_CURRENCIES.map((c) => (
-                        <option key={c.code} value={c.code}>{c.label}</option>
+                      {COMMON_CURRENCIES.map((code) => (
+                        <option key={code} value={code}>{t(`onboarding.currency.${code}`)}</option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-medium mb-1"
                     style={{ color: 'var(--text-secondary)' }}>
-                      Locale
+                      {t("onboarding.locale")}
                     </label>
                     <select
                       name="locale"
@@ -837,8 +818,8 @@ export default function Onboarding() {
                         color: 'var(--text-primary)'
                       }}
                     >
-                      {COMMON_LOCALES.map((l) => (
-                        <option key={l.code} value={l.code}>{l.label}</option>
+                      {COMMON_LOCALES.map((code) => (
+                        <option key={code} value={code}>{t(`onboarding.locale.${code}`)}</option>
                       ))}
                     </select>
                   </div>
@@ -855,8 +836,8 @@ export default function Onboarding() {
                 }}
               >
                 {submittingAccount
-                  ? "Creating Account..."
-                  : "Create Account & Continue"}
+                  ? t("onboarding.creatingAccount")
+                  : t("onboarding.createAccount")}
               </button>
             </form>
           )}
@@ -866,34 +847,33 @@ export default function Onboarding() {
             <div className="space-y-6">
               <div className="rounded-lg p-4" style={{ backgroundColor: 'rgba(2, 109, 248, 0.1)', border: '1px solid rgba(2, 109, 248, 0.3)' }}>
                 <h3 className="font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
-                  Load BambuLab Materials &amp; Example Data?
+                  {t("onboarding.seed.title")}
                 </h3>
                 <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
-                  We can populate your database with BambuLab-compatible materials:
+                  {t("onboarding.seed.intro")}
                 </p>
                 <ul className="text-sm space-y-2 mb-4" style={{ color: 'var(--text-primary)' }}>
                   <li>
-                    • <strong>18 material types</strong> (PLA Basic, PLA Matte, PLA Silk, PETG, ABS, ASA, TPU, PA-CF, PC)
+                    • <strong>{t("onboarding.seed.materials")}</strong> {t("onboarding.seed.materialsList")}
                   </li>
                   <li>
-                    • <strong>15 colors</strong> (Black, White, Gray, Red, Blue, Green, Yellow, Orange, Purple, Pink, Brown, Gold, Silver, Clear)
+                    • <strong>{t("onboarding.seed.colors")}</strong> {t("onboarding.seed.colorsList")}
                   </li>
                   <li>
-                    • <strong>24 material+color combinations</strong> ready to use for common filaments
+                    • <strong>{t("onboarding.seed.combos")}</strong> {t("onboarding.seed.combosHint")}
                   </li>
-                  <li>• Example items for each category (packaging, hardware, finished goods)</li>
+                  <li>• {t("onboarding.seed.exampleItems")}</li>
                 </ul>
                 <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  This gives you a head start with ready-to-use material options. You can always add more materials and colors later!
+                  {t("onboarding.seed.outro")}
                 </p>
               </div>
 
               {!seedExampleData && (
                 <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4">
-                  <h4 className="text-yellow-400 font-medium mb-2">Skipping seed data?</h4>
+                  <h4 className="text-yellow-400 font-medium mb-2">{t("onboarding.seed.skipWarnTitle")}</h4>
                   <p className="text-yellow-200/70 text-sm">
-                    Without seed data, you'll need to manually create colors when adding materials.
-                    Use the <strong>"+ Create new color for this material"</strong> link in the material form to add colors as needed.
+                    {t("onboarding.seed.skipWarnBody")}
                   </p>
                 </div>
               )}
@@ -916,32 +896,30 @@ export default function Onboarding() {
                   className="cursor-pointer"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  Yes, load example data (recommended)
+                  {t("onboarding.seed.checkbox")}
                 </label>
               </div>
 
               {seedResult && (
                 <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
                   <div className="text-green-400 font-medium mb-2">
-                    Example data loaded successfully!
+                    {t("onboarding.seed.success")}
                   </div>
                   <div className="text-sm space-y-1" style={{ color: 'var(--text-primary)' }}>
                     <div>
-                      • {seedResult.items_created} example items created
+                      • {t("onboarding.seed.itemsCreated", { count: seedResult.items_created })}
                     </div>
                     <div>
-                      • {seedResult.materials_created} material types added
-                      (BambuLab compatible)
+                      • {t("onboarding.seed.materialsAdded", { count: seedResult.materials_created })}
                     </div>
-                    <div>• {seedResult.colors_created} colors added</div>
+                    <div>• {t("onboarding.seed.colorsAdded", { count: seedResult.colors_created })}</div>
                     <div>
-                      •{" "}
-                      {seedResult.material_products_created ||
-                        seedResult.links_created}{" "}
-                      material product SKUs created (0 on-hand)
+                      • {t("onboarding.seed.skusCreated", {
+                        count: seedResult.material_products_created || seedResult.links_created,
+                      })}
                     </div>
                     <div className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
-                      Just update inventory quantities to start using!
+                      {t("onboarding.seed.updateInventory")}
                     </div>
                   </div>
                 </div>
@@ -955,7 +933,7 @@ export default function Onboarding() {
                   className="px-4 py-3 disabled:opacity-50 transition-colors"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Back
+                  {t("onboarding.back")}
                 </button>
                 <button
                   onClick={handleSeedExampleData}
@@ -967,10 +945,10 @@ export default function Onboarding() {
                   }}
                 >
                   {seedingData
-                    ? "Loading..."
+                    ? t("onboarding.loading")
                     : seedExampleData
-                    ? "Load Example Data"
-                    : "Skip This Step"}
+                    ? t("onboarding.loadExampleData")
+                    : t("onboarding.skipStep")}
                 </button>
               </div>
             </div>
@@ -982,7 +960,7 @@ export default function Onboarding() {
               <div>
                 <label className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Products CSV File
+                  {t("onboarding.productsCsv")}
                 </label>
                 <input
                   type="file"
@@ -997,18 +975,17 @@ export default function Onboarding() {
                 />
                 <p className="text-xs mt-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  CSV should include: SKU, Name, Description, Item Type, Unit,
-                  Standard Cost, Selling Price
+                  {t("onboarding.productsCsvHint")}
                 </p>
               </div>
 
               {productsResult && (
                 <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 text-green-400 text-sm">
-                  <div>Created: {productsResult.created || 0}</div>
-                  <div>Updated: {productsResult.updated || 0}</div>
+                  <div>{t("onboarding.result.created", { count: productsResult.created || 0 })}</div>
+                  <div>{t("onboarding.result.updated", { count: productsResult.updated || 0 })}</div>
                   {productsResult.errors?.length > 0 && (
                     <div className="mt-2 text-red-400">
-                      Errors: {productsResult.errors.length}
+                      {t("onboarding.result.errors", { count: productsResult.errors.length })}
                     </div>
                   )}
                 </div>
@@ -1022,7 +999,7 @@ export default function Onboarding() {
                   className="px-4 py-3 disabled:opacity-50 transition-colors"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Back
+                  {t("onboarding.back")}
                 </button>
                 <button
                   onClick={handleProductsImport}
@@ -1034,10 +1011,10 @@ export default function Onboarding() {
                   }}
                 >
                   {importingProducts
-                    ? "Importing..."
+                    ? t("onboarding.importing")
                     : productsFile
-                    ? "Import Products"
-                    : "Skip This Step"}
+                    ? t("onboarding.importProducts")
+                    : t("onboarding.skipStep")}
                 </button>
               </div>
             </div>
@@ -1049,7 +1026,7 @@ export default function Onboarding() {
               <div>
                 <label className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Customers CSV File
+                  {t("onboarding.customersCsv")}
                 </label>
                 <input
                   type="file"
@@ -1064,15 +1041,14 @@ export default function Onboarding() {
                 />
                 <p className="text-xs mt-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  CSV should include: Email, First Name, Last Name, Company,
-                  Phone, Address fields
+                  {t("onboarding.customersCsvHint")}
                 </p>
               </div>
 
               {customersResult && (
                 <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 text-green-400 text-sm">
-                  <div>Imported: {customersResult.imported || 0}</div>
-                  <div>Skipped: {customersResult.skipped || 0}</div>
+                  <div>{t("onboarding.result.imported", { count: customersResult.imported || 0 })}</div>
+                  <div>{t("onboarding.result.skipped", { count: customersResult.skipped || 0 })}</div>
                 </div>
               )}
 
@@ -1084,7 +1060,7 @@ export default function Onboarding() {
                   className="px-4 py-3 disabled:opacity-50 transition-colors"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Back
+                  {t("onboarding.back")}
                 </button>
                 <button
                   onClick={handleCustomersImport}
@@ -1096,10 +1072,10 @@ export default function Onboarding() {
                   }}
                 >
                   {importingCustomers
-                    ? "Importing..."
+                    ? t("onboarding.importing")
                     : customersFile
-                    ? "Import Customers"
-                    : "Skip This Step"}
+                    ? t("onboarding.importCustomers")
+                    : t("onboarding.skipStep")}
                 </button>
               </div>
             </div>
@@ -1111,7 +1087,7 @@ export default function Onboarding() {
               <div>
                 <label className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Order Source
+                  {t("onboarding.orderSource")}
                 </label>
                 <select
                   value={ordersSource}
@@ -1123,7 +1099,7 @@ export default function Onboarding() {
                     color: 'var(--text-primary)'
                   }}
                 >
-                  <option value="manual">Manual / Generic</option>
+                  <option value="manual">{t("onboarding.source.manual")}</option>
                   <option value="squarespace">Squarespace</option>
                   <option value="woocommerce">WooCommerce</option>
                   <option value="etsy">Etsy</option>
@@ -1134,7 +1110,7 @@ export default function Onboarding() {
               <div>
                 <label className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Orders CSV File
+                  {t("onboarding.ordersCsv")}
                 </label>
                 <input
                   type="file"
@@ -1149,21 +1125,19 @@ export default function Onboarding() {
                 />
                 <p className="text-xs mt-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Required: Order ID, Customer Email, Product SKU, Quantity.
-                  Optional: Customer Name, Shipping Address, Unit Price, Shipping
-                  Cost, Tax Amount.
+                  {t("onboarding.ordersCsvHint")}
                 </p>
               </div>
 
               {ordersResult && (
                 <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 text-green-400 text-sm">
-                  <div>Created: {ordersResult.created || 0}</div>
+                  <div>{t("onboarding.result.created", { count: ordersResult.created || 0 })}</div>
                   {ordersResult.skipped > 0 && (
-                    <div>Skipped: {ordersResult.skipped || 0}</div>
+                    <div>{t("onboarding.result.skipped", { count: ordersResult.skipped || 0 })}</div>
                   )}
                   {ordersResult.errors && ordersResult.errors.length > 0 && (
                     <div className="text-yellow-400 mt-2">
-                      Errors: {ordersResult.errors.length}
+                      {t("onboarding.result.errors", { count: ordersResult.errors.length })}
                     </div>
                   )}
                 </div>
@@ -1177,7 +1151,7 @@ export default function Onboarding() {
                   className="px-4 py-3 disabled:opacity-50 transition-colors"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Back
+                  {t("onboarding.back")}
                 </button>
                 <button
                   onClick={handleOrdersImport}
@@ -1189,10 +1163,10 @@ export default function Onboarding() {
                   }}
                 >
                   {importingOrders
-                    ? "Importing..."
+                    ? t("onboarding.importing")
                     : ordersFile
-                    ? "Import Orders"
-                    : "Skip This Step"}
+                    ? t("onboarding.importOrders")
+                    : t("onboarding.skipStep")}
                 </button>
               </div>
             </div>
@@ -1204,7 +1178,7 @@ export default function Onboarding() {
               <div>
                 <label className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  Inventory CSV File (Optional)
+                  {t("onboarding.inventoryCsv")}
                 </label>
                 <input
                   type="file"
@@ -1219,17 +1193,17 @@ export default function Onboarding() {
                 />
                 <p className="text-xs mt-2"
                 style={{ color: 'var(--text-secondary)' }}>
-                  CSV should include: SKU, Location, Quantity
+                  {t("onboarding.inventoryCsvHint")}
                 </p>
               </div>
 
               {inventoryResult && (
                 <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 text-green-400 text-sm">
-                  <div>Created: {inventoryResult.created || 0}</div>
-                  <div>Updated: {inventoryResult.updated || 0}</div>
+                  <div>{t("onboarding.result.created", { count: inventoryResult.created || 0 })}</div>
+                  <div>{t("onboarding.result.updated", { count: inventoryResult.updated || 0 })}</div>
                   {inventoryResult.errors && inventoryResult.errors.length > 0 && (
                     <div className="text-yellow-400 mt-2">
-                      Errors: {inventoryResult.errors.length}
+                      {t("onboarding.result.errors", { count: inventoryResult.errors.length })}
                     </div>
                   )}
                 </div>
@@ -1243,7 +1217,7 @@ export default function Onboarding() {
                   className="px-4 py-3 disabled:opacity-50 transition-colors"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Back
+                  {t("onboarding.back")}
                 </button>
                 <button
                   onClick={handleInventoryImport}
@@ -1255,10 +1229,10 @@ export default function Onboarding() {
                   }}
                 >
                   {importingInventory
-                    ? "Importing..."
+                    ? t("onboarding.importing")
                     : inventoryFile
-                    ? "Import Inventory"
-                    : "Skip This Step"}
+                    ? t("onboarding.importInventory")
+                    : t("onboarding.skipStep")}
                 </button>
               </div>
             </div>
@@ -1269,21 +1243,17 @@ export default function Onboarding() {
             <div className="space-y-4">
               <div className="rounded-lg p-4" style={{ backgroundColor: 'rgba(2, 109, 248, 0.1)', border: '1px solid rgba(2, 109, 248, 0.3)' }}>
                 <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  Register your first printer so FilaOps can track print jobs and
-                  material consumption. Bambu Lab and generic printers are supported
-                  on Community. Additional brands (Klipper, OctoPrint, Prusa,
-                  Creality) require a PRO license.
+                  {t("onboarding.printer.intro")}
                 </p>
               </div>
 
               {printerResult ? (
                 <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
                   <div className="text-green-400 font-medium mb-1">
-                    Printer added — {printerResult.name} ({printerResult.code})
+                    {t("onboarding.printer.added", { name: printerResult.name, code: printerResult.code })}
                   </div>
                   <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                    You can configure the IP address and connection settings from
-                    Admin → Printers.
+                    {t("onboarding.printer.configHint")}
                   </p>
                 </div>
               ) : (
@@ -1291,7 +1261,7 @@ export default function Onboarding() {
                   <div>
                     <label className="block text-sm font-medium mb-1"
                     style={{ color: 'var(--text-secondary)' }}>
-                      Printer Name <span style={{ color: 'var(--text-secondary)' }}>(e.g. "X1C Bay 1")</span>
+                      {t("onboarding.printer.name")} <span style={{ color: 'var(--text-secondary)' }}>{t("onboarding.printer.nameHint")}</span>
                     </label>
                     <input
                       type="text"
@@ -1305,7 +1275,7 @@ export default function Onboarding() {
                         border: '1px solid var(--border-subtle)',
                         color: 'var(--text-primary)'
                       }}
-                      placeholder="X1C Bay 1"
+                      placeholder={t("onboarding.printer.namePlaceholder")}
                     />
                   </div>
 
@@ -1313,7 +1283,7 @@ export default function Onboarding() {
                     <div>
                       <label className="block text-sm font-medium mb-1"
                       style={{ color: 'var(--text-secondary)' }}>
-                        Brand
+                        {t("onboarding.printer.brand")}
                       </label>
                       <select
                         value={printerData.brand}
@@ -1328,7 +1298,7 @@ export default function Onboarding() {
                         }}
                       >
                         {COMMUNITY_BRANDS.map((b) => (
-                          <option key={b.value} value={b.value}>{b.label}</option>
+                          <option key={b.value} value={b.value}>{b.labelKey ? t(b.labelKey) : b.label}</option>
                         ))}
                       </select>
                     </div>
@@ -1336,7 +1306,7 @@ export default function Onboarding() {
                     <div>
                       <label className="block text-sm font-medium mb-1"
                       style={{ color: 'var(--text-secondary)' }}>
-                        Model
+                        {t("onboarding.printer.model")}
                       </label>
                       {printerData.brand === "bambulab" ? (
                         <select
@@ -1351,7 +1321,7 @@ export default function Onboarding() {
                             color: 'var(--text-primary)'
                           }}
                         >
-                          <option value="">Select model…</option>
+                          <option value="">{t("onboarding.printer.selectModel")}</option>
                           <option value="H3C">H3C</option>
                           <option value="H2D">H2D</option>
                           <option value="X1C">X1 Carbon</option>
@@ -1374,7 +1344,7 @@ export default function Onboarding() {
                             border: '1px solid var(--border-subtle)',
                             color: 'var(--text-primary)'
                           }}
-                          placeholder="e.g. Ender 3 Pro"
+                          placeholder={t("onboarding.printer.modelPlaceholder")}
                         />
                       )}
                     </div>
@@ -1390,7 +1360,7 @@ export default function Onboarding() {
                   className="px-4 py-3 disabled:opacity-50 transition-colors"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Back
+                  {t("onboarding.back")}
                 </button>
 
                 {!printerResult && (
@@ -1405,7 +1375,7 @@ export default function Onboarding() {
                         color: 'white'
                       }}
                     >
-                      {savingPrinter ? "Adding Printer…" : "Add Printer"}
+                      {savingPrinter ? t("onboarding.printer.adding") : t("onboarding.printer.add")}
                     </button>
                     <button
                       type="button"
@@ -1418,7 +1388,7 @@ export default function Onboarding() {
                         color: 'var(--text-secondary)'
                       }}
                     >
-                      Skip
+                      {t("onboarding.skip")}
                     </button>
                   </>
                 )}
@@ -1433,7 +1403,7 @@ export default function Onboarding() {
                       color: 'white'
                     }}
                   >
-                    Continue
+                    {t("onboarding.continue")}
                   </button>
                 )}
               </div>
@@ -1443,15 +1413,15 @@ export default function Onboarding() {
                   the printers page — the full-page reload is the right UX
                   because the user is explicitly leaving the setup flow. */}
               <p className="text-xs text-center" style={{ color: 'var(--text-secondary)' }}>
-                You can manage your full printer fleet from{" "}
+                {t("onboarding.printer.fleetHintBefore")}{" "}
                 <a
                   href="/admin/printers"
                   className="underline"
                   style={{ color: 'var(--primary)' }}
                 >
-                  Admin → Printers
+                  {t("onboarding.printer.fleetLink")}
                 </a>{" "}
-                after setup.
+                {t("onboarding.printer.fleetHintAfter")}
               </p>
             </div>
           )}
@@ -1461,11 +1431,10 @@ export default function Onboarding() {
             <div className="text-center space-y-6">
               <div className="text-6xl mb-4">🎉</div>
               <h2 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
-                Welcome to FilaOps!
+                {t("onboarding.complete.welcome")}
               </h2>
               <p style={{ color: 'var(--text-secondary)' }}>
-                Your ERP system is ready to use. Start managing your print farm
-                operations.
+                {t("onboarding.complete.body")}
               </p>
               <button
                 onClick={handleComplete}
@@ -1475,7 +1444,7 @@ export default function Onboarding() {
                   color: 'white'
                 }}
               >
-                Go to Dashboard
+                {t("onboarding.complete.goDashboard")}
               </button>
             </div>
           )}
@@ -1483,7 +1452,7 @@ export default function Onboarding() {
 
         {/* Footer */}
         <p className="text-center text-sm mt-6" style={{ color: 'var(--text-secondary)' }}>
-          You can always import data later from the admin panel.
+          {t("onboarding.footer")}
         </p>
       </div>
     </div>

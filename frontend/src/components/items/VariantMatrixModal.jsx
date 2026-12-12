@@ -11,11 +11,13 @@ import ConfirmDialog from '../ConfirmDialog';
 import { useToast } from '../Toast';
 import { useApi } from '../../hooks/useApi';
 import { useFormatCurrency } from '../../hooks/useFormatCurrency';
+import { useI18n } from '../../hooks/useI18n';
 
 export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess }) {
   const api = useApi();
   const toast = useToast();
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
   const [matrixData, setMatrixData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -34,11 +36,11 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
       setError(null);
     } catch (err) {
       toast.error(err.message);
-      setError('Failed to load variant matrix');
+      setError(t('items.variant.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [item?.id, api, toast]);
+  }, [item?.id, api, toast, t]);
 
   useEffect(() => {
     if (isOpen) {
@@ -104,7 +106,9 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
         return { material_type_id, color_id };
       });
       const result = await api.post(`/api/v1/items/${item.id}/variants/bulk`, { selections });
-      toast.success(`Created ${result.created?.length ?? selections.length} variant(s)`);
+      toast.success(t('items.toast.variantsCreated', {
+        count: result.created?.length ?? selections.length,
+      }));
       setSelectedCombos(new Set());
       fetchMatrix();
       onSuccess?.();
@@ -120,9 +124,13 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
     try {
       const result = await api.post(`/api/v1/items/${item.id}/variants/sync-routing`);
       if (result.errors?.length) {
-        toast.error(`Synced ${result.synced}/${result.total} — ${result.errors.length} error(s)`);
+        toast.error(t('items.toast.syncRoutingPartial', {
+          synced: result.synced,
+          total: result.total,
+          errors: result.errors.length,
+        }));
       } else {
-        toast.success(`Routing synced to ${result.synced} variant${result.synced !== 1 ? 's' : ''}`);
+        toast.success(t('items.toast.syncRoutingOk', { count: result.synced }));
       }
       fetchMatrix();
       onSuccess?.();
@@ -137,7 +145,7 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
     if (!deletingId) return;
     try {
       await api.del(`/api/v1/items/${item.id}/variants/${deletingId}`);
-      toast.success('Variant deleted');
+      toast.success(t('items.toast.variantDeleted'));
       setDeletingId(null);
       setSelectedCombos(new Set());
       fetchMatrix();
@@ -158,28 +166,28 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title="Variant Matrix"
+        title={t('items.variant.title')}
         className="w-full max-w-5xl max-h-[90vh] flex flex-col"
       >
-        <div className="flex flex-col overflow-hidden" style={{ maxHeight: '90vh' }}>
+        <div className="flex flex-col overflow-hidden" style={{ maxHeight: '90vh' }} data-zh-skip>
           {/* Header */}
           <div className="flex items-center justify-between p-6 border-b border-gray-700 flex-shrink-0">
             <div>
               <div className="flex items-center gap-3">
-                <h2 className="text-xl font-bold text-white">Variant Matrix</h2>
+                <h2 className="text-xl font-bold text-white">{t('items.variant.title')}</h2>
                 {matrixData && (
                   <span className="px-2 py-0.5 rounded-full text-xs bg-purple-500/20 text-purple-400 border border-purple-500/30">
-                    {variantCount} variant{variantCount !== 1 ? 's' : ''}
+                    {t('items.variant.count', { count: variantCount })}
                   </span>
                 )}
                 {variantCount > 0 && (
                   <button
                     onClick={handleSyncRouting}
                     disabled={syncing}
-                    title="Push template routing changes (times, work centers, operations) to all variants. Material substitutions are preserved."
+                    title={t('items.variant.syncTitle')}
                     className="px-3 py-1 text-xs rounded border border-blue-500/30 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
-                    {syncing ? 'Syncing…' : 'Sync Routing'}
+                    {syncing ? t('items.variant.syncing') : t('items.variant.syncRouting')}
                   </button>
                 )}
               </div>
@@ -199,14 +207,14 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
 
           <div className="overflow-y-auto flex-1 p-6 space-y-6">
             {loading && (
-              <div className="text-center py-8 text-gray-400">Loading matrix...</div>
+              <div className="text-center py-8 text-gray-400">{t('items.variant.loading')}</div>
             )}
 
             {!loading && error && !matrixData && (
               <div className="p-8 text-center">
                 <p className="text-red-400 mb-4">{error}</p>
                 <button onClick={fetchMatrix} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm">
-                  Retry
+                  {t('items.variant.retry')}
                 </button>
               </div>
             )}
@@ -216,28 +224,27 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
                 {/* Warning: no variable materials */}
                 {!hasVariableMatls && (
                   <div className="p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg text-yellow-300 text-sm">
-                    <span className="font-semibold">No variable materials configured.</span>{' '}
-                    Open the Routing Editor for this item and mark at least one material as{' '}
-                    <span className="font-mono">Variable</span> before creating variants.
+                    <span className="font-semibold">{t('items.variant.noVariable')}</span>{' '}
+                    {t('items.variant.noVariableHint')}
                   </div>
                 )}
 
                 {/* Combo Grid */}
                 {hasVariableMatls && uniqueMaterials.length === 0 && uniqueColors.length === 0 && (
                   <div className="p-6 text-center text-gray-400">
-                    <p>No available material/color combinations found.</p>
-                    <p className="text-sm mt-1">Ensure your catalog has MaterialColor entries for variable material types.</p>
+                    <p>{t('items.variant.noCombos')}</p>
+                    <p className="text-sm mt-1">{t('items.variant.noCombosHint')}</p>
                   </div>
                 )}
 
                 {uniqueMaterials.length > 0 && uniqueColors.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-medium text-gray-300 mb-3">Available Combinations</h3>
+                    <h3 className="text-sm font-medium text-gray-300 mb-3">{t('items.variant.availableCombos')}</h3>
                     <div className="overflow-x-auto">
                       <table className="text-sm border-collapse">
                         <thead>
                           <tr>
-                            <th className="p-2 text-left text-gray-500 text-xs font-normal w-32">Material \ Color</th>
+                            <th className="p-2 text-left text-gray-500 text-xs font-normal w-32">{t('items.variant.materialColor')}</th>
                             {uniqueColors.map((color) => (
                               <th key={color.id} className="p-2 text-center min-w-[80px]">
                                 <div className="flex flex-col items-center gap-1">
@@ -273,7 +280,7 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
                                     <td key={color.id} className="p-2 text-center">
                                       <span
                                         className="inline-flex items-center justify-center w-7 h-7 rounded bg-green-500/20 text-green-400 border border-green-500/30 cursor-default"
-                                        title={variant ? `${variant.sku} — ${variant.name}` : 'Variant exists'}
+                                        title={variant ? `${variant.sku} — ${variant.name}` : t('items.variant.exists')}
                                       >
                                         ✓
                                       </span>
@@ -303,7 +310,9 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
                         disabled={selectedCombos.size === 0 || creating}
                         className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
                       >
-                        {creating ? 'Creating...' : `Create ${selectedCombos.size} variant${selectedCombos.size !== 1 ? 's' : ''}`}
+                        {creating
+                          ? t('items.variant.creating')
+                          : t('items.variant.createN', { count: selectedCombos.size })}
                       </button>
                     </div>
                   </div>
@@ -312,17 +321,17 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
                 {/* Existing Variants Table */}
                 {variantCount > 0 && (
                   <div>
-                    <h3 className="text-sm font-medium text-gray-300 mb-3">Existing Variants</h3>
+                    <h3 className="text-sm font-medium text-gray-300 mb-3">{t('items.variant.existing')}</h3>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead className="bg-gray-800/50">
                           <tr>
-                            <th className="text-left py-2 px-3 text-xs font-medium text-gray-400 uppercase">SKU</th>
-                            <th className="text-left py-2 px-3 text-xs font-medium text-gray-400 uppercase">Color</th>
-                            <th className="text-left py-2 px-3 text-xs font-medium text-gray-400 uppercase">Material</th>
-                            <th className="text-right py-2 px-3 text-xs font-medium text-gray-400 uppercase">Std Cost</th>
-                            <th className="text-right py-2 px-3 text-xs font-medium text-gray-400 uppercase">On Hand</th>
-                            <th className="text-center py-2 px-3 text-xs font-medium text-gray-400 uppercase">Status</th>
+                            <th className="text-left py-2 px-3 text-xs font-medium text-gray-400 uppercase">{t('items.variant.col.sku')}</th>
+                            <th className="text-left py-2 px-3 text-xs font-medium text-gray-400 uppercase">{t('items.variant.col.color')}</th>
+                            <th className="text-left py-2 px-3 text-xs font-medium text-gray-400 uppercase">{t('items.variant.col.material')}</th>
+                            <th className="text-right py-2 px-3 text-xs font-medium text-gray-400 uppercase">{t('items.variant.col.stdCost')}</th>
+                            <th className="text-right py-2 px-3 text-xs font-medium text-gray-400 uppercase">{t('items.variant.col.onHand')}</th>
+                            <th className="text-center py-2 px-3 text-xs font-medium text-gray-400 uppercase">{t('items.variant.col.status')}</th>
                             <th className="py-2 px-3"></th>
                           </tr>
                         </thead>
@@ -353,16 +362,16 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
                               </td>
                               <td className="py-2 px-3 text-center">
                                 <span className={`px-2 py-0.5 rounded-full text-xs ${v.active ? 'bg-green-500/20 text-green-400' : 'bg-gray-500/20 text-gray-400'}`}>
-                                  {v.active ? 'Active' : 'Inactive'}
+                                  {v.active ? t('items.status.active') : t('items.status.inactive')}
                                 </span>
                               </td>
                               <td className="py-2 px-3 text-right">
                                 <button
                                   onClick={() => setDeletingId(v.id)}
                                   className="text-red-400 hover:text-red-300 text-xs px-2 py-1 rounded hover:bg-red-500/10"
-                                  title="Delete variant"
+                                  title={t('items.variant.deleteTitle')}
                                 >
-                                  Delete
+                                  {t('items.variant.delete')}
                                 </button>
                               </td>
                             </tr>
@@ -380,9 +389,9 @@ export default function VariantMatrixModal({ isOpen, onClose, item, onSuccess })
 
       <ConfirmDialog
         isOpen={!!deletingId}
-        title="Delete Variant"
-        message="This variant will be permanently deleted. Any inventory or order lines referencing it may be affected."
-        confirmLabel="Delete Variant"
+        title={t('items.variant.confirmDeleteTitle')}
+        message={t('items.variant.confirmDeleteMessage')}
+        confirmLabel={t('items.variant.confirmDelete')}
         confirmVariant="danger"
         onConfirm={handleDeleteVariant}
         onCancel={() => setDeletingId(null)}

@@ -3,33 +3,23 @@ import { useApi } from "../../hooks/useApi";
 import { useCRUD } from "../../hooks/useCRUD";
 import { useToast } from "../../components/Toast";
 import Modal from "../../components/Modal";
+import { useI18n } from "../../hooks/useI18n";
 
-// Role options
-const ROLE_OPTIONS = [
-  {
-    value: "admin",
-    label: "Admin",
-    color: "purple",
-    description: "Full access to all features",
-  },
-  {
-    value: "operator",
-    label: "Operator",
-    color: "blue",
-    description: "Production floor access",
-  },
+const ROLE_META = [
+  { value: "admin", color: "purple", labelKey: "users.role.admin", descKey: "users.role.adminDesc" },
+  { value: "operator", color: "blue", labelKey: "users.role.operator", descKey: "users.role.operatorDesc" },
 ];
 
-// Status options
-const STATUS_OPTIONS = [
-  { value: "active", label: "Active", color: "green" },
-  { value: "inactive", label: "Inactive", color: "gray" },
-  { value: "suspended", label: "Suspended", color: "red" },
+const STATUS_META = [
+  { value: "active", color: "green", labelKey: "users.status.active" },
+  { value: "inactive", color: "gray", labelKey: "users.status.inactive" },
+  { value: "suspended", color: "red", labelKey: "users.status.suspended" },
 ];
 
 export default function AdminUsers() {
   const toast = useToast();
   const api = useApi();
+  const { t } = useI18n();
   const {
     items: users,
     loading,
@@ -86,7 +76,7 @@ export default function AdminUsers() {
   };
 
   const getRoleStyle = (role) => {
-    const found = ROLE_OPTIONS.find((r) => r.value === role);
+    const found = ROLE_META.find((r) => r.value === role);
     if (!found) return "bg-gray-500/20 text-gray-400";
     return {
       purple: "bg-purple-500/20 text-purple-400",
@@ -95,13 +85,23 @@ export default function AdminUsers() {
   };
 
   const getStatusStyle = (status) => {
-    const found = STATUS_OPTIONS.find((s) => s.value === status);
+    const found = STATUS_META.find((s) => s.value === status);
     if (!found) return "bg-gray-500/20 text-gray-400";
     return {
       green: "bg-green-500/20 text-green-400",
       gray: "bg-gray-500/20 text-gray-400",
       red: "bg-red-500/20 text-red-400",
     }[found.color];
+  };
+
+  const roleLabel = (role) => {
+    const found = ROLE_META.find((r) => r.value === role);
+    return found ? t(found.labelKey) : role;
+  };
+
+  const statusLabel = (status) => {
+    const found = STATUS_META.find((s) => s.value === status);
+    return found ? t(found.labelKey) : status;
   };
 
   // Save user
@@ -114,7 +114,7 @@ export default function AdminUsers() {
         await api.post("/api/v1/admin/users", userData);
       }
 
-      toast.success(editingUser ? "User updated" : "User created");
+      toast.success(editingUser ? t("users.toast.updated") : t("users.toast.created"));
       setShowUserModal(false);
       setEditingUser(null);
       refresh();
@@ -129,14 +129,14 @@ export default function AdminUsers() {
   const handleDeactivate = async (user) => {
     if (
       !confirm(
-        `Deactivate ${user.email}? They will no longer be able to log in.`
+        t("users.confirm.deactivate", { email: user.email })
       )
     )
       return;
 
     try {
       await api.del(`/api/v1/admin/users/${user.id}`);
-      toast.success("User deactivated");
+      toast.success(t("users.toast.deactivated"));
       refresh();
     } catch (err) {
       toast.error(err.message);
@@ -147,7 +147,7 @@ export default function AdminUsers() {
   const handleReactivate = async (user) => {
     try {
       await api.post(`/api/v1/admin/users/${user.id}/reactivate`);
-      toast.success("User reactivated");
+      toast.success(t("users.toast.reactivated"));
       refresh();
     } catch (err) {
       toast.error(err.message);
@@ -167,7 +167,7 @@ export default function AdminUsers() {
 
       setShowResetPasswordModal(false);
       setResetPasswordUser(null);
-      toast.success("Password reset successfully. User will need to log in with the new password.");
+      toast.success(t("users.toast.passwordReset"));
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -176,13 +176,13 @@ export default function AdminUsers() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Team Members</h1>
+          <h1 className="text-2xl font-bold text-white">{t("users.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Manage admin and operator access to FilaOps
+            {t("users.subtitle")}
           </p>
         </div>
         <button
@@ -192,28 +192,28 @@ export default function AdminUsers() {
           }}
           className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-500 hover:to-purple-500 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:from-blue-600 disabled:hover:to-purple-600"
         >
-          + Add User
+          {t("users.add")}
         </button>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-          <p className="text-gray-400 text-sm">Total Active</p>
+          <p className="text-gray-400 text-sm">{t("users.stats.totalActive")}</p>
           <p className="text-2xl font-bold text-white">
             {stats.admins + stats.operators}
           </p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-          <p className="text-gray-400 text-sm">Admins</p>
+          <p className="text-gray-400 text-sm">{t("users.stats.admins")}</p>
           <p className="text-2xl font-bold text-purple-400">{stats.admins}</p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-          <p className="text-gray-400 text-sm">Operators</p>
+          <p className="text-gray-400 text-sm">{t("users.stats.operators")}</p>
           <p className="text-2xl font-bold text-blue-400">{stats.operators}</p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-          <p className="text-gray-400 text-sm">Inactive</p>
+          <p className="text-gray-400 text-sm">{t("users.stats.inactive")}</p>
           <p className="text-2xl font-bold text-gray-500">{stats.inactive}</p>
         </div>
       </div>
@@ -223,7 +223,7 @@ export default function AdminUsers() {
         <div className="flex-1">
           <input
             type="text"
-            placeholder="Search by email or name..."
+            placeholder={t("users.searchPlaceholder")}
             value={filters.search}
             onChange={(e) => setFilters({ ...filters, search: e.target.value })}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500"
@@ -234,10 +234,10 @@ export default function AdminUsers() {
           onChange={(e) => setFilters({ ...filters, role: e.target.value })}
           className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
         >
-          <option value="all">All Roles</option>
-          {ROLE_OPTIONS.map((role) => (
+          <option value="all">{t("users.filter.allRoles")}</option>
+          {ROLE_META.map((role) => (
             <option key={role.value} value={role.value}>
-              {role.label}
+              {t(role.labelKey)}
             </option>
           ))}
         </select>
@@ -250,7 +250,7 @@ export default function AdminUsers() {
             }
             className="rounded bg-gray-800 border-gray-700"
           />
-          Show Inactive
+          {t("users.filter.showInactive")}
         </label>
       </div>
 
@@ -276,22 +276,22 @@ export default function AdminUsers() {
             <thead className="bg-gray-800/50">
               <tr>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  User
+                  {t("users.col.user")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Email
+                  {t("users.col.email")}
                 </th>
                 <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Role
+                  {t("users.col.role")}
                 </th>
                 <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Status
+                  {t("users.col.status")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Last Login
+                  {t("users.col.lastLogin")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Actions
+                  {t("users.col.actions")}
                 </th>
               </tr>
             </thead>
@@ -320,8 +320,7 @@ export default function AdminUsers() {
                         user.account_type
                       )}`}
                     >
-                      {ROLE_OPTIONS.find((r) => r.value === user.account_type)
-                        ?.label || user.account_type}
+                      {roleLabel(user.account_type)}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-center">
@@ -330,14 +329,13 @@ export default function AdminUsers() {
                         user.status
                       )}`}
                     >
-                      {STATUS_OPTIONS.find((s) => s.value === user.status)
-                        ?.label || user.status}
+                      {statusLabel(user.status)}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-gray-400 text-sm">
                     {user.last_login_at
                       ? new Date(user.last_login_at).toLocaleDateString()
-                      : "Never"}
+                      : t("users.never")}
                   </td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex justify-end gap-2">
@@ -348,7 +346,7 @@ export default function AdminUsers() {
                         }}
                         className="text-blue-400 hover:text-blue-300 text-sm"
                       >
-                        Edit
+                        {t("users.action.edit")}
                       </button>
                       <button
                         onClick={() => {
@@ -357,21 +355,21 @@ export default function AdminUsers() {
                         }}
                         className="text-gray-400 hover:text-white text-sm"
                       >
-                        Reset PW
+                        {t("users.action.resetPw")}
                       </button>
                       {user.status === "active" ? (
                         <button
                           onClick={() => handleDeactivate(user)}
                           className="text-red-400 hover:text-red-300 text-sm"
                         >
-                          Deactivate
+                          {t("users.action.deactivate")}
                         </button>
                       ) : (
                         <button
                           onClick={() => handleReactivate(user)}
                           className="text-green-400 hover:text-green-300 text-sm"
                         >
-                          Reactivate
+                          {t("users.action.reactivate")}
                         </button>
                       )}
                     </div>
@@ -381,7 +379,7 @@ export default function AdminUsers() {
               {filteredUsers.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-500">
-                    No users found
+                    {t("users.empty")}
                   </td>
                 </tr>
               )}
@@ -394,19 +392,19 @@ export default function AdminUsers() {
       {/* Role Info */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
         <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-          Role Permissions
+          {t("users.rolePermissions")}
         </h3>
         <div className="grid grid-cols-2 gap-4">
-          {ROLE_OPTIONS.map((role) => (
+          {ROLE_META.map((role) => (
             <div key={role.value} className="flex items-start gap-3">
               <span
                 className={`px-2 py-1 rounded-full text-xs ${getRoleStyle(
                   role.value
                 )}`}
               >
-                {role.label}
+                {t(role.labelKey)}
               </span>
-              <span className="text-gray-400 text-sm">{role.description}</span>
+              <span className="text-gray-400 text-sm">{t(role.descKey)}</span>
             </div>
           ))}
         </div>
@@ -444,6 +442,7 @@ export default function AdminUsers() {
 // User Create/Edit Modal
 function UserModal({ user, onSave, onClose, saving }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [form, setForm] = useState({
     email: user?.email || "",
     password: "",
@@ -459,7 +458,7 @@ function UserModal({ user, onSave, onClose, saving }) {
 
     // Validation
     if (!user && form.password.length < 8) {
-      toast.error("Password must be at least 8 characters");
+      toast.error(t("users.modal.passwordTooShort"));
       return;
     }
 
@@ -473,21 +472,21 @@ function UserModal({ user, onSave, onClose, saving }) {
   };
 
   return (
-    <Modal isOpen={true} onClose={onClose} title={user ? "Edit User" : "Add New User"} disableClose={saving}>
-      <div className="p-6 border-b border-gray-800">
+    <Modal isOpen={true} onClose={onClose} title={user ? t("users.modal.editTitle") : t("users.modal.addTitle")} disableClose={saving}>
+      <div className="p-6 border-b border-gray-800" data-zh-skip>
         <h2 className="text-xl font-bold text-white">
-          {user ? "Edit User" : "Add New User"}
+          {user ? t("users.modal.editTitle") : t("users.modal.addTitle")}
         </h2>
         {!user && (
           <p className="text-gray-400 text-sm mt-1">
-            User will need this password to log in for the first time
+            {t("users.modal.addHint")}
           </p>
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="p-6 space-y-4" data-zh-skip>
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Email *</label>
+            <label className="block text-sm text-gray-400 mb-1">{t("users.modal.email")}</label>
             <input
               type="email"
               value={form.email}
@@ -500,7 +499,7 @@ function UserModal({ user, onSave, onClose, saving }) {
           {!user && (
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Temporary Password *
+                {t("users.modal.tempPassword")}
               </label>
               <div className="relative">
                 <input
@@ -511,7 +510,7 @@ function UserModal({ user, onSave, onClose, saving }) {
                   }
                   required
                   minLength={8}
-                  placeholder="Min 8 characters"
+                  placeholder={t("users.modal.passwordPlaceholder")}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white pr-10"
                 />
                 <button
@@ -562,7 +561,7 @@ function UserModal({ user, onSave, onClose, saving }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                First Name
+                {t("users.modal.firstName")}
               </label>
               <input
                 type="text"
@@ -575,7 +574,7 @@ function UserModal({ user, onSave, onClose, saving }) {
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Last Name
+                {t("users.modal.lastName")}
               </label>
               <input
                 type="text"
@@ -590,7 +589,7 @@ function UserModal({ user, onSave, onClose, saving }) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Role *</label>
+              <label className="block text-sm text-gray-400 mb-1">{t("users.modal.role")}</label>
               <select
                 value={form.account_type}
                 onChange={(e) =>
@@ -598,9 +597,9 @@ function UserModal({ user, onSave, onClose, saving }) {
                 }
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
               >
-                {ROLE_OPTIONS.map((role) => (
+                {ROLE_META.map((role) => (
                   <option key={role.value} value={role.value}>
-                    {role.label}
+                    {t(role.labelKey)}
                   </option>
                 ))}
               </select>
@@ -608,16 +607,16 @@ function UserModal({ user, onSave, onClose, saving }) {
             {user && (
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Status
+                  {t("users.modal.status")}
                 </label>
                 <select
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
                 >
-                  {STATUS_OPTIONS.map((s) => (
+                  {STATUS_META.map((s) => (
                     <option key={s.value} value={s.value}>
-                      {s.label}
+                      {t(s.labelKey)}
                     </option>
                   ))}
                 </select>
@@ -629,13 +628,10 @@ function UserModal({ user, onSave, onClose, saving }) {
           <div className="bg-gray-800/50 rounded-lg p-3">
             <p className="text-sm text-gray-400">
               <span className="text-white font-medium">
-                {ROLE_OPTIONS.find((r) => r.value === form.account_type)?.label}
+                {t(ROLE_META.find((r) => r.value === form.account_type)?.labelKey || "users.role.operator")}
                 :
               </span>{" "}
-              {
-                ROLE_OPTIONS.find((r) => r.value === form.account_type)
-                  ?.description
-              }
+              {t(ROLE_META.find((r) => r.value === form.account_type)?.descKey || "users.role.operatorDesc")}
             </p>
           </div>
 
@@ -646,13 +642,13 @@ function UserModal({ user, onSave, onClose, saving }) {
               onClick={onClose}
               className="px-4 py-2 text-gray-400 hover:text-white"
             >
-              Cancel
+              {t("users.modal.cancel")}
             </button>
             <button
               type="submit"
               className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-500 hover:to-purple-500"
             >
-              {user ? "Save Changes" : "Create User"}
+              {user ? t("users.modal.save") : t("users.modal.create")}
             </button>
           </div>
       </form>
@@ -663,13 +659,14 @@ function UserModal({ user, onSave, onClose, saving }) {
 // Reset Password Modal
 function ResetPasswordModal({ user, onReset, onClose, saving }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [newPassword, setNewPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (newPassword.length < 8) {
-      toast.error("Password must be at least 8 characters");
+      toast.error(t("users.modal.passwordTooShort"));
       return;
     }
     onReset(newPassword);
@@ -687,18 +684,18 @@ function ResetPasswordModal({ user, onReset, onClose, saving }) {
   };
 
   return (
-    <Modal isOpen={true} onClose={onClose} title="Reset Password" className="w-full max-w-md" disableClose={saving}>
-      <div className="p-6 border-b border-gray-800">
-        <h2 className="text-xl font-bold text-white">Reset Password</h2>
+    <Modal isOpen={true} onClose={onClose} title={t("users.reset.title")} className="w-full max-w-md" disableClose={saving}>
+      <div className="p-6 border-b border-gray-800" data-zh-skip>
+        <h2 className="text-xl font-bold text-white">{t("users.reset.title")}</h2>
         <p className="text-gray-400 text-sm mt-1">
-          Reset password for {user.email}
+          {t("users.reset.forUser", { email: user.email })}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="p-6 space-y-4" data-zh-skip>
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              New Password *
+              {t("users.reset.newPassword")}
             </label>
             <div className="relative">
               <input
@@ -707,7 +704,7 @@ function ResetPasswordModal({ user, onReset, onClose, saving }) {
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
                 minLength={8}
-                placeholder="Min 8 characters"
+                placeholder={t("users.modal.passwordPlaceholder")}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white pr-10"
               />
               <button
@@ -759,13 +756,12 @@ function ResetPasswordModal({ user, onReset, onClose, saving }) {
             onClick={generatePassword}
             className="text-sm text-blue-400 hover:text-blue-300"
           >
-            Generate random password
+            {t("users.reset.generate")}
           </button>
 
           <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3">
             <p className="text-yellow-400 text-sm">
-              ⚠️ This will invalidate the user's current session. They will need
-              to log in again with the new password.
+              {t("users.reset.warning")}
             </p>
           </div>
 
@@ -776,13 +772,13 @@ function ResetPasswordModal({ user, onReset, onClose, saving }) {
               onClick={onClose}
               className="px-4 py-2 text-gray-400 hover:text-white"
             >
-              Cancel
+              {t("users.reset.cancel")}
             </button>
             <button
               type="submit"
               className="px-4 py-2 bg-gradient-to-r from-orange-600 to-red-600 text-white rounded-lg hover:from-orange-500 hover:to-red-500"
             >
-              Reset Password
+              {t("users.reset.submit")}
             </button>
           </div>
       </form>

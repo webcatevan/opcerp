@@ -6,8 +6,10 @@
 import { useState } from "react";
 import { API_URL } from "../../config/api";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function IPProbeSection({ onPrinterFound }) {
+  const { t } = useI18n();
   const toast = useToast();
   const [ipAddress, setIpAddress] = useState("");
   const [probing, setProbing] = useState(false);
@@ -15,14 +17,14 @@ export default function IPProbeSection({ onPrinterFound }) {
 
   const handleProbe = async () => {
     if (!ipAddress.trim()) {
-      toast.error("Please enter an IP address");
+      toast.error(t("printers.probe.ipRequired"));
       return;
     }
 
     // Basic IP validation
     const ipRegex = /^(\d{1,3}\.){3}\d{1,3}$/;
     if (!ipRegex.test(ipAddress.trim())) {
-      toast.error("Please enter a valid IP address");
+      toast.error(t("printers.probe.ipInvalid"));
       return;
     }
 
@@ -38,13 +40,18 @@ export default function IPProbeSection({ onPrinterFound }) {
         }
       );
 
-      if (!res.ok) throw new Error("Probe failed");
+      if (!res.ok) throw new Error(t("printers.probe.probeFailed"));
 
       const result = await res.json();
       setProbeResult(result);
 
       if (result.reachable) {
-        toast.success(`Found ${result.brand || "printer"} at ${ipAddress}`);
+        toast.success(
+          t("printers.probe.foundAt", {
+            brand: result.brand || t("printers.probe.fallbackBrand"),
+            ip: ipAddress,
+          })
+        );
         if (!result.already_registered) {
           onPrinterFound({
             ip_address: result.ip_address,
@@ -56,20 +63,20 @@ export default function IPProbeSection({ onPrinterFound }) {
           });
         }
       } else {
-        toast.error(`No printer found at ${ipAddress}`);
+        toast.error(t("printers.probe.notFoundAt", { ip: ipAddress }));
       }
     } catch (err) {
-      toast.error("Failed to probe IP: " + err.message);
+      toast.error(t("printers.probe.probeFailedDetail", { message: err.message }));
     } finally {
       setProbing(false);
     }
   };
 
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-      <h2 className="text-lg font-medium text-white mb-2">Find Printer by IP</h2>
+    <div className="bg-gray-800 border border-gray-700 rounded-xl p-6" data-zh-skip>
+      <h2 className="text-lg font-medium text-white mb-2">{t("printers.probe.title")}</h2>
       <p className="text-gray-400 text-sm mb-4">
-        Enter a printer's IP address to detect it. Works with BambuLab, Klipper, and OctoPrint.
+        {t("printers.probe.description")}
       </p>
 
       <div className="flex gap-3">
@@ -92,14 +99,14 @@ export default function IPProbeSection({ onPrinterFound }) {
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
-              Probing...
+              {t("printers.probe.probing")}
             </>
           ) : (
             <>
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
               </svg>
-              Probe
+              {t("printers.probe.probe")}
             </>
           )}
         </button>
@@ -114,14 +121,36 @@ export default function IPProbeSection({ onPrinterFound }) {
                 <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
-                <span className="text-green-400 font-medium">Printer Found!</span>
+                <span className="text-green-400 font-medium">{t("printers.probe.found")}</span>
               </div>
               <div className="text-sm text-gray-300 space-y-1">
-                <div>Brand: <span className="text-white">{probeResult.brand || "Unknown"}</span></div>
-                <div>Open ports: <span className="text-white font-mono text-xs">{probeResult.ports_open?.map(p => `${p.port} (${p.service})`).join(", ") || "None"}</span></div>
+                <div>
+                  {t("printers.probe.brandLabel")}{" "}
+                  <span className="text-white">
+                    {probeResult.brand || t("printers.probe.unknownBrand")}
+                  </span>
+                </div>
+                <div>
+                  {t("printers.probe.openPorts")}{" "}
+                  <span className="text-white font-mono text-xs">
+                    {probeResult.ports_open?.length
+                      ? probeResult.ports_open
+                          .map((p) =>
+                            t("printers.probe.portService", {
+                              port: p.port,
+                              service: p.service,
+                            })
+                          )
+                          .join(", ")
+                      : t("printers.probe.noPorts")}
+                  </span>
+                </div>
                 {probeResult.already_registered && (
                   <div className="text-yellow-400">
-                    Already registered as: {probeResult.existing_printer?.name} ({probeResult.existing_printer?.code})
+                    {t("printers.probe.alreadyRegisteredAs", {
+                      name: probeResult.existing_printer?.name,
+                      code: probeResult.existing_printer?.code,
+                    })}
                   </div>
                 )}
               </div>
@@ -131,7 +160,7 @@ export default function IPProbeSection({ onPrinterFound }) {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
-              <span>No printer detected at this IP</span>
+              <span>{t("printers.probe.notDetected")}</span>
             </div>
           )}
         </div>
@@ -139,7 +168,7 @@ export default function IPProbeSection({ onPrinterFound }) {
 
       {/* Quick tip */}
       <div className="mt-4 text-xs text-gray-500">
-        Tip: Check your router's DHCP client list to find printer IPs, or look in your printer's network settings.
+        {t("printers.probe.tip")}
       </div>
     </div>
   );

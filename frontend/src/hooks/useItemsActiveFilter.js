@@ -8,9 +8,9 @@ import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 
 export const ACTIVE_FILTER_OPTIONS = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-  { value: "all", label: "All" },
+  { value: "active", labelKey: "items.filter.active" },
+  { value: "inactive", labelKey: "items.filter.inactive" },
+  { value: "all", labelKey: "items.filter.all" },
 ];
 
 const VALID = new Set(ACTIVE_FILTER_OPTIONS.map((o) => o.value));

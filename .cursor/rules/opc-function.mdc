@@ -1,0 +1,284 @@
+---
+description: OPCERP 全功能清单：名称、说明、实现思路、相关代码。改功能、查入口、对菜单与 API/服务/模型时读取。
+alwaysApply: false
+---
+
+# OPCERP 功能清单
+
+导航来源：`frontend/src/components/nav/navConfig.js`。API 挂载：`backend/app/api/v1/__init__.py`。
+
+每条格式：**说明** / **实现** / **代码**。
+
+---
+
+## 基础与认证
+
+### 首次安装 / 开户向导
+- **说明**：首次部署创建公司与管理员。
+- **实现**：`/onboarding` → setup API 写初始用户与公司设置；已初始化则跳登录。
+- **代码**：`frontend/src/pages/Onboarding.jsx`；`backend/app/api/v1/endpoints/setup.py`；`backend/app/services/seed_service.py`；`backend/app/models/company_settings.py`
+
+### 登录 / 找回密码
+- **说明**：Cookie JWT 登录；忘记密码与管理员审批重置。
+- **实现**：httpOnly Cookie；密码重置邮件 + token 审批链路。
+- **代码**：`frontend/src/pages/admin/AdminLogin.jsx`、`ForgotPassword.jsx`、`ResetPassword.jsx`、`AdminPasswordResetApproval.jsx`；`backend/app/api/v1/endpoints/auth.py`；`backend/app/services/email_service.py`；`backend/app/models/user.py`
+
+---
+
+## 首页
+
+### 工作台（Command Center）
+- **说明**：待办汇总（订单/生产/发货/缺料等）并跳转处理。
+- **实现**：聚合多服务计数与快捷入口；`/admin` 首页。
+- **代码**：`frontend/src/pages/CommandCenter.jsx`；`backend/app/api/v1/endpoints/command_center.py`；`backend/app/services/command_center.py`
+
+### 分析（Dashboard）
+- **说明**：订单、生产、采购等经营概览。
+- **实现**：仪表盘 API + 图表页。
+- **代码**：`frontend/src/pages/admin/AdminDashboard.jsx`；`backend/app/api/v1/endpoints/admin/dashboard.py`；`backend/app/services/analytics_service.py`
+
+### 高级分析（PRO）
+- **说明**：收入/客户/产品/利润深入分析。
+- **实现**：`reports_advanced` + ProGate；`admin/analytics`。
+- **代码**：`frontend/src/pages/admin/AdminAnalytics.jsx`；`backend/app/api/v1/endpoints/admin/analytics.py`
+
+---
+
+## 销售
+
+### 客户
+- **说明**：客户档案、付款条款、联系信息。
+- **实现**：CRUD + 导入；关联报价/订单/发票。
+- **代码**：`frontend/src/pages/admin/AdminCustomers.jsx`；`backend/app/api/v1/endpoints/admin/customers.py`；`backend/app/services/customer_service.py`、`customer_import_service.py`；`backend/app/models/customer.py`
+
+### 报价
+- **说明**：报价单、行项目、附件；可转销售订单。
+- **实现**：报价状态机；金额汇总；`quote_conversion` 生成订单。
+- **代码**：`frontend/src/pages/admin/AdminQuotes.jsx`；`backend/app/api/v1/endpoints/quotes.py`；`backend/app/services/quote_service.py`、`quote_conversion_service.py`、`quote_totals.py`；`backend/app/models/quote.py`
+
+### 销售订单
+- **说明**：接单、确认、需求展开、联动生产/发货/收款。
+- **实现**：订单状态；需求爆炸；履约与生产拆单；库存预留。
+- **代码**：`frontend/src/pages/admin/AdminOrders.jsx`、`OrderDetail.jsx`；`backend/app/api/v1/endpoints/sales_orders.py`、`admin/orders.py`；`backend/app/services/sales_order_service.py`、`sales_order_requirements_service.py`、`sales_order_production_service.py`、`sales_order_fulfillment_service.py`、`requirement_explosion.py`；`backend/app/models/sales_order.py`
+
+### 发货
+- **说明**：履约队列、发货记录与状态。
+- **实现**：履约队列 API + Shipping 页；状态与库存出库联动。
+- **代码**：`frontend/src/pages/admin/AdminShipping.jsx`；`backend/app/api/v1/endpoints/admin/fulfillment_queue.py`、`admin/fulfillment_shipping.py`；`backend/app/services/shipping_service.py`、`fulfillment_status.py`
+
+### 消息 / 通知
+- **说明**：站内通知与业务消息。
+- **实现**：通知表 + 列表/已读 API。
+- **代码**：`frontend/src/pages/admin/AdminNotifications.jsx`；`backend/app/api/v1/endpoints/notifications.py`；`backend/app/services/notification_service.py`；`backend/app/models/notification.py`
+
+---
+
+## 财务
+
+### 发票
+- **说明**：销售发票开具与行项目。
+- **实现**：订单/履约驱动开票；金额与税务计算。
+- **代码**：`frontend/src/pages/admin/AdminInvoices.jsx`；`backend/app/api/v1/endpoints/invoices.py`；`backend/app/services/invoice_service.py`、`tax_calculation_service.py`；`backend/app/models/invoice.py`
+
+### 收款
+- **说明**：收款登记与核销。
+- **实现**：Payment 记录关联订单/发票。
+- **代码**：`frontend/src/pages/admin/AdminPayments.jsx`；`backend/app/api/v1/endpoints/payments.py`；`backend/app/services/payment_service.py`；`backend/app/models/payment.py`
+
+### 会计
+- **说明**：科目、凭证、试算、期间结账；生产相关 GL。
+- **实现**：复式记账服务；生产完工/成本入账；科目映射。
+- **代码**：`frontend/src/pages/admin/AdminAccounting.jsx`；`backend/app/api/v1/endpoints/accounting.py`、`admin/accounting.py`；`backend/app/services/accounting_service.py`、`production_gl_service.py`、`gl_account_map.py`；`backend/app/models/accounting.py`
+
+---
+
+## 运营 / 制造
+
+### 生产工单
+- **说明**：下达、执行工序、完工、报废/短结。
+- **实现**：由销售/MRP 生成；工序状态机；发料/完工库存；关闭短单。
+- **代码**：`frontend/src/pages/admin/AdminProduction.jsx`、`ProductionOrderDetail.jsx`；`backend/app/api/v1/endpoints/production_orders.py`、`production_order_close.py`、`operation_status.py`；`backend/app/services/production_order_service.py`、`production_order_execution_service.py`、`production_order_release_service.py`、`operation_status.py`、`scrap_service.py`；`backend/app/models/production_order.py`
+
+### 工作中心与工艺路线
+- **说明**：工作中心/资源；产品工艺（工序、工时、工序物料）；建模文件（STL/3MF/STEP/F3D）。
+- **实现**：WC→Resource；Routing+Operations；模型文件 multipart 上传；BOM↔工艺同步。
+- **代码**：`frontend/src/pages/admin/AdminManufacturing.jsx`；`frontend/src/components/RoutingEditor.jsx`、`routing/*`；`backend/app/api/v1/endpoints/work_centers.py`、`resources.py`、`routings.py`、`operation_types.py`；`backend/app/services/work_center_service.py`、`routing_service.py`、`bom_routing_sync.py`；`backend/app/models/work_center.py`、`manufacturing.py`（含 `RoutingModelFile`）
+
+### 打印机
+- **说明**：打印机资源登记、机型与发现/配置。
+- **实现**：Printer 模型；发现适配器（Bambu/Klipper/通用）；可挂到工作中心资源。
+- **代码**：`frontend/src/pages/admin/AdminPrinters.jsx`；`frontend/src/components/manufacturing/PrinterSetupModal.jsx`；`backend/app/api/v1/endpoints/printers.py`；`backend/app/services/printer_discovery/*`；`backend/app/models/printer.py`
+
+### 设备台账
+- **说明**：非打印机设备资产与维保相关台账。
+- **实现**：Equipment CRUD + 维护窗口。
+- **代码**：`frontend/src/pages/admin/AdminEquipment.jsx`；`backend/app/api/v1/endpoints/admin/equipment.py`、`maintenance.py`、`maintenance_windows.py`；`backend/app/services/maintenance_window_service.py`；`backend/app/models/equipment.py`、`maintenance.py`
+
+### Bambuddy（PRO）
+- **说明**：Bambu 机队连接与状态（`bambu_integration`）。
+- **实现**：Bambuddy 前端面板 + Bambu/MQTT 客户端。
+- **代码**：`frontend/src/pages/admin/AdminBambuddy.jsx`、`bambuddy/*`；`backend/app/services/bambu_client.py`、`mqtt/*`
+
+### 耗材线轴
+- **说明**：线轴库存、绑定生产消耗。
+- **实现**：Spool CRUD；工单关联线轴扣减重量。
+- **代码**：`frontend/src/pages/admin/AdminSpools.jsx`；`backend/app/api/v1/endpoints/spools.py`；`backend/app/models/material_spool.py`
+
+### 接单工作室 / 批量接单（PRO）
+- **说明**：从切片/拼盘/装配意图快速建产品、BOM、工艺与订单线索。
+- **实现**：Intake 面板解析 plate/零件；可挂已有产品；批量流。
+- **代码**：`frontend/src/pages/admin/AdminIntakeStudio.jsx`、`AdminIntakeBatch.jsx`、`intake/*`
+
+### 打印批次（PRO）
+- **说明**：一盘多订单打印步骤编排与确认数量。
+- **实现**：批次编排器 + 构成选择；与生产工序关联。
+- **代码**：`frontend/src/pages/admin/PrintBatchComposer.jsx`、`print-batches/*`；`backend/app/models/print_job.py`
+
+### 排产 / 调度
+- **说明**：资源冲突与工序排程（支撑生产执行）。
+- **实现**：资源调度服务；dispatch API。
+- **代码**：`backend/app/api/v1/endpoints/scheduling.py`、`dispatch.py`；`backend/app/services/resource_scheduling.py`、`dispatch_service.py`
+
+---
+
+## 库存
+
+### 物料（Items）
+- **说明**：成品/组件/原材料/包材/服务统一主数据；分类；采购来源（电商链接等）；重量单位显示（克/盎司标签）。
+- **实现**：Item CRUD；材料快捷建；来源子表；成本重算；UOM 走 `uom_config`。
+- **代码**：`frontend/src/pages/admin/AdminItems.jsx`；`frontend/src/components/ItemForm.jsx`、`items/*`；`frontend/src/lib/weightUnit.js`；`backend/app/api/v1/endpoints/items.py`、`materials.py`、`product_sources.py`、`products.py`；`backend/app/services/item_service.py`、`material_service.py`、`item_cost_service.py`；`backend/app/core/uom_config.py`；`backend/app/models/product.py`、`product_source.py`、`material.py`、`item_category.py`
+
+### 物料清单（BOM）
+- **说明**：多层 BOM、用量、成本滚动；与工艺同步。
+- **实现**：BOM/Lines CRUD；组件成本；`bom_routing_sync`。
+- **代码**：`frontend/src/pages/admin/AdminBOM.jsx`；`frontend/src/components/bom/*`；`backend/app/api/v1/endpoints/admin/bom.py`；`backend/app/services/bom_service.py`、`bom_management_service.py`、`bom_component_cost.py`、`bom_routing_sync.py`；`backend/app/models/bom.py`
+
+### 库位
+- **说明**：仓库/库位主数据。
+- **实现**：Location CRUD。
+- **代码**：`frontend/src/pages/admin/AdminLocations.jsx`；`backend/app/api/v1/endpoints/admin/locations.py`；`backend/app/services/location_service.py`；`backend/app/models/inventory.py`
+
+### 库存流水
+- **说明**：出入库交易查询与审计。
+- **实现**：统一库存账本/交易服务。
+- **代码**：`frontend/src/pages/admin/AdminInventoryTransactions.jsx`；`backend/app/api/v1/endpoints/inventory.py`、`admin/inventory_transactions.py`；`backend/app/services/inventory_service.py`、`inventory_transaction_service.py`、`inventory_ledger.py`、`transaction_service.py`
+
+### 循环盘点
+- **说明**：盘点差异调整。
+- **实现**：盘点会话 + 调整原因；写库存调整交易。
+- **代码**：`frontend/src/pages/admin/AdminCycleCount.jsx`；`backend/app/models/adjustment_reason.py`
+
+---
+
+## 采购
+
+### 采购（供应商 / PO / 采购清单）
+- **说明**：供应商、采购订单、收货、单据附件；Buy List 短缺补货。
+- **实现**：Vendor/PO 服务；MRP/短缺进 Buy List；PO 可转库存；文档上传。
+- **代码**：`frontend/src/pages/admin/AdminPurchasing.jsx`；`frontend/src/components/purchasing/*`；`backend/app/api/v1/endpoints/vendors.py`、`purchase_orders.py`、`po_documents.py`、`vendor_items.py`、`buy_list.py`、`mrp.py`；`backend/app/services/vendor_service.py`、`purchase_order_service.py`、`buy_list_service.py`、`mrp.py`、`mrp_release.py`；`backend/app/models/vendor.py`、`purchase_order.py`、`mrp.py`
+
+### 导入物料
+- **说明**：批量导入物料主数据。
+- **实现**：解析上传文件 → `item_import_service`。
+- **代码**：`frontend/src/pages/admin/AdminMaterialImport.jsx`；`backend/app/api/v1/endpoints/admin/data_import.py`；`backend/app/services/item_import_service.py`、`data_import_service.py`
+
+---
+
+## B2B（PRO）
+
+### 准入申请 / 产品目录 / 价格等级
+- **说明**：B2B 客户准入、可见目录、分级定价。
+- **实现**：Access requests；Catalog；PriceLevel 服务。
+- **代码**：`frontend/src/pages/admin/AdminAccessRequests.jsx`、`AdminCatalogs.jsx`、`AdminPriceLevels.jsx`；`backend/app/api/v1/endpoints/price_levels.py`；`backend/app/services/price_level_service.py`；`backend/app/models/catalog.py`、`price_level.py`
+
+---
+
+## 质量
+
+### 质量看板
+- **说明**：QC 结果与质量概况。
+- **实现**：质量服务聚合检验数据。
+- **代码**：`frontend/src/pages/admin/quality/QualityDashboard.jsx`；`backend/app/api/v1/endpoints/quality.py`；`backend/app/services/quality_service.py`
+
+### 质量计划
+- **说明**：检验计划与特性、拦截策略。
+- **实现**：Plan CRUD；生产工序质量门。
+- **代码**：`frontend/src/pages/admin/quality/QualityPlansPage.jsx`；`backend/app/api/v1/endpoints/quality_plans.py`；`backend/app/services/quality_plan_service.py`、`quality_gate_service.py`、`quality_policy.py`；`backend/app/models/quality_plan.py`
+
+### 物料追溯
+- **说明**：批次/物料正向逆向追溯。
+- **实现**：追溯图/链路查询 API。
+- **代码**：`frontend/src/pages/admin/quality/MaterialTraceability.jsx`；`backend/app/api/v1/endpoints/traceability.py`、`admin/traceability.py`；`backend/app/services/traceability_service.py`；`backend/app/models/traceability.py`
+
+### QC 照片 / 缺陷原因
+- **说明**：检验照片上传；报废/缺陷原因字典。
+- **实现**：嵌套在生产检验下的照片 API；ScrapReasons 管理页。
+- **代码**：`backend/app/api/v1/endpoints/qc_photos.py`；`frontend/src/pages/admin/AdminScrapReasons.jsx`；`backend/app/services/defect_reason_service.py`；`backend/app/models/scrap_reason.py`、`defect_reason.py`
+
+---
+
+## 管理
+
+### 团队成员
+- **说明**：用户与角色（管理员/操作员）。
+- **实现**：Users CRUD + 权限过滤导航。
+- **代码**：`frontend/src/pages/admin/AdminUsers.jsx`；`backend/app/api/v1/endpoints/admin/users.py`；`backend/app/models/user.py`；`frontend/src/components/nav/navConfig.js`
+
+### 安全审计
+- **说明**：安全相关审计视图。
+- **实现**：security / audit 端点。
+- **代码**：`frontend/src/pages/admin/AdminSecurity.jsx`；`backend/app/api/v1/endpoints/security.py`、`admin/audit.py`
+
+### 公司设置
+- **说明**：公司名、时区、币种、语言、重量单位（g/oz 仅标签）、Logo、AI 等。
+- **实现**：`company_settings` + settings API；前端 Locale/weightUnit。
+- **代码**：`frontend/src/pages/admin/AdminSettings.jsx`；`frontend/src/components/settings/*`；`backend/app/api/v1/endpoints/settings.py`；`backend/app/models/company_settings.py`
+
+### 系统参数
+- **说明**：物料类型、分类、UOM、税率等主数据参数。
+- **实现**：多子模块管理页。
+- **代码**：`frontend/src/pages/admin/AdminSystemParameters.jsx`；`backend/app/api/v1/endpoints/admin/material_types.py`、`admin/uom.py`、`tax_rates.py`、`system_settings.py`
+
+### 集成
+- **说明**：外部集成配置入口。
+- **实现**：Integrations 页 + 相关系统端点。
+- **代码**：`frontend/src/pages/admin/AdminIntegrations.jsx`；`backend/app/api/v1/endpoints/system.py`
+
+### 许可证
+- **说明**：Core/PRO 能力开关与升级入口。
+- **实现**：license API + feature flags；ProGate。
+- **代码**：`frontend/src/pages/admin/AdminLicense.jsx`；`frontend/src/hooks/useFeatureFlags.js`；`backend/app/api/v1/endpoints/system_license.py`、`admin/pro_install.py`
+
+### 导入订单
+- **说明**：批量导入销售订单。
+- **实现**：文件解析 → `order_import_service`。
+- **代码**：`frontend/src/pages/admin/AdminOrderImport.jsx`；`backend/app/services/order_import_service.py`
+
+### 报废原因
+- **说明**：生产报废原因字典。
+- **实现**：见质量「缺陷原因」；管理菜单独立入口。
+- **代码**：`frontend/src/pages/admin/AdminScrapReasons.jsx`；`backend/app/models/scrap_reason.py`
+
+---
+
+## 横切能力（无独立菜单）
+
+### 单位与换算（UOM）
+- **说明**：库存/成本单位换算唯一入口。
+- **实现**：禁止散落硬编码；统一 `uom_config` / uom_service。
+- **代码**：`backend/app/core/uom_config.py`；`backend/app/services/uom_service.py`、`product_uom_service.py`；`backend/app/api/v1/endpoints/admin/uom.py`
+
+### 预留与对账
+- **说明**：库存预留、对账与修复工具。
+- **实现**：reservations / reconciliation admin API。
+- **代码**：`backend/app/api/v1/endpoints/admin/reservations.py`、`admin/reconciliation.py`；`backend/app/services/reservation_reconciliation_service.py`、`reconciliation_service.py`
+
+### 导出
+- **说明**：管理端数据导出。
+- **实现**：export 端点与服务。
+- **代码**：`backend/app/api/v1/endpoints/admin/export.py`；`backend/app/services/export_service.py`
+
+### 中文界面
+- **说明**：简体/繁体标签与页面文案。
+- **实现**：LocaleContext + navI18n + pageZh。
+- **代码**：`frontend/src/contexts/LocaleContext.jsx`；`frontend/src/components/nav/navI18n.js`；`frontend/src/components/i18n/*`

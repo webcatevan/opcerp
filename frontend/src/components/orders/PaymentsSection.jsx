@@ -4,6 +4,7 @@
  * Extracted from OrderDetail.jsx (ARCHITECT-002)
  */
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function PaymentsSection({
   payments,
@@ -12,18 +13,19 @@ export default function PaymentsSection({
   onRefund,
 }) {
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
 
   return (
-    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
+    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]" data-zh-skip>
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg font-semibold text-[var(--ink)]">Payments</h2>
+        <h2 className="text-lg font-semibold text-[var(--ink)]">{t("orderDetail.payments.title")}</h2>
         <div className="flex gap-2">
           {paymentSummary && paymentSummary.total_paid > 0 && (
             <button
               onClick={onRefund}
               className="px-3 py-1 bg-[var(--status-red-tint)] hover:bg-[var(--status-red-tint)] text-[var(--status-red)] rounded text-sm"
             >
-              Refund
+              {t("orderDetail.payments.refund")}
             </button>
           )}
           <button
@@ -43,7 +45,7 @@ export default function PaymentsSection({
                 d="M12 6v6m0 0v6m0-6h6m-6 0H6"
               />
             </svg>
-            Record Payment
+            {t("orderDetail.payments.record")}
           </button>
         </div>
       </div>
@@ -52,27 +54,27 @@ export default function PaymentsSection({
       {paymentSummary && (
         <div className="grid grid-cols-4 gap-4 mb-4 p-4 bg-[var(--paper-sunk)] rounded-lg">
           <div>
-            <div className="text-sm text-[var(--ink-3)]">Order Total</div>
+            <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.payments.orderTotal")}</div>
             <div className="text-[var(--ink)] font-medium">
               {formatCurrency(parseFloat(paymentSummary.order_total || 0))}
             </div>
           </div>
           <div>
-            <div className="text-sm text-[var(--ink-3)]">Paid</div>
+            <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.payments.paid")}</div>
             <div className="text-[var(--status-green)] font-medium">
               {formatCurrency(parseFloat(paymentSummary.total_paid || 0))}
             </div>
           </div>
           {paymentSummary.total_refunded > 0 && (
             <div>
-              <div className="text-sm text-[var(--ink-3)]">Refunded</div>
+              <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.payments.refunded")}</div>
               <div className="text-[var(--status-red)] font-medium">
                 {formatCurrency(parseFloat(paymentSummary.total_refunded || 0))}
               </div>
             </div>
           )}
           <div>
-            <div className="text-sm text-[var(--ink-3)]">Balance Due</div>
+            <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.payments.balance")}</div>
             <div
               className={`font-medium ${
                 paymentSummary.balance_due > 0
@@ -158,7 +160,7 @@ export default function PaymentsSection({
         </div>
       ) : (
         <div className="text-center py-6 text-[var(--ink-4)]">
-          No payments recorded yet
+          {t("orderDetail.payments.empty")} yet
         </div>
       )}
     </div>

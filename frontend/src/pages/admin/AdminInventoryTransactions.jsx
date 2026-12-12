@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 import ReservationReconciliationReport from "./ReservationReconciliationReport";
 
 // ---------------------------------------------------------------------------
@@ -10,6 +11,7 @@ import ReservationReconciliationReport from "./ReservationReconciliationReport";
 
 function CountModal({ item, onClose, onSuccess }) {
   const api = useApi();
+  const { t } = useI18n();
   const [countedQty, setCountedQty] = useState(
     item.stored_on_hand != null ? String(item.stored_on_hand) : ""
   );
@@ -21,7 +23,7 @@ function CountModal({ item, onClose, onSuccess }) {
     e.preventDefault();
     const qty = parseFloat(countedQty);
     if (isNaN(qty) || qty < 0) {
-      setError("Counted quantity must be a number >= 0");
+      setError(t("inventoryTx.count.errQty"));
       return;
     }
     try {
@@ -35,18 +37,18 @@ function CountModal({ item, onClose, onSuccess }) {
       });
       onSuccess();
     } catch (err) {
-      setError(err.message || "Failed to post count");
+      setError(err.message || t("inventoryTx.count.errPost"));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" data-zh-skip>
       <div className="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-md mx-4">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800">
           <div>
-            <h3 className="text-white font-semibold">Record physical count</h3>
+            <h3 className="text-white font-semibold">{t("inventoryTx.count.title")}</h3>
             <p className="text-gray-400 text-xs mt-0.5">
               {item.sku} — {item.name}
               {item.location_name ? ` @ ${item.location_name}` : ""}
@@ -55,27 +57,27 @@ function CountModal({ item, onClose, onSuccess }) {
           <button
             onClick={onClose}
             className="text-gray-500 hover:text-gray-300 text-xl leading-none"
-            aria-label="Close"
+            aria-label={t("inventoryTx.count.close")}
           >
             &times;
           </button>
         </div>
         <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4">
           <div className="flex gap-4 text-sm bg-gray-800/60 rounded-lg px-3 py-2">
-            <span className="text-gray-400">Stored:</span>
+            <span className="text-gray-400">{t("inventoryTx.count.stored")}</span>
             <span className="text-white tabular-nums">
               {item.stored_on_hand != null
                 ? Number(item.stored_on_hand).toLocaleString(undefined, { maximumFractionDigits: 4 })
                 : "—"}
             </span>
             <span className="text-gray-500 ml-auto text-xs">
-              (delta = counted − stored)
+              {t("inventoryTx.count.deltaHint")}
             </span>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Counted quantity <span className="text-red-400">*</span>
+              {t("inventoryTx.count.qty")}
             </label>
             <input
               type="number"
@@ -91,13 +93,13 @@ function CountModal({ item, onClose, onSuccess }) {
 
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">
-              Notes (optional)
+              {t("inventoryTx.count.notes")}
             </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. shelf count, bin A3"
+              placeholder={t("inventoryTx.count.notesPlaceholder")}
               maxLength={500}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
             />
@@ -115,7 +117,7 @@ function CountModal({ item, onClose, onSuccess }) {
               disabled={submitting}
               className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
             >
-              {submitting ? "Posting…" : "Post count"}
+              {submitting ? t("inventoryTx.count.posting") : t("inventoryTx.count.post")}
             </button>
             <button
               type="button"
@@ -123,7 +125,7 @@ function CountModal({ item, onClose, onSuccess }) {
               disabled={submitting}
               className="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg hover:bg-gray-600 disabled:opacity-50"
             >
-              Cancel
+              {t("inventoryTx.count.cancel")}
             </button>
           </div>
         </form>
@@ -138,6 +140,7 @@ function CountModal({ item, onClose, onSuccess }) {
 
 function FallbackModal({ onClose, onSuccess }) {
   const api = useApi();
+  const { t } = useI18n();
   const [confirmText, setConfirmText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -157,14 +160,14 @@ function FallbackModal({ onClose, onSuccess }) {
       );
       onSuccess(result);
     } catch (err) {
-      setError(err.message || "Failed to run fallback");
+      setError(err.message || t("inventoryTx.fallback.err"));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" data-zh-skip>
       <div className="bg-gray-900 border border-orange-500/40 rounded-xl shadow-2xl w-full max-w-lg mx-4">
         <div className="px-5 py-4 border-b border-gray-800 flex items-start gap-3">
           <div className="mt-0.5 text-orange-400">
@@ -174,16 +177,12 @@ function FallbackModal({ onClose, onSuccess }) {
             </svg>
           </div>
           <div>
-            <h3 className="text-white font-semibold">Baseline to stored — dev/test only</h3>
+            <h3 className="text-white font-semibold">{t("inventoryTx.fallback.title")}</h3>
             <p className="text-gray-400 text-sm mt-1">
-              Stamps <code className="text-orange-300 text-xs">baseline_timestamp = NOW</code> for
-              ALL inventory rows using the current stored on-hand as the physical baseline.
-              No ledger rows are written.
+              {t("inventoryTx.fallback.body1")}
             </p>
             <p className="text-orange-400 text-sm mt-2 font-medium">
-              Do NOT run this on a production database without explicit owner approval.
-              This permanently discards pre-existing transaction history from future
-              drift calculations.
+              {t("inventoryTx.fallback.body2")}
             </p>
           </div>
         </div>
@@ -191,7 +190,7 @@ function FallbackModal({ onClose, onSuccess }) {
         <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4">
           <div>
             <label className="block text-sm text-gray-300 mb-1.5">
-              Type <span className="font-mono text-orange-300 select-all">{REQUIRED_CONFIRM}</span> to confirm:
+              {t("inventoryTx.fallback.typeConfirm", { code: REQUIRED_CONFIRM })}
             </label>
             <input
               type="text"
@@ -216,7 +215,7 @@ function FallbackModal({ onClose, onSuccess }) {
               disabled={!isReady || submitting}
               className="flex-1 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-40 font-medium"
             >
-              {submitting ? "Running…" : "Run fallback"}
+              {submitting ? t("inventoryTx.fallback.running") : t("inventoryTx.fallback.run")}
             </button>
             <button
               type="button"
@@ -224,7 +223,7 @@ function FallbackModal({ onClose, onSuccess }) {
               disabled={submitting}
               className="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg hover:bg-gray-600 disabled:opacity-50"
             >
-              Cancel
+              {t("inventoryTx.fallback.cancel")}
             </button>
           </div>
         </form>
@@ -240,6 +239,7 @@ function FallbackModal({ onClose, onSuccess }) {
 
 function PendingApprovalsSection() {
   const api = useApi();
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -261,7 +261,7 @@ function PendingApprovalsSection() {
       );
       setData({ ...result, pending });
     } catch (err) {
-      setError(err.message || "Failed to load pending approvals");
+      setError(err.message || t("inventoryTx.pending.errorLoad"));
     } finally {
       setLoading(false);
     }
@@ -276,7 +276,7 @@ function PendingApprovalsSection() {
 
   const handleApprove = async (txnId) => {
     const reason = window.prompt(
-      "Reason for approving this transaction (required):"
+      t("inventoryTx.pending.approvePrompt")
     );
     if (!reason) return;
     setActionState((s) => ({ ...s, [txnId]: { loading: true, error: null } }));
@@ -288,7 +288,7 @@ function PendingApprovalsSection() {
     } catch (err) {
       setActionState((s) => ({
         ...s,
-        [txnId]: { loading: false, error: err.message || "Approve failed" },
+        [txnId]: { loading: false, error: err.message || t("inventoryTx.pending.errorApprove") },
       }));
     }
   };
@@ -312,7 +312,7 @@ function PendingApprovalsSection() {
     } catch (err) {
       setActionState((s) => ({
         ...s,
-        [txnId]: { loading: false, error: err.message || "Reject failed" },
+        [txnId]: { loading: false, error: err.message || t("inventoryTx.pending.errorReject") },
       }));
     }
   };
@@ -326,22 +326,22 @@ function PendingApprovalsSection() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-md mx-4">
             <div className="px-5 py-4 border-b border-gray-800">
-              <h3 className="text-white font-semibold">Reject held transaction</h3>
+              <h3 className="text-white font-semibold">{t("inventoryTx.pending.rejectTitle")}</h3>
               <p className="text-gray-400 text-xs mt-0.5">
-                {rejectModal.productSku} — transaction {rejectModal.txnId}
+                {t("inventoryTx.pending.rejectSubtitle", { sku: rejectModal.productSku, id: rejectModal.txnId })}
               </p>
             </div>
             <form onSubmit={handleRejectSubmit} className="px-5 py-4 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-1">
-                  Void reason <span className="text-red-400">*</span>
+                  {t("inventoryTx.pending.voidReason")}
                 </label>
                 <textarea
                   required
                   rows={3}
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="Explain why this consumption is being rejected…"
+                  placeholder={t("inventoryTx.pending.voidPlaceholder")}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm resize-none focus:outline-none focus:border-red-500"
                   autoFocus
                 />
@@ -352,14 +352,14 @@ function PendingApprovalsSection() {
                   disabled={!rejectReason.trim()}
                   className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-40 font-medium text-sm"
                 >
-                  Reject &amp; void
+                  {t("inventoryTx.pending.rejectVoid")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setRejectModal(null)}
                   className="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg hover:bg-gray-600 text-sm"
                 >
-                  Cancel
+                  {t("inventoryTx.pending.cancel")}
                 </button>
               </div>
             </form>
@@ -375,7 +375,7 @@ function PendingApprovalsSection() {
           <div className="flex items-center gap-3">
             <div>
               <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-                Pending Approvals
+                {t("inventoryTx.pending.title")}
                 {pendingCount != null && pendingCount > 0 && (
                   <span className="bg-yellow-500/20 text-yellow-400 text-xs font-medium px-2 py-0.5 rounded-full">
                     {pendingCount}
@@ -383,8 +383,7 @@ function PendingApprovalsSection() {
                 )}
               </h2>
               <p className="text-gray-400 text-sm mt-0.5">
-                Held inventory transactions waiting for staff approve or reject.
-                Unapplied rows are excluded from COGS until resolved.
+                {t("inventoryTx.pending.subtitle")}
               </p>
             </div>
           </div>
@@ -413,22 +412,22 @@ function PendingApprovalsSection() {
             {!loading && data && (
               data.pending.length === 0 ? (
                 <div className="px-6 py-8 text-center text-gray-500 text-sm">
-                  No pending approvals — all held transactions have been resolved.
+                  {t("inventoryTx.pending.empty")}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead className="bg-gray-800/50">
                       <tr>
-                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">ID</th>
-                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Product</th>
-                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Type</th>
-                        <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Qty</th>
-                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Reference</th>
-                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Created</th>
-                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Created by</th>
-                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Notes</th>
-                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Actions</th>
+                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.id")}</th>
+                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.product")}</th>
+                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.type")}</th>
+                        <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.qty")}</th>
+                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.reference")}</th>
+                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.created")}</th>
+                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.createdBy")}</th>
+                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.notes")}</th>
+                        <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.pending.col.actions")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -480,14 +479,14 @@ function PendingApprovalsSection() {
                                   onClick={() => handleApprove(txn.transaction_id)}
                                   className="px-2 py-1 text-xs bg-green-600/80 hover:bg-green-600 text-white rounded disabled:opacity-50"
                                 >
-                                  {state.loading ? "…" : "Approve"}
+                                  {state.loading ? "…" : t("inventoryTx.pending.approve")}
                                 </button>
                                 <button
                                   disabled={state.loading}
                                   onClick={() => handleRejectOpen(txn)}
                                   className="px-2 py-1 text-xs bg-red-600/80 hover:bg-red-600 text-white rounded disabled:opacity-50"
                                 >
-                                  Reject
+                                  {t("inventoryTx.pending.reject")}
                                 </button>
                               </div>
                             </td>
@@ -513,6 +512,7 @@ function PendingApprovalsSection() {
 
 function ReconciliationReport() {
   const api = useApi();
+  const { t } = useI18n();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -533,7 +533,7 @@ function ReconciliationReport() {
       const data = await api.get(`/api/v1/admin/inventory/reconciliation${params}`);
       setReport(data);
     } catch (err) {
-      setError(err.message || "Failed to load reconciliation report");
+      setError(err.message || t("inventoryTx.recon.errorLoad"));
     } finally {
       setLoading(false);
     }
@@ -593,11 +593,10 @@ function ReconciliationReport() {
         >
           <div>
             <h2 className="text-lg font-semibold text-white">
-              Reconciliation — items needing a count
+              {t("inventoryTx.recon.title")}
             </h2>
             <p className="text-gray-400 text-sm mt-0.5">
-              Compares stored on-hand against the transaction ledger to identify
-              drift. Items without a baseline have never been physically counted.
+              {t("inventoryTx.recon.subtitle")}
             </p>
           </div>
           <svg
@@ -619,22 +618,22 @@ function ReconciliationReport() {
                   onChange={(e) => setDriftedOnly(e.target.checked)}
                   className="rounded border-gray-600 bg-gray-800 text-blue-500"
                 />
-                Show drifted items only
+                {t("inventoryTx.recon.driftedOnly")}
               </label>
               <button
                 onClick={fetchReport}
                 disabled={loading}
                 className="ml-auto px-3 py-1.5 text-xs bg-gray-700 text-gray-200 rounded hover:bg-gray-600 disabled:opacity-50"
               >
-                {loading ? "Loading…" : "Refresh"}
+                {loading ? t("inventoryTx.recon.loading") : t("inventoryTx.recon.refresh")}
               </button>
               {/* Fallback button — clearly labeled as dev/test only */}
               <button
                 onClick={() => { setFallbackResult(null); setShowFallback(true); }}
                 className="px-3 py-1.5 text-xs bg-orange-900/60 border border-orange-700/50 text-orange-300 rounded hover:bg-orange-900/80"
-                title="Stamp baseline_timestamp = NOW for all rows using current stored on-hand. Dev/test/first-install only."
+                title={t("inventoryTx.recon.baselineTitle")}
               >
-                Baseline to stored — dev/test only
+                {t("inventoryTx.recon.baselineBtn")}
               </button>
             </div>
 
@@ -655,17 +654,17 @@ function ReconciliationReport() {
             {report && !loading && (
               <div className="flex gap-4 px-6 py-3 border-b border-gray-800">
                 <div className="text-sm text-gray-400">
-                  <span className="font-medium text-white">{report.total_items}</span> total items
+                  {t("inventoryTx.recon.summary.total", { count: report.total_items })}
                 </div>
                 <div className="text-sm text-gray-400">
                   <span className={`font-medium ${report.drifted_items > 0 ? "text-yellow-400" : "text-green-400"}`}>
                     {report.drifted_items}
-                  </span> drifted
+                  </span>{" "}{t("inventoryTx.recon.summary.drifted")}
                 </div>
                 <div className="text-sm text-gray-400">
                   <span className={`font-medium ${report.uncounted_items > 0 ? "text-orange-400" : "text-gray-300"}`}>
                     {report.uncounted_items}
-                  </span> uncounted
+                  </span>{" "}{t("inventoryTx.recon.summary.uncounted")}
                 </div>
               </div>
             )}
@@ -690,22 +689,22 @@ function ReconciliationReport() {
                 <table className="w-full">
                   <thead className="bg-gray-800/50">
                     <tr>
-                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">SKU</th>
-                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Name</th>
-                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Location</th>
-                      <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Stored</th>
-                      <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Ledger Sum</th>
-                      <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Drift</th>
-                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Baseline</th>
-                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Status</th>
-                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Action</th>
+                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.sku")}</th>
+                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.name")}</th>
+                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.location")}</th>
+                      <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.stored")}</th>
+                      <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.ledger")}</th>
+                      <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.drift")}</th>
+                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.baseline")}</th>
+                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.status")}</th>
+                      <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("inventoryTx.recon.col.action")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {report.items.length === 0 ? (
                       <tr>
                         <td colSpan={9} className="py-8 text-center text-gray-500 text-sm">
-                          {driftedOnly ? "No drifted items — all balanced." : "No inventory rows found."}
+                          {driftedOnly ? t("inventoryTx.recon.emptyDrifted") : t("inventoryTx.recon.empty")}
                         </td>
                       </tr>
                     ) : (
@@ -733,16 +732,16 @@ function ReconciliationReport() {
                             {item.is_counted ? (
                               item.has_drift ? (
                                 <span className="px-2 py-0.5 rounded-full text-xs bg-yellow-500/20 text-yellow-400">
-                                  drifted
+                                  {t("inventoryTx.recon.status.drifted")}
                                 </span>
                               ) : (
                                 <span className="px-2 py-0.5 rounded-full text-xs bg-green-500/20 text-green-400">
-                                  clean
+                                  {t("inventoryTx.recon.status.clean")}
                                 </span>
                               )
                             ) : (
                               <span className="px-2 py-0.5 rounded-full text-xs bg-orange-500/20 text-orange-400">
-                                uncounted
+                                {t("inventoryTx.recon.status.uncounted")}
                               </span>
                             )}
                           </td>
@@ -752,9 +751,9 @@ function ReconciliationReport() {
                               <button
                                 onClick={() => setCountingItem(item)}
                                 className="px-2.5 py-1 text-xs bg-blue-600/20 border border-blue-600/40 text-blue-400 rounded hover:bg-blue-600/30 hover:text-blue-300 transition-colors"
-                                title="Enter physical count to post a reconciliation_baseline transaction"
+                                title={t("inventoryTx.recon.countTitle")}
                               >
-                                Count
+                                {t("inventoryTx.recon.count")}
                               </button>
                             )}
                           </td>
@@ -778,6 +777,7 @@ function ReconciliationReport() {
 
 export default function AdminInventoryTransactions() {
   const api = useApi();
+  const { t } = useI18n();
   const formatCurrency = useFormatCurrency();
   const [transactions, setTransactions] = useState([]);
   const [products, setProducts] = useState([]);
@@ -925,22 +925,22 @@ export default function AdminInventoryTransactions() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-white">
-            Inventory Transactions
+            {t("inventoryTx.title")}
           </h1>
           <p className="text-gray-400 mt-1">
-            Manage receipts, issues, transfers, and adjustments
+            {t("inventoryTx.subtitle")}
           </p>
         </div>
         <button
           onClick={() => setShowForm(!showForm)}
           className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
         >
-          {showForm ? "Cancel" : "+ New Transaction"}
+          {showForm ? t("inventoryTx.cancel") : t("inventoryTx.new")}
         </button>
       </div>
 
@@ -964,13 +964,13 @@ export default function AdminInventoryTransactions() {
       {showForm && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
           <h2 className="text-lg font-semibold text-white mb-4">
-            Create Transaction
+            {t("inventoryTx.createTitle")}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Product *
+                  {t("inventoryTx.form.product")}
                 </label>
                 <select
                   required
@@ -980,7 +980,7 @@ export default function AdminInventoryTransactions() {
                   }
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 >
-                  <option value="">Select product</option>
+                  <option value="">{t("inventoryTx.form.selectProduct")}</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.sku} - {p.name}
@@ -991,7 +991,7 @@ export default function AdminInventoryTransactions() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Transaction Type *
+                  {t("inventoryTx.form.type")}
                 </label>
                 <select
                   required
@@ -1004,18 +1004,18 @@ export default function AdminInventoryTransactions() {
                   }
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 >
-                  <option value="receipt">Receipt</option>
-                  <option value="issue">Issue</option>
-                  <option value="transfer">Transfer</option>
-                  <option value="adjustment">Adjustment</option>
-                  <option value="consumption">Consumption</option>
-                  <option value="scrap">Scrap</option>
+                  <option value="receipt">{t("inventoryTx.type.receipt")}</option>
+                  <option value="issue">{t("inventoryTx.type.issue")}</option>
+                  <option value="transfer">{t("inventoryTx.type.transfer")}</option>
+                  <option value="adjustment">{t("inventoryTx.type.adjustment")}</option>
+                  <option value="consumption">{t("inventoryTx.type.consumption")}</option>
+                  <option value="scrap">{t("inventoryTx.type.scrap")}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Location
+                  {t("inventoryTx.form.location")}
                 </label>
                 <select
                   value={formData.location_id}
@@ -1024,7 +1024,7 @@ export default function AdminInventoryTransactions() {
                   }
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 >
-                  <option value="">Default (Main Warehouse)</option>
+                  <option value="">{t("inventoryTx.form.defaultLocation")}</option>
                   {locations.map((loc) => (
                     <option key={loc.id} value={loc.id}>
                       {loc.name} ({loc.code})
@@ -1036,7 +1036,7 @@ export default function AdminInventoryTransactions() {
               {formData.transaction_type === "transfer" && (
                 <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">
-                    To Location *
+                    {t("inventoryTx.form.toLocation")}
                   </label>
                   <select
                     required={formData.transaction_type === "transfer"}
@@ -1049,7 +1049,7 @@ export default function AdminInventoryTransactions() {
                     }
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                   >
-                    <option value="">Select destination</option>
+                    <option value="">{t("inventoryTx.form.selectDest")}</option>
                     {locations.map((loc) => (
                       <option key={loc.id} value={loc.id}>
                         {loc.name} ({loc.code})
@@ -1062,8 +1062,8 @@ export default function AdminInventoryTransactions() {
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
                   {formData.transaction_type === "adjustment"
-                    ? "Quantity adjustment (+/-) *"
-                    : "Quantity *"}
+                    ? t("inventoryTx.form.qtyAdj")
+                    : t("inventoryTx.form.qty")}
                 </label>
                 <input
                   type="number"
@@ -1077,16 +1077,14 @@ export default function AdminInventoryTransactions() {
                 />
                 {formData.transaction_type === "adjustment" && (
                   <p className="mt-1 text-xs text-gray-500">
-                    Signed change to on-hand: a positive number adds stock, a
-                    negative number removes it. To set an exact counted
-                    quantity, use Reconciliation instead.
+                    {t("inventoryTx.form.qtyAdjHint")}
                   </p>
                 )}
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Cost per Unit
+                  {t("inventoryTx.form.costPerUnit")}
                 </label>
                 <input
                   type="number"
@@ -1101,7 +1099,7 @@ export default function AdminInventoryTransactions() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Reference Type
+                  {t("inventoryTx.form.refType")}
                 </label>
                 <select
                   value={formData.reference_type}
@@ -1110,17 +1108,17 @@ export default function AdminInventoryTransactions() {
                   }
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 >
-                  <option value="">None</option>
-                  <option value="purchase_order">Purchase Order</option>
-                  <option value="production_order">Production Order</option>
-                  <option value="sales_order">Sales Order</option>
-                  <option value="adjustment">Adjustment</option>
+                  <option value="">{t("inventoryTx.form.refNone")}</option>
+                  <option value="purchase_order">{t("inventoryTx.form.refPO")}</option>
+                  <option value="production_order">{t("inventoryTx.form.refProd")}</option>
+                  <option value="sales_order">{t("inventoryTx.form.refSO")}</option>
+                  <option value="adjustment">{t("inventoryTx.type.adjustment")}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Reference ID
+                  {t("inventoryTx.form.refId")}
                 </label>
                 <input
                   type="number"
@@ -1134,7 +1132,7 @@ export default function AdminInventoryTransactions() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Lot Number
+                  {t("inventoryTx.form.lot")}
                 </label>
                 <input
                   type="text"
@@ -1148,7 +1146,7 @@ export default function AdminInventoryTransactions() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Serial Number
+                  {t("inventoryTx.form.serial")}
                 </label>
                 <input
                   type="text"
@@ -1163,7 +1161,7 @@ export default function AdminInventoryTransactions() {
 
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-1">
-                Notes
+                {t("inventoryTx.form.notes")}
               </label>
               <textarea
                 value={formData.notes}
@@ -1178,7 +1176,7 @@ export default function AdminInventoryTransactions() {
             {formData.transaction_type === "adjustment" && (
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Adjustment Reason
+                  {t("inventoryTx.form.adjReason")}
                 </label>
                 <select
                   value={formData.reason_code}
@@ -1187,7 +1185,7 @@ export default function AdminInventoryTransactions() {
                   }
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 >
-                  <option value="">Select reason...</option>
+                  <option value="">{t("inventoryTx.form.selectReason")}</option>
                   {adjustmentReasons.map((r) => (
                     <option key={r.code} value={r.code}>
                       {r.name}
@@ -1202,14 +1200,14 @@ export default function AdminInventoryTransactions() {
                 type="submit"
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                Create Transaction
+                {t("inventoryTx.form.submit")}
               </button>
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
                 className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
               >
-                Cancel
+                {t("inventoryTx.cancel")}
               </button>
             </div>
           </form>
@@ -1221,7 +1219,7 @@ export default function AdminInventoryTransactions() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Product
+              {t("inventoryTx.filter.product")}
             </label>
             <select
               value={filters.product_id}
@@ -1230,7 +1228,7 @@ export default function AdminInventoryTransactions() {
               }
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
             >
-              <option value="">All Products</option>
+              <option value="">{t("inventoryTx.filter.allProducts")}</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.sku} - {p.name}
@@ -1241,7 +1239,7 @@ export default function AdminInventoryTransactions() {
 
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Type
+              {t("inventoryTx.filter.type")}
             </label>
             <select
               value={filters.transaction_type}
@@ -1250,19 +1248,19 @@ export default function AdminInventoryTransactions() {
               }
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
             >
-              <option value="">All Types</option>
-              <option value="receipt">Receipt</option>
-              <option value="issue">Issue</option>
-              <option value="transfer">Transfer</option>
-              <option value="adjustment">Adjustment</option>
-              <option value="consumption">Consumption</option>
-              <option value="scrap">Scrap</option>
+              <option value="">{t("inventoryTx.filter.allTypes")}</option>
+              <option value="receipt">{t("inventoryTx.type.receipt")}</option>
+              <option value="issue">{t("inventoryTx.type.issue")}</option>
+              <option value="transfer">{t("inventoryTx.type.transfer")}</option>
+              <option value="adjustment">{t("inventoryTx.type.adjustment")}</option>
+              <option value="consumption">{t("inventoryTx.type.consumption")}</option>
+              <option value="scrap">{t("inventoryTx.type.scrap")}</option>
             </select>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Location
+              {t("inventoryTx.filter.location")}
             </label>
             <select
               value={filters.location_id}
@@ -1271,7 +1269,7 @@ export default function AdminInventoryTransactions() {
               }
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
             >
-              <option value="">All Locations</option>
+              <option value="">{t("inventoryTx.filter.allLocations")}</option>
               {locations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.name}
@@ -1289,37 +1287,37 @@ export default function AdminInventoryTransactions() {
             <thead className="bg-gray-800/50">
               <tr>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Date
+                  {t("inventoryTx.col.date")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Product
+                  {t("inventoryTx.col.product")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Type
+                  {t("inventoryTx.col.type")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Quantity
+                  {t("inventoryTx.col.qty")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Location
+                  {t("inventoryTx.col.location")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Reference
+                  {t("inventoryTx.col.reference")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Cost/Unit
+                  {t("inventoryTx.col.costUnit")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Total Cost
+                  {t("inventoryTx.col.totalCost")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Unit
+                  {t("inventoryTx.col.unit")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Notes
+                  {t("inventoryTx.col.notes")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Reason
+                  {t("inventoryTx.col.reason")}
                 </th>
               </tr>
             </thead>
@@ -1363,7 +1361,7 @@ export default function AdminInventoryTransactions() {
                       )}
                     </td>
                     <td className="py-3 px-4 text-gray-400">
-                      {txn.location_name || "N/A"}
+                      {txn.location_name || t("inventoryTx.na")}
                     </td>
                     <td className="py-3 px-4 text-gray-400 text-sm">
                       {txn.reference_type && txn.reference_id
@@ -1397,7 +1395,7 @@ export default function AdminInventoryTransactions() {
               ) : (
                 <tr>
                   <td colSpan={11} className="py-8 text-center text-gray-500">
-                    No transactions found
+                    {t("inventoryTx.empty")}
                   </td>
                 </tr>
               )}

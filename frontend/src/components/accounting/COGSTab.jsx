@@ -5,8 +5,10 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function COGSTab() {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -29,11 +31,16 @@ export default function COGSTab() {
       if (res.ok) {
         setData(await res.json());
       } else {
-        setError(`Failed to load: ${res.status} ${res.statusText}`);
+        setError(
+          t("accounting.common.loadFailed", {
+            status: res.status,
+            statusText: res.statusText,
+          }),
+        );
       }
     } catch (err) {
       console.error("Error fetching COGS:", err);
-      setError(`Network error: ${err.message}`);
+      setError(t("accounting.common.networkError", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -57,33 +64,33 @@ export default function COGSTab() {
         </svg>
         <div className="flex-1">
           <p className="text-red-400 font-medium text-sm">{error}</p>
-          <p className="text-gray-500 text-xs mt-1">Check that the backend server is running.</p>
+          <p className="text-gray-500 text-xs mt-1">{t("accounting.common.checkBackend")}</p>
         </div>
         <button
           onClick={fetchCOGS}
           className="px-3 py-1 bg-red-600/20 text-red-400 rounded hover:bg-red-600/30 text-sm"
         >
-          Retry
+          {t("accounting.common.retry")}
         </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {/* Period Selector */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
         <div className="flex items-center gap-4">
-          <label className="text-sm text-gray-400">Period:</label>
+          <label className="text-sm text-gray-400">{t("accounting.cogs.periodLabel")}</label>
           <select
             value={days}
             onChange={(e) => setDays(parseInt(e.target.value))}
             className="bg-gray-800 border border-gray-700 text-white rounded px-3 py-1.5 text-sm"
           >
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-            <option value={365}>Last 365 days</option>
+            <option value={7}>{t("accounting.cogs.last7")}</option>
+            <option value={30}>{t("accounting.cogs.last30")}</option>
+            <option value={90}>{t("accounting.cogs.last90")}</option>
+            <option value={365}>{t("accounting.cogs.last365")}</option>
           </select>
         </div>
       </div>
@@ -91,17 +98,17 @@ export default function COGSTab() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <div className="text-gray-400 text-sm mb-1">Orders Shipped</div>
+          <div className="text-gray-400 text-sm mb-1">{t("accounting.cogs.ordersShipped")}</div>
           <div className="text-2xl font-bold text-white">
             {data?.orders_shipped || 0}
           </div>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            Revenue
+            {t("accounting.cogs.revenue")}
             <span
               className="ml-1 text-xs"
-              title="Revenue excludes tax (tax is a liability)"
+              title={t("accounting.cogs.revenueTip")}
             >
               ℹ️
             </span>
@@ -112,10 +119,10 @@ export default function COGSTab() {
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            What Your Shipped Orders Cost You Out Of Pocket
+            {t("accounting.cogs.outOfPocket")}
             <span
               className="ml-1 text-xs"
-              title="Materials + packaging you actually paid for. Built-in labor and machine value are backed out via the production-variance credit — this is the tax-correct Schedule C answer."
+              title={t("accounting.cogs.outOfPocketTip")}
             >
               ℹ️
             </span>
@@ -126,10 +133,10 @@ export default function COGSTab() {
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            Gross Profit
+            {t("accounting.cogs.grossProfit")}
             <span
               className="ml-1 text-xs"
-              title="Revenue - out-of-pocket COGS (before operating expenses)"
+              title={t("accounting.cogs.grossProfitTip")}
             >
               ℹ️
             </span>
@@ -138,7 +145,9 @@ export default function COGSTab() {
             {formatCurrency(data?.gross_profit)}
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            {(data?.gross_margin_pct || 0).toFixed(1)}% margin
+            {t("accounting.dashboard.marginPct", {
+              pct: (data?.gross_margin_pct || 0).toFixed(1),
+            })}
           </div>
         </div>
       </div>
@@ -148,13 +157,13 @@ export default function COGSTab() {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-gray-400 text-sm">
-              Full Product-Cost COGS
+              {t("accounting.cogs.fullProductCogs")}
               <span className="ml-2 text-xs text-gray-500 font-normal">
-                (includes your built-in labor &amp; machine)
+                {t("accounting.cogs.fullProductCogsNote")}
               </span>
             </div>
             <div className="text-xs text-gray-500 mt-1">
-              For margin analysis — the full cost of the finished goods you shipped.
+              {t("accounting.cogs.fullProductCogsHint")}
             </div>
           </div>
           <div className="text-xl font-bold text-white">
@@ -163,14 +172,28 @@ export default function COGSTab() {
         </div>
         {data?.reconciliation && (
           <div className="border-t border-gray-700 mt-3 pt-3 text-xs text-gray-500 flex flex-wrap items-center gap-1">
-            <span>{formatCurrency(data.full_product_cogs)} full COGS</span>
+            <span>
+              {t("accounting.cogs.reconFull", {
+                amount: formatCurrency(data.full_product_cogs),
+              })}
+            </span>
             <span>+</span>
-            <span>{formatCurrency(data.reconciliation.packaging_5010)} packaging</span>
+            <span>
+              {t("accounting.cogs.reconPackaging", {
+                amount: formatCurrency(data.reconciliation.packaging_5010),
+              })}
+            </span>
             <span>&minus;</span>
-            <span>{formatCurrency(data.reconciliation.completion_variance_5200)} labor/machine variance</span>
+            <span>
+              {t("accounting.cogs.reconVariance", {
+                amount: formatCurrency(data.reconciliation.completion_variance_5200),
+              })}
+            </span>
             <span>=</span>
             <span className="text-gray-300 font-medium">
-              {formatCurrency(data.out_of_pocket_cogs)} out of pocket
+              {t("accounting.cogs.reconOutOfPocket", {
+                amount: formatCurrency(data.out_of_pocket_cogs),
+              })}
             </span>
           </div>
         )}
@@ -179,32 +202,32 @@ export default function COGSTab() {
       {/* COGS Breakdown */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
         <h3 className="text-lg font-semibold text-white mb-4">
-          COGS Breakdown
+          {t("accounting.cogs.breakdown")}
           <span className="ml-2 text-xs text-gray-400 font-normal">
-            (Legacy category split — materials/labor/packaging)
+            {t("accounting.cogs.breakdownNote")}
           </span>
         </h3>
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-gray-400">Materials</span>
+            <span className="text-gray-400">{t("accounting.cogs.materials")}</span>
             <span className="text-white font-medium">
               {formatCurrency(data?.cogs?.materials)}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-gray-400">Labor</span>
+            <span className="text-gray-400">{t("accounting.cogs.labor")}</span>
             <span className="text-white font-medium">
               {formatCurrency(data?.cogs?.labor)}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-gray-400">Packaging</span>
+            <span className="text-gray-400">{t("accounting.cogs.packaging")}</span>
             <span className="text-white font-medium">
               {formatCurrency(data?.cogs?.packaging)}
             </span>
           </div>
           <div className="border-t border-gray-700 pt-3 flex items-center justify-between">
-            <span className="text-white font-semibold">Total (legacy)</span>
+            <span className="text-white font-semibold">{t("accounting.cogs.totalLegacy")}</span>
             <span className="text-red-400 font-bold">
               {formatCurrency(data?.cogs?.total)}
             </span>
@@ -213,10 +236,10 @@ export default function COGSTab() {
             <>
               <div className="border-t border-gray-700 pt-3 mt-3">
                 <div className="text-xs text-gray-500 mb-2">
-                  Operating Expenses (not in COGS)
+                  {t("accounting.cogs.opexNote")}
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-gray-400">Shipping Expense</span>
+                  <span className="text-gray-400">{t("accounting.cogs.shippingExpense")}</span>
                   <span className="text-gray-400 font-medium">
                     {formatCurrency(data?.shipping_expense)}
                   </span>

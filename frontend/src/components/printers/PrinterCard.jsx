@@ -26,6 +26,7 @@ import AmsSlots from "./AmsSlots";
 import { brandLabels } from "./constants";
 import { nozzleText, stateWord, statusKey } from "./liveStatus";
 import { parseDateTime } from "../../utils/formatting";
+import { useI18n } from "../../hooks/useI18n";
 
 const STATUS_STYLES = {
   printing:
@@ -52,12 +53,34 @@ const PROGRESS_COLORS = {
   error: "bg-red-400",
 };
 
-function fmtTemp(value) {
-  if (value == null || value === 0) return "—";
-  return `${Math.round(value)}°C`;
+const STATE_I18N_KEYS = {
+  idle: "printers.status.idle",
+  printing: "printers.status.printing",
+  offline: "printers.status.offline",
+  error: "printers.status.error",
+  preparing: "printers.status.preparing",
+  paused: "printers.status.paused",
+  maintenance: "printers.status.maintenance",
+  needs_clearing: "printers.status.needsClearing",
+  unknown: "printers.status.unknown",
+};
+
+function translateStateWord(printer, t) {
+  const liveState = printer?.state;
+  if (liveState && STATE_I18N_KEYS[liveState]) {
+    return t(STATE_I18N_KEYS[liveState]);
+  }
+  const key = statusKey(printer);
+  if (STATE_I18N_KEYS[key]) return t(STATE_I18N_KEYS[key]);
+  return stateWord(printer);
 }
 
-function fmtEta(minutes) {
+function fmtTemp(value, t) {
+  if (value == null || value === 0) return "—";
+  return t("printers.card.value.celsius", { temp: Math.round(value) });
+}
+
+function fmtEta(minutes, t) {
   // Coerce + guard — telemetry can arrive as string, null, or garbage;
   // never render NaN to users.
   const n = Number(minutes);
@@ -67,27 +90,37 @@ function fmtEta(minutes) {
   const total = Math.round(n);
   const h = Math.floor(total / 60);
   const m = total % 60;
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  return h > 0
+    ? t("printers.card.eta.hoursMinutes", { hours: h, minutes: m })
+    : t("printers.card.eta.minutesOnly", { minutes: m });
 }
 
-function stateLabel(status) {
-  if (status === "offline") return "Not responding";
-  if (status === "maintenance") return "Service attention needed";
-  if (status === "error") return "Error — check printer";
-  return "Ready";
+function stateLabel(status, t) {
+  if (status === "offline") return t("printers.card.state.notResponding");
+  if (status === "maintenance") return t("printers.card.state.serviceAttention");
+  if (status === "error") return t("printers.card.state.errorCheck");
+  return t("printers.card.state.ready");
 }
 
-function getActiveAmsSlot(amsSlots) {
-  if (!amsSlots?.length) return { material: "Unknown", slot: "No AMS", color: null };
+function getActiveAmsSlot(amsSlots, t) {
+  if (!amsSlots?.length) {
+    return {
+      material: t("printers.card.ams.unknownMaterial"),
+      slot: t("printers.card.ams.none"),
+      color: null,
+    };
+  }
   // Backend now reports `active: true` on the slot Bambu has loaded (tray_now).
   // Fall back to the first slot only when nothing is authoritatively active;
   // in that case mark the slot label "(estimated)" so operators know it's a guess.
   const activeSlot = amsSlots.find((s) => s.active) || amsSlots[0];
-  const slotLabel = `Slot ${activeSlot.slot ?? 1}`;
+  const n = activeSlot.slot ?? 1;
   const isEstimated = !activeSlot.active && amsSlots.length > 1;
   return {
-    material: activeSlot.material || "Unknown",
-    slot: isEstimated ? `${slotLabel} (estimated)` : slotLabel,
+    material: activeSlot.material || t("printers.card.ams.unknownMaterial"),
+    slot: isEstimated
+      ? t("printers.card.ams.slotEstimated", { n })
+      : t("printers.card.ams.slot", { n }),
     color: activeSlot.color || null,
   };
 }
@@ -115,6 +148,7 @@ export default function PrinterCard({
   maintenanceDueSoon,
   upcomingMaintenanceWindow,
 }) {
+  const { t } = useI18n();
   const status = (printer.status || "offline").toLowerCase();
   const isActive = status === "printing" || status === "paused";
   const isPrinting = status === "printing";
@@ -130,8 +164,8 @@ export default function PrinterCard({
     ? Math.max(0, Math.min(100, progressRaw))
     : 0;
   const hasProgress = Number.isFinite(progressRaw);
-  const eta = fmtEta(printer.remaining_minutes ?? printer.mc_remaining_time);
-  const ams = getActiveAmsSlot(printer.ams_slots);
+  const eta = fmtEta(printer.remaining_minutes ?? printer.mc_remaining_time, t);
+  const ams = getActiveAmsSlot(printer.ams_slots, t);
 
   // SCHED-7: upcoming/active maintenance window badge. Backend timestamps
   // are naive UTC, so parseDateTime (which appends 'Z') renders them local.
@@ -149,11 +183,20 @@ export default function PrinterCard({
           })
         : "?";
     };
+    const start = fmt(w.starts_at);
+    const end = fmt(w.ends_at);
     return {
-      label: w.status === "in_progress" ? "In Maintenance" : "Maint Scheduled",
-      title:
-        `Maintenance window ${fmt(w.starts_at)} → ${fmt(w.ends_at)}` +
-        (w.reason ? ` — ${w.reason}` : ""),
+      label:
+        w.status === "in_progress"
+          ? t("printers.card.badge.inMaintenance")
+          : t("printers.card.badge.maintScheduled"),
+      title: w.reason
+        ? t("printers.card.badge.windowTitleReason", {
+            start,
+            end,
+            reason: w.reason,
+          })
+        : t("printers.card.badge.windowTitle", { start, end }),
     };
   })();
 
@@ -179,9 +222,10 @@ export default function PrinterCard({
   // (Bambu cloud mode); the buttons are then disabled with its reason.
   const controlBlocked = printer.control_available === false;
   const controlReason = controlBlocked
-    ? printer.control_reason || "This printer doesn't accept commands from FilaOps."
+    ? printer.control_reason || t("printers.card.controlUnavailable")
     : undefined;
-  const commandAction = (label, primary, command) => ({
+  const commandAction = (id, label, primary, command) => ({
+    id,
     label,
     primary,
     onClick: () => onCommand(printer.id, command),
@@ -190,46 +234,69 @@ export default function PrinterCard({
   });
   const actions = [];
   if (isPrinting && onCommand) {
-    actions.push(commandAction("Pause", true, "pause"));
+    actions.push(commandAction("pause", t("printers.card.action.pause"), true, "pause"));
   }
   if (status === "paused" && onCommand) {
-    actions.push(commandAction("Resume", true, "resume"));
+    actions.push(commandAction("resume", t("printers.card.action.resume"), true, "resume"));
   }
   if (isActive && onCommand) {
-    actions.push(commandAction("Cancel", false, "cancel"));
+    actions.push(commandAction("cancel", t("printers.card.action.cancel"), false, "cancel"));
   }
   // Clear Error is offered whenever an HMI code is active, regardless of
   // status — the printer may be paused, failed, or idle-with-error.
   if (hasError && onCommand) {
-    actions.push(commandAction("Clear Error", false, "clear_error"));
+    actions.push(
+      commandAction("clear_error", t("printers.card.action.clearError"), false, "clear_error")
+    );
   }
   const showControlNote = controlBlocked && actions.length > 0;
   if (status === "offline") {
     // Disable Test when printer has no IP — there's nothing to probe.
     const hasIp = Boolean(printer.ip_address);
     actions.push({
-      label: "Test",
+      id: "test",
+      label: t("printers.action.test"),
       primary: true,
       onClick: () => onTest?.(printer),
       disabled: testing || !hasIp,
-      title: hasIp ? undefined : "Add an IP address to test this printer",
+      title: hasIp ? undefined : t("printers.card.action.testNoIpTitle"),
     });
   }
-  actions.push({ label: "Edit", primary: false, onClick: () => onEdit?.(printer) });
+  actions.push({
+    id: "edit",
+    label: t("printers.action.edit"),
+    primary: false,
+    onClick: () => onEdit?.(printer),
+  });
 
   // Heartbeat text — an online idle printer should read "Connected" even if
   // it has a historic last_seen timestamp, so the idle check comes before the
   // last_seen fallback.
   const heartbeat = isPrinting
-    ? "Live now"
+    ? t("printers.card.heartbeat.liveNow")
     : status === "idle"
-    ? "Connected"
+    ? t("printers.card.heartbeat.connected")
     : printer.last_seen
-    ? `Last seen ${new Date(printer.last_seen).toLocaleString()}`
+    ? t("printers.card.heartbeat.lastSeen", {
+        datetime: new Date(printer.last_seen).toLocaleString(),
+      })
     : "—";
+
+  const extraErrorCount = hmsCodes.length - 1;
+  const errorPrimaryText =
+    primaryHmsDescription ||
+    (primaryHmsCode
+      ? t("printers.card.error.hmsCode", { code: primaryHmsCode })
+      : printer.print_error_description ||
+        (printError
+          ? t("printers.card.error.printError", {
+              code: printer.print_error_code || printError,
+            })
+          : t("printers.card.error.generic")));
 
   return (
     <article
+      data-zh-skip
       className={`rounded-[28px] border p-5 shadow-2xl shadow-black/20 transition hover:-translate-y-0.5 ${
         isPrinting
           ? "border-emerald-500/30 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/30"
@@ -244,7 +311,11 @@ export default function PrinterCard({
           <h2 className="text-xl font-semibold text-white">{printer.name}</h2>
           <div className="mt-1 text-sm text-slate-400">
             {brandLabels[printer.brand] || printer.brand} {printer.model}
-            {nozzle && <span data-testid="printer-nozzle">{` • ${nozzle} nozzle`}</span>}
+            {nozzle && (
+              <span data-testid="printer-nozzle">
+                {` ${t("printers.card.subtitle.nozzle", { nozzle })}`}
+              </span>
+            )}
             {printer.location && ` • ${printer.location}`}
           </div>
         </div>
@@ -254,20 +325,20 @@ export default function PrinterCard({
             aria-live="polite"
             className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] ${badgeStyle}`}
           >
-            {stateWord(printer)}
+            {translateStateWord(printer, t)}
           </span>
           {/* SCHED-4: Maintenance due-soon badge (7-day threshold) */}
           {maintenanceDueSoon && (
             <span
               className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-amber-500/15 text-amber-400 ring-1 ring-inset ring-amber-400/30"
               data-testid="maintenance-due-badge"
-              title="Maintenance due within 7 days"
+              title={t("printers.card.badge.maintDueTitle")}
             >
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5}
                   d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
-              Maint Due
+              {t("printers.card.badge.maintDue")}
             </span>
           )}
           {/* SCHED-7: upcoming/active maintenance window badge */}
@@ -297,25 +368,21 @@ export default function PrinterCard({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-xs uppercase tracking-[0.16em] text-red-300/90">
-                Printer Error
+                {t("printers.card.error.heading")}
               </div>
               <div className="mt-1 text-sm font-medium text-red-100">
-                {primaryHmsDescription ||
-                  (primaryHmsCode
-                    ? `HMS ${primaryHmsCode}`
-                    : printer.print_error_description ||
-                      (printError
-                        ? `Print error ${printer.print_error_code || printError}`
-                        : "Printer reported an error"))}
+                {errorPrimaryText}
               </div>
               {primaryHmsDescription && primaryHmsCode && (
                 <div className="mt-1 font-mono text-xs text-red-300/70">
-                  HMS {primaryHmsCode}
+                  {t("printers.card.error.hmsCode", { code: primaryHmsCode })}
                 </div>
               )}
-              {hmsCodes.length > 1 && (
+              {extraErrorCount > 0 && (
                 <div className="mt-1 text-xs text-red-300/80">
-                  +{hmsCodes.length - 1} additional code{hmsCodes.length > 2 ? "s" : ""}
+                  {extraErrorCount === 1
+                    ? t("printers.card.error.additionalOne", { count: extraErrorCount })
+                    : t("printers.card.error.additionalMany", { count: extraErrorCount })}
                 </div>
               )}
             </div>
@@ -326,7 +393,7 @@ export default function PrinterCard({
                 rel="noopener noreferrer"
                 className="shrink-0 rounded-lg border border-red-500/40 px-2.5 py-1 text-xs font-medium text-red-200 transition hover:border-red-400/60 hover:bg-red-500/10"
               >
-                Look up ↗
+                {t("printers.card.error.lookup")}
               </a>
             )}
           </div>
@@ -341,16 +408,20 @@ export default function PrinterCard({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs uppercase tracking-[0.16em] text-slate-500">
-                  Current Job
+                  {t("printers.card.section.currentJob")}
                 </div>
                 <div className="mt-1 text-sm font-medium text-white">
-                  {printer.current_job || printer.state_label || (isPrinting ? "Printing" : "Paused")}
+                  {printer.current_job ||
+                    printer.state_label ||
+                    (isPrinting
+                      ? t("printers.status.printing")
+                      : t("printers.card.job.paused"))}
                 </div>
               </div>
               {eta && (
                 <div className="text-right">
                   <div className="text-xs uppercase tracking-[0.16em] text-slate-500">
-                    ETA
+                    {t("printers.card.section.eta")}
                   </div>
                   <div className="mt-1 text-sm font-medium text-slate-200">
                     {eta}
@@ -361,7 +432,7 @@ export default function PrinterCard({
             {hasProgress && (
               <div className="mt-4">
                 <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
-                  <span>Progress</span>
+                  <span>{t("printers.card.section.progress")}</span>
                   <span>{progress}%</span>
                 </div>
                 <div
@@ -386,10 +457,10 @@ export default function PrinterCard({
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-xs uppercase tracking-[0.16em] text-slate-500">
-                  Current State
+                  {t("printers.card.section.currentState")}
                 </div>
                 <div className="mt-1 text-sm font-medium text-white">
-                  {printer.state_label || stateLabel(status)}
+                  {printer.state_label || stateLabel(status, t)}
                 </div>
               </div>
               <div className="text-right text-sm text-slate-400">
@@ -397,7 +468,7 @@ export default function PrinterCard({
               </div>
             </div>
             <div className="mt-4 rounded-2xl border border-dashed border-slate-800 px-3 py-3 text-sm text-slate-400">
-              No active print job.
+              {t("printers.card.empty.noActiveJob")}
             </div>
           </>
         )}
@@ -406,10 +477,14 @@ export default function PrinterCard({
       {/* Metric tiles — the Filament tile shows a color swatch next to the
           material name when the AMS reports one (Bambu sends RGBA hex). */}
       <div className="grid grid-cols-2 gap-3">
-        <Metric label="Nozzle" value={fmtTemp(printer.nozzle_temp)} />
-        <Metric label="Bed" value={fmtTemp(printer.bed_temp)} />
-        <Metric label="Filament" value={ams.material} swatchColor={ams.color} />
-        <Metric label="Feed" value={ams.slot} />
+        <Metric label={t("printers.card.metric.nozzle")} value={fmtTemp(printer.nozzle_temp, t)} />
+        <Metric label={t("printers.card.metric.bed")} value={fmtTemp(printer.bed_temp, t)} />
+        <Metric
+          label={t("printers.card.metric.filament")}
+          value={ams.material}
+          swatchColor={ams.color}
+        />
+        <Metric label={t("printers.card.metric.feed")} value={ams.slot} />
       </div>
 
       {/* Every AMS slot, when PRO telemetry reports them */}
@@ -422,10 +497,13 @@ export default function PrinterCard({
           {actions.map((action) => {
             // "Testing..." busy label only when actually probing — a Test button
             // disabled because IP is missing should still read "Test".
-            const busyLabel = action.label === "Test" && testing ? "Testing..." : action.label;
+            const busyLabel =
+              action.id === "test" && testing
+                ? t("printers.action.testingEllipsis")
+                : action.label;
             return (
               <button
-                key={action.label}
+                key={action.id}
                 onClick={action.onClick}
                 disabled={action.disabled}
                 title={action.title}

@@ -3,6 +3,7 @@ import { useApi } from "../../hooks/useApi";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
 import { useProInstaller } from "../../hooks/useProInstaller";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * AdminLicense — license entry + current-state display.
@@ -15,6 +16,7 @@ import { useToast } from "../../components/Toast";
 export default function AdminLicense() {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const { isPro } = useFeatureFlags();
   const { installState, startInstall, resetInstall } = useProInstaller();
 
@@ -34,11 +36,11 @@ export default function AdminLicense() {
       setInfo(data);
       setLoadError(null);
     } catch (err) {
-      setLoadError(err?.message || "Failed to load license info");
+      setLoadError(err?.message || t("license.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [api]);
+  }, [api, t]);
 
   useEffect(() => {
     refresh();
@@ -57,12 +59,12 @@ export default function AdminLicense() {
       setInfo(data);
       setLicenseKey("");
       toast?.success?.(
-        `Activated ${data.tier?.toUpperCase?.() || "PRO"} license. Restart Core to load PRO features.`,
+        t("license.toast.activated", { tier: data.tier?.toUpperCase?.() || "PRO" }),
       );
     } catch (err) {
       // Backend returns the most useful detail (e.g. "License key not found",
       // "Could not reach the license server"). Surface it directly.
-      setSubmitError(err?.message || "Activation failed");
+      setSubmitError(err?.message || t("license.err.activationFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -70,8 +72,7 @@ export default function AdminLicense() {
 
   const handleDeactivate = async () => {
     if (!window.confirm(
-      "Remove this license locally? Core will run as Community until you activate again. " +
-      "Your data is preserved.",
+      t("license.confirm.deactivate"),
     )) {
       return;
     }
@@ -79,9 +80,9 @@ export default function AdminLicense() {
     try {
       await api.del("/api/v1/system/license/");
       await refresh();
-      toast?.success?.("License removed locally. Restart Core to apply.");
+      toast?.success?.(t("license.toast.removed"));
     } catch (err) {
-      toast?.error?.(err?.message || "Failed to deactivate");
+      toast?.error?.(err?.message || t("license.toast.deactivateFailed"));
     } finally {
       setDeactivating(false);
     }
@@ -97,7 +98,7 @@ export default function AdminLicense() {
 
   if (loadError) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" data-zh-skip>
         <Header />
         <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400">
           {loadError}
@@ -115,7 +116,7 @@ export default function AdminLicense() {
   const needsInstall = isActivated && !isPro;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       <Header isActivated={isActivated} />
 
       <CurrentStateCard
@@ -149,20 +150,20 @@ export default function AdminLicense() {
 }
 
 function Header({ isActivated = false }) {
+  const { t } = useI18n();
   if (isActivated) {
     return (
-      <div>
-        <h1 className="text-2xl font-bold text-white">License & PRO Activation</h1>
-        <p className="text-gray-400 mt-1">Your FilaOps PRO license is active.</p>
+      <div data-zh-skip>
+        <h1 className="text-2xl font-bold text-white">{t("license.title")}</h1>
+        <p className="text-gray-400 mt-1">{t("license.subtitleActive")}</p>
       </div>
     );
   }
   return (
-    <div>
-      <h1 className="text-2xl font-bold text-white">License & PRO Activation</h1>
+    <div data-zh-skip>
+      <h1 className="text-2xl font-bold text-white">{t("license.title")}</h1>
       <p className="text-gray-400 mt-1">
-        Enter your FilaOps PRO license key to unlock Professional features. Need
-        a license? Visit{" "}
+        {t("license.subtitleInactive")}
         <a
           href="https://filaops.blb3dprinting.com/"
           target="_blank"
@@ -185,13 +186,14 @@ function CurrentStateCard({
   onDeactivate,
   deactivating,
 }) {
+  const { t } = useI18n();
   const tierBadge = isActivated
     ? {
         label: tier.toUpperCase(),
         classes: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
       }
     : {
-        label: "COMMUNITY",
+        label: t("license.tier.community"),
         classes: "bg-gray-500/15 text-gray-300 border-gray-500/30",
       };
 
@@ -200,7 +202,7 @@ function CurrentStateCard({
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <div className="text-xs text-gray-500 uppercase tracking-wide">
-            Current Tier
+            {t("license.currentTier")}
           </div>
           <div
             className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${tierBadge.classes}`}
@@ -214,31 +216,31 @@ function CurrentStateCard({
             disabled={deactivating}
             className="text-sm text-gray-400 hover:text-red-400 underline transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {deactivating ? "Removing…" : "Remove license"}
+            {deactivating ? t("license.removing") : t("license.remove")}
           </button>
         )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-        <Field label="License key" value={info?.license_key || "—"} mono />
+        <Field label={t("license.field.key")} value={info?.license_key || t("license.emDash")} mono />
         <Field
-          label="Status"
-          value={isActivated ? "Active" : "Not activated"}
+          label={t("license.field.status")}
+          value={isActivated ? t("license.status.active") : t("license.status.notActivated")}
         />
         <Field
-          label="Expires"
-          value={info?.expires_at ? formatDate(info.expires_at) : isActivated ? "Perpetual" : "—"}
+          label={t("license.field.expires")}
+          value={info?.expires_at ? formatDate(info.expires_at) : isActivated ? t("license.perpetual") : t("license.emDash")}
         />
         <Field
-          label="Activated"
-          value={info?.activated_at ? formatDate(info.activated_at) : "—"}
+          label={t("license.field.activated")}
+          value={info?.activated_at ? formatDate(info.activated_at) : t("license.emDash")}
         />
       </div>
 
       {isActivated && features.length > 0 && (
         <div>
           <div className="text-xs text-gray-500 uppercase tracking-wide mb-2">
-            Enabled Features ({features.length})
+            {t("license.enabledFeatures", { count: features.length })}
           </div>
           <div className="flex flex-wrap gap-2">
             {features.map((f) => (
@@ -256,10 +258,10 @@ function CurrentStateCard({
       {info?.install_uuid && (
         <div className="pt-3 border-t border-gray-700/50">
           <Field
-            label="Install ID"
+            label={t("license.installId")}
             value={info.install_uuid}
             mono
-            hint="Stable identifier for this Core instance. Sent to the license server during activation."
+            hint={t("license.installIdHint")}
           />
         </div>
       )}
@@ -268,6 +270,7 @@ function CurrentStateCard({
 }
 
 function ActivateForm({ licenseKey, onChange, onSubmit, submitting, error }) {
+  const { t } = useI18n();
   const trimmed = licenseKey.trim();
   return (
     <form
@@ -279,7 +282,7 @@ function ActivateForm({ licenseKey, onChange, onSubmit, submitting, error }) {
           htmlFor="license-key-input"
           className="block text-sm font-medium text-gray-200 mb-2"
         >
-          License Key
+          {t("license.form.keyLabel")}
         </label>
         <input
           id="license-key-input"
@@ -294,8 +297,7 @@ function ActivateForm({ licenseKey, onChange, onSubmit, submitting, error }) {
           className="w-full bg-gray-900/60 border border-gray-700 rounded-md px-3 py-2 text-sm text-white font-mono placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
         />
         <p className="text-xs text-gray-500 mt-1">
-          Pasted from your purchase confirmation email. Spaces are trimmed
-          automatically.
+          {t("license.form.keyHint")}
         </p>
       </div>
 
@@ -314,10 +316,10 @@ function ActivateForm({ licenseKey, onChange, onSubmit, submitting, error }) {
           disabled={submitting || trimmed.length === 0}
           className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
         >
-          {submitting ? "Activating…" : "Activate"}
+          {submitting ? t("license.form.activating") : t("license.form.activate")}
         </button>
         <span className="text-xs text-gray-500">
-          Core will contact the license server to validate this key.
+          {t("license.form.contactHint")}
         </span>
       </div>
     </form>
@@ -325,15 +327,16 @@ function ActivateForm({ licenseKey, onChange, onSubmit, submitting, error }) {
 }
 
 function ProInstallSection({ installState, onInstall, onReset }) {
+  const { t } = useI18n();
   const { state, progress, error, installed_version: installedVersion } = installState;
   const isBusy = state === "downloading" || state === "verifying" || state === "installing";
   const isError = state === "error";
   const isDone = state === "restart_required";
 
   const stateLabel = {
-    downloading: "Downloading PRO package…",
-    verifying: "Verifying package integrity…",
-    installing: "Installing PRO package…",
+    downloading: t("license.install.downloading"),
+    verifying: t("license.install.verifying"),
+    installing: t("license.install.installing"),
   }[state];
 
   return (
@@ -343,12 +346,11 @@ function ProInstallSection({ installState, onInstall, onReset }) {
     >
       <div className="space-y-1">
         <div className="text-xs text-gray-500 uppercase tracking-wide">
-          PRO Installation
+          {t("license.install.section")}
         </div>
-        <h2 className="text-lg font-semibold text-white">Install PRO Package</h2>
+        <h2 className="text-lg font-semibold text-white">{t("license.install.title")}</h2>
         <p className="text-sm text-gray-400">
-          Your license is active, but the PRO package isn't loaded yet. Install
-          it from the FilaOps license server to unlock Professional features.
+          {t("license.install.subtitle")}
         </p>
       </div>
 
@@ -359,11 +361,10 @@ function ProInstallSection({ installState, onInstall, onReset }) {
             onClick={onInstall}
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
           >
-            Install PRO
+            {t("license.install.button")}
           </button>
           <span className="text-xs text-gray-500">
-            Downloads the wheel from the license server and installs it locally.
-            No terminal access required.
+            {t("license.install.hint")}
           </span>
         </div>
       )}
@@ -391,12 +392,14 @@ function ProInstallSection({ installState, onInstall, onReset }) {
             className="bg-emerald-500/10 border border-emerald-500/30 rounded-md px-4 py-3 text-sm text-emerald-200"
           >
             <div className="font-medium">
-              PRO installed successfully
-              {installedVersion ? ` (v${installedVersion})` : ""}.
+              {t("license.install.success", {
+                version: installedVersion
+                  ? t("license.install.successVersion", { version: installedVersion })
+                  : "",
+              })}
             </div>
             <div className="text-xs text-emerald-300/80 mt-1">
-              Restart Core to activate PRO features. Core will continue to run
-              in Community mode until you restart.
+              {t("license.install.restartHint")}
             </div>
           </div>
           <RestartInstructions />
@@ -409,9 +412,9 @@ function ProInstallSection({ installState, onInstall, onReset }) {
             role="alert"
             className="bg-red-500/10 border border-red-500/30 rounded-md px-4 py-3 text-sm text-red-300"
           >
-            <div className="font-medium">Installation failed</div>
+            <div className="font-medium">{t("license.install.failed")}</div>
             <div className="text-xs text-red-300/80 mt-1 break-words">
-              {error || "Unknown error"}
+              {error || t("license.install.unknownError")}
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -423,14 +426,14 @@ function ProInstallSection({ installState, onInstall, onReset }) {
               }}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
             >
-              Retry
+              {t("license.install.retry")}
             </button>
             <button
               type="button"
               onClick={onReset}
               className="text-sm text-gray-400 hover:text-gray-200 underline transition-colors"
             >
-              Dismiss
+              {t("license.install.dismiss")}
             </button>
           </div>
         </div>
@@ -440,25 +443,26 @@ function ProInstallSection({ installState, onInstall, onReset }) {
 }
 
 function RestartInstructions() {
+  const { t } = useI18n();
   // Deployment-agnostic on purpose: customers run Core via Docker, pip, or
   // a future .exe installer. We list the common shapes rather than guess.
   return (
-    <div className="text-xs text-gray-400 space-y-1">
+    <div className="text-xs text-gray-400 space-y-1" data-zh-skip>
       <div className="font-medium text-gray-300 uppercase tracking-wide">
-        How to restart
+        {t("license.restart.how")}
       </div>
       <ul className="list-disc pl-5 space-y-0.5">
         <li>
-          <span className="font-medium text-gray-300">Docker:</span>{" "}
+          <span className="font-medium text-gray-300">{t("license.restart.docker")}</span>{" "}
           <code className="font-mono text-gray-200">docker compose restart backend</code>
         </li>
         <li>
-          <span className="font-medium text-gray-300">systemd:</span>{" "}
+          <span className="font-medium text-gray-300">{t("license.restart.systemd")}</span>{" "}
           <code className="font-mono text-gray-200">sudo systemctl restart filaops</code>
         </li>
         <li>
-          <span className="font-medium text-gray-300">Manual:</span> stop and
-          re-start the Python process running uvicorn / Core
+          <span className="font-medium text-gray-300">{t("license.restart.manual")}</span>{" "}
+          {t("license.restart.manualHint")}
         </li>
       </ul>
     </div>
@@ -480,7 +484,7 @@ function Field({ label, value, mono, hint }) {
 }
 
 function formatDate(iso) {
-  if (!iso) return "—";
+  if (!iso) return "—";  // keep literal dash
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;

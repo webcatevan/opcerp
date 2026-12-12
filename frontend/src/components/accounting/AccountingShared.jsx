@@ -3,9 +3,11 @@
  * ErrorAlert, Skeleton, TableSkeleton, CardSkeleton, HelpIcon.
  */
 import { useState } from "react";
+import { useI18n } from "../../hooks/useI18n";
 
 // Reusable error alert with retry button
 export function ErrorAlert({ message, onRetry }) {
+  const { t } = useI18n();
   return (
     <div className="bg-red-900/30 border border-red-700 rounded-xl p-4 flex items-center gap-3">
       <svg className="w-5 h-5 text-red-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -13,7 +15,7 @@ export function ErrorAlert({ message, onRetry }) {
       </svg>
       <div className="flex-1">
         <p className="text-red-400 font-medium text-sm">{message}</p>
-        <p className="text-gray-500 text-xs mt-1">Check that the backend server is running.</p>
+        <p className="text-gray-500 text-xs mt-1">{t("accounting.common.checkBackend")}</p>
       </div>
       {onRetry && (
         <button
@@ -23,7 +25,7 @@ export function ErrorAlert({ message, onRetry }) {
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-          Retry
+          {t("accounting.common.retry")}
         </button>
       )}
     </div>

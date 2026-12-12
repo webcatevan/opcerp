@@ -1,0 +1,14 @@
+---
+description: 依赖与供应链卫生（来自 .claude/skills/filaops-supply-chain）
+globs: "**/package.json"
+alwaysApply: false
+---
+
+# 供应链卫生
+
+编辑 `package.json` / lockfile / `requirements*.txt` / `pyproject.toml` 时适用。
+
+- 新增依赖前评估：发布时间、维护者数量、是否有 install 脚本、传递依赖。
+- 排障时不要随意 `npm install` 改 lock；优先 frozen / `npm ci`，核对 hash。
+- 构建/安装若出现非预期外连、与 lockfile 不符的解析结果，先停下并告知用户。
+- AI 改动的提交说明应可追溯；本 fork 仅在用户要求 commit 时再写提交信息。

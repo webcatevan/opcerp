@@ -4,14 +4,15 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { API_URL } from "../../config/api";
+import { useI18n } from "../../hooks/useI18n";
 
 const CHANNELS = [
-  { value: "taobao", label: "淘宝" },
-  { value: "tmall", label: "天猫" },
-  { value: "1688", label: "1688" },
-  { value: "jd", label: "京东" },
-  { value: "pinduoduo", label: "拼多多" },
-  { value: "other", label: "其他" },
+  { value: "taobao", labelKey: "items.form.sources.channel.taobao" },
+  { value: "tmall", labelKey: "items.form.sources.channel.tmall" },
+  { value: "1688", labelKey: "items.form.sources.channel.1688" },
+  { value: "jd", labelKey: "items.form.sources.channel.jd" },
+  { value: "pinduoduo", labelKey: "items.form.sources.channel.pinduoduo" },
+  { value: "other", labelKey: "items.form.sources.channel.other" },
 ];
 
 const emptyDraft = () => ({
@@ -29,11 +30,8 @@ const emptyDraft = () => ({
   notes: "",
 });
 
-function channelLabel(value) {
-  return CHANNELS.find((c) => c.value === value)?.label || value;
-}
-
 export default function ProductSourcesSection({ productId }) {
+  const { t } = useI18n();
   const [sources, setSources] = useState([]);
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +39,11 @@ export default function ProductSourcesSection({ productId }) {
   const [error, setError] = useState(null);
   const [draft, setDraft] = useState(null);
   const [editingId, setEditingId] = useState(null);
+
+  const channelLabel = (value) => {
+    const found = CHANNELS.find((c) => c.value === value);
+    return found ? t(found.labelKey) : value;
+  };
 
   const load = useCallback(async () => {
     if (!productId) return;
@@ -53,18 +56,18 @@ export default function ProductSourcesSection({ productId }) {
         }),
         fetch(`${API_URL}/api/v1/vendors`, { credentials: "include" }),
       ]);
-      if (!srcRes.ok) throw new Error("加载采购来源失败");
+      if (!srcRes.ok) throw new Error(t("items.form.sources.loadFailed"));
       setSources(await srcRes.json());
       if (vendorRes.ok) {
         const data = await vendorRes.json();
         setVendors(Array.isArray(data) ? data : data.items || []);
       }
     } catch (err) {
-      setError(err.message || "加载失败");
+      setError(err.message || t("items.form.sources.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [productId]);
+  }, [productId, t]);
 
   useEffect(() => {
     load();
@@ -116,7 +119,7 @@ export default function ProductSourcesSection({ productId }) {
 
   const saveDraft = async () => {
     if (!draft.product_url.trim() && !draft.shop_name.trim() && !draft.product_title.trim()) {
-      setError("请至少填写淘宝链接、店铺名或商品标题之一");
+      setError(t("items.form.sources.validationMin"));
       return;
     }
     setSaving(true);
@@ -134,19 +137,19 @@ export default function ProductSourcesSection({ productId }) {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.detail || "保存失败");
+        throw new Error(data.detail || t("items.form.sources.saveFailed"));
       }
       cancelDraft();
       await load();
     } catch (err) {
-      setError(typeof err.message === "string" ? err.message : "保存失败");
+      setError(typeof err.message === "string" ? err.message : t("items.form.sources.saveFailed"));
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (id) => {
-    if (!window.confirm("确定删除这条采购来源？")) return;
+    if (!window.confirm(t("items.form.sources.confirmDelete"))) return;
     setSaving(true);
     setError(null);
     try {
@@ -154,10 +157,10 @@ export default function ProductSourcesSection({ productId }) {
         method: "DELETE",
         credentials: "include",
       });
-      if (!res.ok) throw new Error("删除失败");
+      if (!res.ok) throw new Error(t("items.form.sources.deleteFailed"));
       await load();
     } catch (err) {
-      setError(err.message || "删除失败");
+      setError(err.message || t("items.form.sources.deleteFailed"));
     } finally {
       setSaving(false);
     }
@@ -173,22 +176,22 @@ export default function ProductSourcesSection({ productId }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_preferred: true }),
       });
-      if (!res.ok) throw new Error("设置首选失败");
+      if (!res.ok) throw new Error(t("items.form.sources.preferredFailed"));
       await load();
     } catch (err) {
-      setError(err.message || "设置首选失败");
+      setError(err.message || t("items.form.sources.preferredFailed"));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="pt-4 border-t border-gray-700 space-y-3">
+    <div className="pt-4 border-t border-gray-700 space-y-3" data-zh-skip>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-white">采购来源</h3>
+          <h3 className="text-sm font-semibold text-white">{t("items.form.sources.title")}</h3>
           <p className="text-xs text-gray-400 mt-0.5">
-            可添加多个淘宝 / 天猫 / 1688 等链接，标记首选后方便补货时打开。
+            {t("items.form.sources.subtitle")}
           </p>
         </div>
         {!draft && (
@@ -197,7 +200,7 @@ export default function ProductSourcesSection({ productId }) {
             onClick={startCreate}
             className="shrink-0 px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 text-white rounded-lg"
           >
-            添加来源
+            {t("items.form.sources.add")}
           </button>
         )}
       </div>
@@ -209,9 +212,9 @@ export default function ProductSourcesSection({ productId }) {
       )}
 
       {loading ? (
-        <p className="text-sm text-gray-500">加载中…</p>
+        <p className="text-sm text-gray-500">{t("items.form.sources.loading")}</p>
       ) : sources.length === 0 && !draft ? (
-        <p className="text-sm text-gray-500">暂无采购来源。常见做法是粘贴淘宝商品链接。</p>
+        <p className="text-sm text-gray-500">{t("items.form.sources.empty")}</p>
       ) : (
         <ul className="space-y-2">
           {sources.map((row) => (
@@ -225,7 +228,7 @@ export default function ProductSourcesSection({ productId }) {
                     <span className="text-amber-300">{channelLabel(row.channel)}</span>
                     {row.is_preferred && (
                       <span className="text-xs px-1.5 py-0.5 rounded bg-blue-600/30 text-blue-300">
-                        首选
+                        {t("items.form.sources.preferred")}
                       </span>
                     )}
                     {row.shop_name && (
@@ -247,13 +250,21 @@ export default function ProductSourcesSection({ productId }) {
                     </a>
                   )}
                   <div className="flex flex-wrap gap-3 text-xs text-gray-500">
-                    {row.vendor_sku && <span data-zh-skip>货号 {row.vendor_sku}</span>}
+                    {row.vendor_sku && (
+                      <span data-zh-skip>
+                        {t("items.form.sources.vendorSkuLabel", { sku: row.vendor_sku })}
+                      </span>
+                    )}
                     {row.unit_cost != null && (
                       <span>
                         ¥{Number(row.unit_cost).toFixed(2)}
                       </span>
                     )}
-                    {row.lead_time_days != null && <span>交期 {row.lead_time_days} 天</span>}
+                    {row.lead_time_days != null && (
+                      <span>
+                        {t("items.form.sources.leadDays", { days: row.lead_time_days })}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-col gap-1 shrink-0">
@@ -264,7 +275,7 @@ export default function ProductSourcesSection({ productId }) {
                       onClick={() => setPreferred(row.id)}
                       className="text-xs text-gray-400 hover:text-white"
                     >
-                      设为首选
+                      {t("items.form.sources.setPreferred")}
                     </button>
                   )}
                   <button
@@ -273,7 +284,7 @@ export default function ProductSourcesSection({ productId }) {
                     onClick={() => startEdit(row)}
                     className="text-xs text-gray-400 hover:text-white"
                   >
-                    编辑
+                    {t("items.form.sources.edit")}
                   </button>
                   <button
                     type="button"
@@ -281,7 +292,7 @@ export default function ProductSourcesSection({ productId }) {
                     onClick={() => remove(row.id)}
                     className="text-xs text-red-400 hover:text-red-300"
                   >
-                    删除
+                    {t("items.form.sources.delete")}
                   </button>
                 </div>
               </div>
@@ -294,7 +305,7 @@ export default function ProductSourcesSection({ productId }) {
         <div className="rounded-lg border border-gray-600 bg-gray-900/80 p-3 space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-gray-400 mb-1">平台</label>
+              <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.channel")}</label>
               <select
                 value={draft.channel}
                 onChange={(e) => setDraft({ ...draft, channel: e.target.value })}
@@ -302,13 +313,13 @@ export default function ProductSourcesSection({ productId }) {
               >
                 {CHANNELS.map((c) => (
                   <option key={c.value} value={c.value}>
-                    {c.label}
+                    {t(c.labelKey)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs text-gray-400 mb-1">关联供应商（可选）</label>
+              <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.vendorOptional")}</label>
               <select
                 value={draft.vendor_id || ""}
                 onChange={(e) =>
@@ -319,7 +330,7 @@ export default function ProductSourcesSection({ productId }) {
                 }
                 className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm"
               >
-                <option value="">不关联（仅淘宝链接）</option>
+                <option value="">{t("items.form.sources.vendorNone")}</option>
                 {vendors.filter((v) => v.is_active !== false).map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.name}
@@ -328,30 +339,30 @@ export default function ProductSourcesSection({ productId }) {
               </select>
             </div>
             <div className="col-span-2">
-              <label className="block text-xs text-gray-400 mb-1">店铺名</label>
+              <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.shopName")}</label>
               <input
                 type="text"
                 value={draft.shop_name}
                 onChange={(e) => setDraft({ ...draft, shop_name: e.target.value })}
                 className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm"
-                placeholder="例如：某某旗舰店"
+                placeholder={t("items.form.sources.shopPlaceholder")}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-400 mb-1">商品标题</label>
+            <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.productTitle")}</label>
             <input
               type="text"
               value={draft.product_title}
               onChange={(e) => setDraft({ ...draft, product_title: e.target.value })}
               className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm"
-              placeholder="淘宝商品标题"
+              placeholder={t("items.form.sources.productTitlePlaceholder")}
             />
           </div>
 
           <div>
-            <label className="block text-xs text-gray-400 mb-1">淘宝 / 商品链接</label>
+            <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.productUrl")}</label>
             <input
               type="url"
               value={draft.product_url}
@@ -363,7 +374,7 @@ export default function ProductSourcesSection({ productId }) {
           </div>
 
           <div>
-            <label className="block text-xs text-gray-400 mb-1">店铺链接（可选）</label>
+            <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.shopUrl")}</label>
             <input
               type="url"
               value={draft.shop_url}
@@ -376,7 +387,7 @@ export default function ProductSourcesSection({ productId }) {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs text-gray-400 mb-1">对方货号</label>
+              <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.vendorSku")}</label>
               <input
                 type="text"
                 value={draft.vendor_sku}
@@ -386,7 +397,7 @@ export default function ProductSourcesSection({ productId }) {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-400 mb-1">参考单价 (¥)</label>
+              <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.unitCost")}</label>
               <input
                 type="number"
                 step="0.01"
@@ -396,7 +407,7 @@ export default function ProductSourcesSection({ productId }) {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-400 mb-1">交期（天）</label>
+              <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.leadTime")}</label>
               <input
                 type="number"
                 min="0"
@@ -408,13 +419,13 @@ export default function ProductSourcesSection({ productId }) {
           </div>
 
           <div>
-            <label className="block text-xs text-gray-400 mb-1">备注</label>
+            <label className="block text-xs text-gray-400 mb-1">{t("items.form.sources.notes")}</label>
             <input
               type="text"
               value={draft.notes}
               onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
               className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm"
-              placeholder="规格、颜色、起订量说明等"
+              placeholder={t("items.form.sources.notesPlaceholder")}
             />
           </div>
 
@@ -425,7 +436,7 @@ export default function ProductSourcesSection({ productId }) {
               onChange={(e) => setDraft({ ...draft, is_preferred: e.target.checked })}
               className="rounded border-gray-600"
             />
-            设为首选来源
+            {t("items.form.sources.setPreferredFlag")}
           </label>
 
           <div className="flex justify-end gap-2">
@@ -435,7 +446,7 @@ export default function ProductSourcesSection({ productId }) {
               disabled={saving}
               className="px-3 py-1.5 text-sm text-gray-300 hover:text-white"
             >
-              取消
+              {t("items.form.sources.cancel")}
             </button>
             <button
               type="button"
@@ -443,7 +454,7 @@ export default function ProductSourcesSection({ productId }) {
               disabled={saving}
               className="px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-500 text-white rounded-lg disabled:opacity-50"
             >
-              {saving ? "保存中…" : "保存来源"}
+              {saving ? t("items.form.sources.saving") : t("items.form.sources.save")}
             </button>
           </div>
         </div>

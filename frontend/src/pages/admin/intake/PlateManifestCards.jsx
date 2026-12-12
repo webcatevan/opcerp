@@ -1,40 +1,36 @@
 /**
- * One card per sliced plate of a vendor file: the plate's time and grams, the
- * filament slots it uses, and each kind of object on it as "name × count" with
- * one copy's grams and minutes where the file gives them.
- *
- * Renders PRO's preview (POST /api/v1/pro/intake/compositions without a plan);
- * the grouping (same mesh = same kind of object) is PRO's.
+ * One card per sliced plate of a vendor file.
  */
+import { useI18n } from "../../../hooks/useI18n";
 import { formatGrams, formatMinutes, partLabel } from "./plateCompositionPlan";
 
-// Where a copy's numbers came from. G-code object markers are exact and need
-// no note; the other two are a share of the plate.
-const SOURCE_NOTES = {
-  volume: "estimated from volume",
-  even: "estimated, split evenly",
-};
-
-function pieceNumbers(group) {
+function pieceNumbers(group, t) {
   const grams = group.piece_grams > 0 ? formatGrams(group.piece_grams) : "";
   const minutes = group.piece_minutes > 0 ? formatMinutes(group.piece_minutes) : "";
-  if (grams && minutes) return `${grams} · ${minutes} each`;
-  if (grams) return `${grams} each`;
-  return minutes ? `${minutes} each` : "";
+  if (grams && minutes) return t("intake.manifest.eachBoth", { grams, minutes });
+  if (grams) return t("intake.manifest.eachGrams", { grams });
+  return minutes ? t("intake.manifest.eachMinutes", { minutes }) : "";
 }
 
 function PlateCard({ plate }) {
-  const title = `Plate ${plate.plate_index}`;
+  const { t } = useI18n();
+  const title = t("intake.manifest.plate", { index: plate.plate_index });
+  const sourceNote = (source) => {
+    if (source === "volume") return t("intake.manifest.sourceVolume");
+    if (source === "even") return t("intake.manifest.sourceEven");
+    return null;
+  };
   const facts = [
     formatMinutes(plate.plate_time_minutes),
     formatGrams(plate.total_grams),
     plate.object_count != null &&
-      `${plate.object_count} object${plate.object_count === 1 ? "" : "s"}`,
+      t("intake.manifest.objects", { count: plate.object_count }),
   ].filter(Boolean);
   return (
     <section
       aria-label={title}
       className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 space-y-3"
+      data-zh-skip
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-white font-medium">
@@ -54,11 +50,18 @@ function PlateCard({ plate }) {
                 className="inline-block w-3 h-3 rounded border border-gray-600"
                 style={{ backgroundColor: slot.color_hex || "#888" }}
               />
-              {[slot.material || "Slot " + (slot.slot + 1), formatGrams(slot.grams)].join(" · ")}
+              {[
+                slot.material || t("intake.manifest.slot", { n: slot.slot + 1 }),
+                formatGrams(slot.grams),
+              ].join(" · ")}
             </span>
           ))}
           {plate.outside_grams > 0 && (
-            <span>{formatGrams(plate.outside_grams)} purge and prime</span>
+            <span>
+              {t("intake.manifest.purge", {
+                grams: formatGrams(plate.outside_grams),
+              })}
+            </span>
           )}
         </div>
       )}
@@ -70,9 +73,9 @@ function PlateCard({ plate }) {
             className="flex flex-wrap items-baseline gap-x-3 bg-gray-800 rounded px-3 py-1.5 text-sm"
           >
             <span className="text-white">{`${partLabel(group)} × ${group.count}`}</span>
-            <span className="text-gray-400">{pieceNumbers(group)}</span>
-            {SOURCE_NOTES[group.source] && (
-              <span className="text-yellow-400/80 text-xs">{SOURCE_NOTES[group.source]}</span>
+            <span className="text-gray-400">{pieceNumbers(group, t)}</span>
+            {sourceNote(group.source) && (
+              <span className="text-yellow-400/80 text-xs">{sourceNote(group.source)}</span>
             )}
           </li>
         ))}
@@ -87,11 +90,6 @@ function PlateCard({ plate }) {
   );
 }
 
-/**
- * @param {object} props
- * @param {Array<object>} props.plates - the preview's `plates[]`.
- * @returns {JSX.Element}
- */
 export default function PlateManifestCards({ plates }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">

@@ -6,6 +6,7 @@
  */
 import { useState, useEffect, useRef } from "react";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
 import { useToast } from "../../components/Toast";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
 import { statusColors, brandLabels, MAINTENANCE_TYPE_CLASS } from "../../components/printers/constants";
@@ -15,10 +16,33 @@ import MaintenanceModal from "../../components/printers/MaintenanceModal";
 import PrinterCard from "../../components/printers/PrinterCard";
 import { mergeLiveTelemetry, statusKey, statusText } from "../../components/printers/liveStatus";
 
+const KNOWN_STATUS_I18N = {
+  offline: "printers.status.offline",
+  idle: "printers.status.idle",
+  printing: "printers.status.printing",
+  error: "printers.status.error",
+  maintenance: "printers.status.maintenance",
+  "needs clearing": "printers.status.needsClearing",
+};
+
 export default function AdminPrinters() {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const { isPro, hasFeature, loading: featureFlagsLoading } = useFeatureFlags();
+
+  const brandLabel = (brand) => {
+    const i18nKey = `printers.brand.${brand}`;
+    const label = t(i18nKey);
+    if (label !== i18nKey) return label;
+    return brandLabels[brand] || brand;
+  };
+
+  const displayStatusText = (printer) => {
+    const raw = statusText(printer);
+    const msgKey = KNOWN_STATUS_I18N[raw.toLowerCase()];
+    return msgKey ? t(msgKey) : raw;
+  };
   // Live FilaFarm telemetry / remote commands stay PRO-gated.
   // Card (HUD) layout itself is available to everyone.
   const hasFilaFarmLive = !featureFlagsLoading && isPro && hasFeature("filafarm");
@@ -220,13 +244,13 @@ export default function AdminPrinters() {
       setDiscoveredPrinters(data.printers || []);
 
       if (data.printers?.length === 0) {
-        toast.info("No printers found on the network");
+        toast.info(t("printers.toast.discoveryNone"));
       } else {
-        toast.success(`Found ${data.printers.length} printer(s)`);
+        toast.success(t("printers.toast.discoveryFound", { count: data.printers.length }));
       }
     } catch (err) {
       setDiscoveryError(err.message);
-      toast.error("Discovery failed: " + err.message);
+      toast.error(t("printers.toast.discoveryFailed", { message: err.message }));
     } finally {
       setDiscovering(false);
     }
@@ -244,7 +268,7 @@ export default function AdminPrinters() {
         capabilities: discovered.capabilities,
       });
 
-      toast.success(`Printer "${discovered.name}" added successfully`);
+      toast.success(t("printers.toast.added", { name: discovered.name }));
       fetchPrinters();
 
       // Mark as registered in discovered list
@@ -262,7 +286,7 @@ export default function AdminPrinters() {
 
   const handleTestConnection = async (printer) => {
     if (!printer.ip_address) {
-      toast.error("No IP address configured for this printer");
+      toast.error(t("printers.toast.noIp"));
       return;
     }
 
@@ -276,12 +300,22 @@ export default function AdminPrinters() {
       });
 
       if (result.success) {
-        toast.success(`${printer.name}: Connected! (${Math.round(result.response_time_ms)}ms)`);
+        toast.success(
+          t("printers.toast.connected", {
+            name: printer.name,
+            ms: Math.round(result.response_time_ms),
+          }),
+        );
         // Update printer status to idle
         await api.patch(`/api/v1/printers/${printer.id}/status`, { status: "idle" });
         fetchPrinters();
       } else {
-        toast.error(`${printer.name}: ${result.message || "Connection failed"}`);
+        toast.error(
+          t("printers.toast.connectionFailed", {
+            name: printer.name,
+            message: result.message || t("printers.toast.connectionFailedDefault"),
+          }),
+        );
       }
     } catch (err) {
       toast.error(`${printer.name}: ${err.message}`);
@@ -298,7 +332,7 @@ export default function AdminPrinters() {
     setPendingCommands(new Set(pendingCommandsRef.current));
     try {
       await api.post(`/api/v1/pro/filafarm/printers/${printerId}/command`, { command });
-      toast.success(`${command} sent`);
+      toast.success(t("printers.toast.commandSent", { command }));
       // Refresh after a short delay to let the printer state update
       setTimeout(() => fetchPrinters({ silent: true }), 1000);
     } catch (err) {
@@ -310,13 +344,13 @@ export default function AdminPrinters() {
   };
 
   const handleDelete = async (printer) => {
-    if (!confirm(`Delete printer "${printer.name}"? This cannot be undone.`)) {
+    if (!confirm(t("printers.confirm.delete", { name: printer.name }))) {
       return;
     }
 
     try {
       await api.del(`/api/v1/printers/${printer.id}`);
-      toast.success(`Printer "${printer.name}" deleted`);
+      toast.success(t("printers.toast.deleted", { name: printer.name }));
       fetchPrinters();
     } catch (err) {
       toast.error(err.message);
@@ -325,7 +359,7 @@ export default function AdminPrinters() {
 
   const handleImportCSV = async () => {
     if (!csvData.trim()) {
-      toast.error("Please enter CSV data");
+      toast.error(t("printers.toast.csvRequired"));
       return;
     }
 
@@ -341,10 +375,10 @@ export default function AdminPrinters() {
       setImportResult(result);
 
       if (result.imported > 0) {
-        toast.success(`Imported ${result.imported} printer(s)`);
+        toast.success(t("printers.toast.imported", { count: result.imported }));
         fetchPrinters();
       } else if (result.skipped > 0) {
-        toast.info(`Skipped ${result.skipped} duplicate(s)`);
+        toast.info(t("printers.toast.skippedDuplicates", { count: result.skipped }));
       }
     } catch (err) {
       toast.error(err.message);
@@ -362,27 +396,41 @@ export default function AdminPrinters() {
   const normStatus = (p) => (p.status || "offline").toLowerCase();
   const countByStatus = (s) => printers.filter((p) => normStatus(p) === s).length;
   const summaryTiles = [
-    { label: "Total", value: printers.length },
-    { label: "Printing", value: countByStatus("printing") },
-    { label: "Idle", value: countByStatus("idle") },
-    { label: "Offline", value: countByStatus("offline") },
-    { label: "Errors", value: countByStatus("error") },
-    { label: "Maintenance", value: countByStatus("maintenance") },
+    { statKey: "total", value: printers.length },
+    { statKey: "printing", value: countByStatus("printing") },
+    { statKey: "idle", value: countByStatus("idle") },
+    { statKey: "offline", value: countByStatus("offline") },
+    { statKey: "errors", value: countByStatus("error") },
+    { statKey: "maintenance", value: countByStatus("maintenance") },
+  ];
+
+  const tabs = [
+    { id: "list", label: t("printers.tab.allPrinters"), count: printers.length },
+    {
+      id: "maintenance",
+      label: t("printers.tab.maintenance"),
+      badge: maintenanceDue.total_overdue > 0 ? maintenanceDue.total_overdue : null,
+      badgeColor: "bg-orange-500",
+    },
+    { id: "discovery", label: t("printers.tab.networkDiscovery") },
+    { id: "import", label: t("printers.tab.csvImport") },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-white">Printers</h1>
-          <p className="text-gray-400 mt-1">
-            Manage your 3D printer fleet
-          </p>
+          <h1 className="text-2xl font-bold text-white">{t("printers.title")}</h1>
+          <p className="text-gray-400 mt-1">{t("printers.subtitle")}</p>
         </div>
         <div className="flex gap-3 items-center">
           {activeTab === "list" && (
-            <div className="inline-flex rounded-lg border border-gray-700 overflow-hidden" role="group" aria-label="View mode">
+            <div
+              className="inline-flex rounded-lg border border-gray-700 overflow-hidden"
+              role="group"
+              aria-label={t("printers.viewMode.aria")}
+            >
               <button
                 type="button"
                 onClick={() => setViewMode("table")}
@@ -391,18 +439,18 @@ export default function AdminPrinters() {
                 }`}
                 aria-pressed={viewMode === "table"}
               >
-                Table
+                {t("printers.viewMode.table")}
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("hud")}
-                title="Card view"
+                title={t("printers.viewMode.cardsTitle")}
                 className={`px-3 py-2 text-sm transition-colors flex items-center gap-1.5 border-l border-gray-700 ${
                   viewMode === "hud" ? "bg-amber-900/40 text-amber-400" : "text-gray-400 hover:text-white"
                 }`}
                 aria-pressed={viewMode === "hud"}
               >
-                Cards
+                {t("printers.viewMode.cards")}
               </button>
             </div>
           )}
@@ -411,7 +459,7 @@ export default function AdminPrinters() {
             <button
               onClick={async () => {
                 const printersWithIP = printers.filter(p => p.ip_address);
-                toast.info(`Testing ${printersWithIP.length} printer(s)...`);
+                toast.info(t("printers.toast.testAllProgress", { count: printersWithIP.length }));
                 for (const printer of printersWithIP) {
                   await handleTestConnection(printer);
                 }
@@ -421,7 +469,7 @@ export default function AdminPrinters() {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z" />
               </svg>
-              Test All
+              {t("printers.action.testAll")}
             </button>
           )}
           <button
@@ -431,7 +479,7 @@ export default function AdminPrinters() {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Add Printer
+            {t("printers.action.addPrinter")}
           </button>
         </div>
       </div>
@@ -439,12 +487,7 @@ export default function AdminPrinters() {
       {/* Tabs */}
       <div className="border-b border-gray-700">
         <nav className="flex gap-8">
-          {[
-            { id: "list", label: "All Printers", count: printers.length },
-            { id: "maintenance", label: "Maintenance", badge: maintenanceDue.total_overdue > 0 ? maintenanceDue.total_overdue : null, badgeColor: "bg-orange-500" },
-            { id: "discovery", label: "Network Discovery" },
-            { id: "import", label: "CSV Import" },
-          ].map((tab) => (
+          {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
@@ -477,7 +520,7 @@ export default function AdminPrinters() {
           <div className="flex gap-4 flex-wrap">
             <input
               type="text"
-              placeholder="Search printers..."
+              placeholder={t("printers.searchPlaceholder")}
               value={filters.search}
               onChange={(e) => setFilters({ ...filters, search: e.target.value })}
               onKeyDown={(e) => e.key === "Enter" && fetchPrinters()}
@@ -488,9 +531,9 @@ export default function AdminPrinters() {
               onChange={(e) => setFilters({ ...filters, brand: e.target.value })}
               className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="all">All Brands</option>
-              {Object.entries(brandLabels).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+              <option value="all">{t("printers.filter.allBrands")}</option>
+              {Object.keys(brandLabels).map((value) => (
+                <option key={value} value={value}>{brandLabel(value)}</option>
               ))}
             </select>
             <select
@@ -498,27 +541,27 @@ export default function AdminPrinters() {
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="all">All Status</option>
-              <option value="offline">Offline</option>
-              <option value="idle">Idle</option>
-              <option value="printing">Printing</option>
-              <option value="error">Error</option>
+              <option value="all">{t("printers.filter.allStatus")}</option>
+              <option value="offline">{t("printers.status.offline")}</option>
+              <option value="idle">{t("printers.status.idle")}</option>
+              <option value="printing">{t("printers.status.printing")}</option>
+              <option value="error">{t("printers.status.error")}</option>
             </select>
           </div>
 
           {/* Printer List */}
           {loading ? (
-            <div className="text-center py-12 text-gray-400">Loading printers...</div>
+            <div className="text-center py-12 text-gray-400">{t("printers.loading")}</div>
           ) : error ? (
             <div className="text-center py-12 text-red-400">{error}</div>
           ) : printers.length === 0 ? (
             <div className="text-center py-12">
-              <div className="text-gray-400 mb-4">No printers found</div>
+              <div className="text-gray-400 mb-4">{t("printers.empty.title")}</div>
               <button
                 onClick={() => setActiveTab("discovery")}
                 className="text-blue-400 hover:text-blue-300"
               >
-                Try network discovery to find printers
+                {t("printers.empty.discoveryCta")}
               </button>
             </div>
           ) : viewMode === "hud" ? (
@@ -528,11 +571,11 @@ export default function AdminPrinters() {
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
                 {summaryTiles.map((stat) => (
                   <div
-                    key={stat.label}
+                    key={stat.statKey}
                     className="rounded-3xl border border-slate-800 bg-slate-900/70 p-4 shadow-2xl shadow-black/20"
                   >
                     <div className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                      {stat.label}
+                      {t(`printers.stats.${stat.statKey}`)}
                     </div>
                     <div className="mt-3 text-2xl font-semibold text-white">
                       {stat.value}
@@ -584,28 +627,28 @@ export default function AdminPrinters() {
                       aria-live="polite"
                       className={`px-2 py-1 rounded-full text-xs ${statusColors[statusKey(printer)] || statusColors.offline}`}
                     >
-                      {statusText(printer)}
+                      {displayStatusText(printer)}
                     </span>
                   </div>
 
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-gray-400">Brand</span>
-                      <span className="text-white">{brandLabels[printer.brand] || printer.brand}</span>
+                      <span className="text-gray-400">{t("printers.field.brand")}</span>
+                      <span className="text-white">{brandLabel(printer.brand)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-400">Model</span>
+                      <span className="text-gray-400">{t("printers.field.model")}</span>
                       <span className="text-white">{printer.model}</span>
                     </div>
                     {printer.ip_address && (
                       <div className="flex justify-between">
-                        <span className="text-gray-400">IP</span>
+                        <span className="text-gray-400">{t("printers.field.ip")}</span>
                         <span className="text-gray-300 font-mono text-xs">{printer.ip_address}</span>
                       </div>
                     )}
                     {printer.location && (
                       <div className="flex justify-between">
-                        <span className="text-gray-400">Location</span>
+                        <span className="text-gray-400">{t("printers.field.location")}</span>
                         <span className="text-white">{printer.location}</span>
                       </div>
                     )}
@@ -614,13 +657,13 @@ export default function AdminPrinters() {
                   {/* Capabilities badges */}
                   <div className="flex gap-2 mt-3 flex-wrap">
                     {printer.has_ams && (
-                      <span className="px-2 py-0.5 bg-purple-500/20 text-purple-400 rounded text-xs">AMS</span>
+                      <span className="px-2 py-0.5 bg-purple-500/20 text-purple-400 rounded text-xs">{t("printers.capability.ams")}</span>
                     )}
                     {printer.has_camera && (
-                      <span className="px-2 py-0.5 bg-cyan-500/20 text-cyan-400 rounded text-xs">Camera</span>
+                      <span className="px-2 py-0.5 bg-cyan-500/20 text-cyan-400 rounded text-xs">{t("printers.capability.camera")}</span>
                     )}
                     {printer.capabilities?.enclosure && (
-                      <span className="px-2 py-0.5 bg-orange-500/20 text-orange-400 rounded text-xs">Enclosure</span>
+                      <span className="px-2 py-0.5 bg-orange-500/20 text-orange-400 rounded text-xs">{t("printers.capability.enclosure")}</span>
                     )}
                   </div>
 
@@ -637,7 +680,9 @@ export default function AdminPrinters() {
                           <span className="h-2 w-2 rounded-full bg-yellow-500"></span>
                         )}
                         <span className="text-xs font-medium text-blue-400">
-                          {activeWork[printer.id].operation_status === "running" ? "Running" : "Queued"}
+                          {activeWork[printer.id].operation_status === "running"
+                            ? t("printers.activeWork.running")
+                            : t("printers.activeWork.queued")}
                         </span>
                       </div>
                       <div className="text-sm text-white font-medium">
@@ -648,12 +693,17 @@ export default function AdminPrinters() {
                       </div>
                       {activeWork[printer.id].quantity_ordered && (
                         <div className="text-xs text-gray-500 mt-1">
-                          {activeWork[printer.id].quantity_completed || 0} / {activeWork[printer.id].quantity_ordered} completed
+                          {t("printers.activeWork.completed", {
+                            completed: activeWork[printer.id].quantity_completed || 0,
+                            ordered: activeWork[printer.id].quantity_ordered,
+                          })}
                         </div>
                       )}
                       {activeWork[printer.id].queue_depth > 0 && (
                         <div className="text-xs text-gray-500 mt-1">
-                          +{activeWork[printer.id].queue_depth} in queue
+                          {t("printers.activeWork.queueDepth", {
+                            depth: activeWork[printer.id].queue_depth,
+                          })}
                         </div>
                       )}
                     </div>
@@ -669,7 +719,11 @@ export default function AdminPrinters() {
                           ? "text-green-400 hover:text-green-300"
                           : "text-gray-600 cursor-not-allowed"
                       }`}
-                      title={printer.ip_address ? "Test connection" : "No IP configured"}
+                      title={
+                        printer.ip_address
+                          ? t("printers.action.testConnectionTitle")
+                          : t("printers.action.noIpTitle")
+                      }
                     >
                       {testingConnection === printer.id ? (
                         <span className="flex items-center justify-center gap-1">
@@ -677,10 +731,10 @@ export default function AdminPrinters() {
                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                           </svg>
-                          Testing
+                          {t("printers.action.testing")}
                         </span>
                       ) : (
-                        "Test"
+                        t("printers.action.test")
                       )}
                     </button>
                     <button
@@ -690,13 +744,13 @@ export default function AdminPrinters() {
                       }}
                       className="flex-1 text-gray-400 hover:text-white text-sm py-1"
                     >
-                      Edit
+                      {t("printers.action.edit")}
                     </button>
                     <button
                       onClick={() => handleDelete(printer)}
                       className="flex-1 text-red-400 hover:text-red-300 text-sm py-1"
                     >
-                      Delete
+                      {t("printers.action.delete")}
                     </button>
                   </div>
                 </div>
@@ -723,12 +777,10 @@ export default function AdminPrinters() {
 
           {/* Network Scan - may not work from Docker */}
           <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-            <h2 className="text-lg font-medium text-white mb-2">Network Scan</h2>
+            <h2 className="text-lg font-medium text-white mb-2">{t("printers.discovery.scanTitle")}</h2>
             <p className="text-gray-400 text-sm mb-4">
-              Automatic network discovery via SSDP/mDNS.
-              <span className="text-yellow-500 ml-1">
-                Note: May not work when running in Docker.
-              </span>
+              {t("printers.discovery.scanDescription")}
+              <span className="text-yellow-500 ml-1">{t("printers.discovery.dockerNote")}</span>
             </p>
 
             <button
@@ -742,14 +794,14 @@ export default function AdminPrinters() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                   </svg>
-                  Scanning...
+                  {t("printers.discovery.scanning")}
                 </>
               ) : (
                 <>
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
-                  Try Network Scan
+                  {t("printers.discovery.scanCta")}
                 </>
               )}
             </button>
@@ -762,7 +814,9 @@ export default function AdminPrinters() {
           {/* Discovered Printers */}
           {discoveredPrinters.length > 0 && (
             <div className="space-y-4">
-              <h3 className="text-white font-medium">Discovered Printers ({discoveredPrinters.length})</h3>
+              <h3 className="text-white font-medium">
+                {t("printers.discovery.discoveredTitle", { count: discoveredPrinters.length })}
+              </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {discoveredPrinters.map((printer, idx) => (
                   <div
@@ -777,18 +831,18 @@ export default function AdminPrinters() {
                         <p className="text-gray-500 text-sm">{printer.model}</p>
                       </div>
                       <span className="px-2 py-1 bg-blue-500/20 text-blue-400 rounded text-xs">
-                        {brandLabels[printer.brand] || printer.brand}
+                        {brandLabel(printer.brand)}
                       </span>
                     </div>
 
                     <div className="space-y-1 text-sm mb-4">
                       <div className="flex justify-between">
-                        <span className="text-gray-400">IP Address</span>
+                        <span className="text-gray-400">{t("printers.discovery.ipAddress")}</span>
                         <span className="text-gray-300 font-mono">{printer.ip_address}</span>
                       </div>
                       {printer.serial_number && (
                         <div className="flex justify-between">
-                          <span className="text-gray-400">Serial</span>
+                          <span className="text-gray-400">{t("printers.discovery.serial")}</span>
                           <span className="text-gray-300 font-mono text-xs">{printer.serial_number}</span>
                         </div>
                       )}
@@ -799,14 +853,14 @@ export default function AdminPrinters() {
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                         </svg>
-                        Already registered
+                        {t("printers.discovery.alreadyRegistered")}
                       </div>
                     ) : (
                       <button
                         onClick={() => handleAddDiscovered(printer)}
                         className="w-full bg-green-600 hover:bg-green-500 text-white py-2 rounded-lg text-sm transition-colors"
                       >
-                        Add to Fleet
+                        {t("printers.discovery.addToFleet")}
                       </button>
                     )}
                   </div>
@@ -820,20 +874,18 @@ export default function AdminPrinters() {
       {activeTab === "import" && (
         <div className="space-y-6">
           <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-            <h2 className="text-lg font-medium text-white mb-2">CSV Import</h2>
-            <p className="text-gray-400 text-sm mb-4">
-              Import multiple printers at once using CSV format. Great for large print farms.
-            </p>
+            <h2 className="text-lg font-medium text-white mb-2">{t("printers.import.title")}</h2>
+            <p className="text-gray-400 text-sm mb-4">{t("printers.import.description")}</p>
 
             <div className="mb-4">
-              <label className="block text-sm text-gray-300 mb-2">CSV Format</label>
+              <label className="block text-sm text-gray-300 mb-2">{t("printers.import.formatLabel")}</label>
               <div className="bg-gray-900 p-3 rounded-lg font-mono text-xs text-gray-400 overflow-x-auto">
                 code,name,model,brand,serial_number,ip_address,location,notes
               </div>
             </div>
 
             <div className="mb-4">
-              <label className="block text-sm text-gray-300 mb-2">Example</label>
+              <label className="block text-sm text-gray-300 mb-2">{t("printers.import.exampleLabel")}</label>
               <div className="bg-gray-900 p-3 rounded-lg font-mono text-xs text-gray-400 overflow-x-auto">
                 PRT-001,X1C-Bay1,X1 Carbon,bambulab,ABC123,192.168.1.100,Farm A,Bay 1<br />
                 PRT-002,P1S-Bay2,P1S,bambulab,DEF456,192.168.1.101,Farm A,Bay 2
@@ -843,7 +895,7 @@ export default function AdminPrinters() {
             <textarea
               value={csvData}
               onChange={(e) => setCsvData(e.target.value)}
-              placeholder="Paste your CSV data here (include header row)..."
+              placeholder={t("printers.import.textareaPlaceholder")}
               className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm h-48"
             />
 
@@ -853,7 +905,7 @@ export default function AdminPrinters() {
                 disabled={importing || !csvData.trim()}
                 className="bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/50 text-white px-6 py-2 rounded-lg transition-colors"
               >
-                {importing ? "Importing..." : "Import Printers"}
+                {importing ? t("printers.import.importing") : t("printers.import.submit")}
               </button>
               <button
                 onClick={() => {
@@ -861,7 +913,7 @@ export default function AdminPrinters() {
                 }}
                 className="text-gray-400 hover:text-white px-4 py-2"
               >
-                Add Header Row
+                {t("printers.import.addHeaderRow")}
               </button>
             </div>
 
@@ -870,24 +922,24 @@ export default function AdminPrinters() {
                 <div className="grid grid-cols-3 gap-4 text-center mb-4">
                   <div>
                     <div className="text-2xl font-bold text-green-400">{importResult.imported}</div>
-                    <div className="text-gray-400 text-sm">Imported</div>
+                    <div className="text-gray-400 text-sm">{t("printers.import.resultImported")}</div>
                   </div>
                   <div>
                     <div className="text-2xl font-bold text-yellow-400">{importResult.skipped}</div>
-                    <div className="text-gray-400 text-sm">Skipped</div>
+                    <div className="text-gray-400 text-sm">{t("printers.import.resultSkipped")}</div>
                   </div>
                   <div>
                     <div className="text-2xl font-bold text-red-400">{importResult.errors?.length || 0}</div>
-                    <div className="text-gray-400 text-sm">Errors</div>
+                    <div className="text-gray-400 text-sm">{t("printers.import.resultErrors")}</div>
                   </div>
                 </div>
 
                 {importResult.errors?.length > 0 && (
                   <div className="space-y-1">
-                    <div className="text-red-400 text-sm font-medium">Errors:</div>
+                    <div className="text-red-400 text-sm font-medium">{t("printers.import.errorsHeading")}</div>
                     {importResult.errors.map((err, idx) => (
                       <div key={idx} className="text-red-400/70 text-xs">
-                        Row {err.row}: {err.error}
+                        {t("printers.import.rowError", { row: err.row, error: err.error })}
                       </div>
                     ))}
                   </div>
@@ -908,16 +960,16 @@ export default function AdminPrinters() {
                 <svg className="w-6 h-6 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <h3 className="text-orange-400 font-medium">Maintenance Due</h3>
+                <h3 className="text-orange-400 font-medium">{t("printers.maintenance.dueTitle")}</h3>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <div className="text-2xl font-bold text-red-400">{maintenanceDue.total_overdue}</div>
-                  <div className="text-gray-400 text-sm">Overdue</div>
+                  <div className="text-gray-400 text-sm">{t("printers.maintenance.overdue")}</div>
                 </div>
                 <div>
                   <div className="text-2xl font-bold text-yellow-400">{maintenanceDue.total_due_soon}</div>
-                  <div className="text-gray-400 text-sm">Due in 14 days</div>
+                  <div className="text-gray-400 text-sm">{t("printers.maintenance.dueIn14Days")}</div>
                 </div>
               </div>
               {maintenanceDue.printers.length > 0 && (
@@ -926,7 +978,9 @@ export default function AdminPrinters() {
                     <div key={p.printer_id} className="flex justify-between items-center text-sm">
                       <span className="text-white">{p.printer_name} ({p.printer_code})</span>
                       <span className={p.days_overdue > 0 ? "text-red-400" : "text-yellow-400"}>
-                        {p.days_overdue > 0 ? `${p.days_overdue} days overdue` : `Due in ${Math.abs(p.days_overdue)} days`}
+                        {p.days_overdue > 0
+                          ? t("printers.maintenance.daysOverdue", { days: p.days_overdue })
+                          : t("printers.maintenance.dueInDays", { days: Math.abs(p.days_overdue) })}
                       </span>
                     </div>
                   ))}
@@ -937,7 +991,7 @@ export default function AdminPrinters() {
 
           {/* Log Maintenance / Schedule Window Buttons */}
           <div className="flex justify-between items-center">
-            <h2 className="text-lg font-medium text-white">Maintenance History</h2>
+            <h2 className="text-lg font-medium text-white">{t("printers.maintenance.historyTitle")}</h2>
             <div className="flex gap-2">
               <button
                 onClick={() => {
@@ -951,7 +1005,7 @@ export default function AdminPrinters() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                     d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
-                Schedule Window
+                {t("printers.maintenance.scheduleWindow")}
               </button>
               <button
                 onClick={() => {
@@ -964,30 +1018,30 @@ export default function AdminPrinters() {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
-                Log Maintenance
+                {t("printers.maintenance.logMaintenance")}
               </button>
             </div>
           </div>
 
           {/* Maintenance Logs Table */}
           {maintenanceLoading ? (
-            <div className="text-center py-12 text-gray-400">Loading maintenance logs...</div>
+            <div className="text-center py-12 text-gray-400">{t("printers.maintenance.loading")}</div>
           ) : maintenanceLogs.length === 0 ? (
             <div className="text-center py-12">
-              <div className="text-gray-400 mb-2">No maintenance logs yet</div>
-              <p className="text-gray-500 text-sm">Log your first maintenance activity to start tracking printer health.</p>
+              <div className="text-gray-400 mb-2">{t("printers.maintenance.emptyTitle")}</div>
+              <p className="text-gray-500 text-sm">{t("printers.maintenance.emptyDescription")}</p>
             </div>
           ) : (
             <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
               <table className="w-full">
                 <thead className="bg-gray-900/50">
                   <tr>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-400 uppercase">Date</th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-400 uppercase">Printer</th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-400 uppercase">Type</th>
-                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-400 uppercase">Description</th>
-                    <th className="py-3 px-4 text-right text-xs font-medium text-gray-400 uppercase">Cost</th>
-                    <th className="py-3 px-4 text-right text-xs font-medium text-gray-400 uppercase">Downtime</th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-400 uppercase">{t("printers.maintenance.col.date")}</th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-400 uppercase">{t("printers.maintenance.col.printer")}</th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-400 uppercase">{t("printers.maintenance.col.type")}</th>
+                    <th className="py-3 px-4 text-left text-xs font-medium text-gray-400 uppercase">{t("printers.maintenance.col.description")}</th>
+                    <th className="py-3 px-4 text-right text-xs font-medium text-gray-400 uppercase">{t("printers.maintenance.col.cost")}</th>
+                    <th className="py-3 px-4 text-right text-xs font-medium text-gray-400 uppercase">{t("printers.maintenance.col.downtime")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-700">
@@ -999,7 +1053,7 @@ export default function AdminPrinters() {
                           {new Date(log.performed_at).toLocaleDateString()}
                         </td>
                         <td className="py-3 px-4 text-white font-medium">
-                          {printer?.name || `Printer #${log.printer_id}`}
+                          {printer?.name || t("printers.maintenance.printerFallback", { id: log.printer_id })}
                         </td>
                         <td className="py-3 px-4">
                           <span className={`px-2 py-1 rounded-full text-xs capitalize ${
@@ -1015,7 +1069,9 @@ export default function AdminPrinters() {
                           {log.cost ? `$${parseFloat(log.cost).toFixed(2)}` : "-"}
                         </td>
                         <td className="py-3 px-4 text-right text-gray-300">
-                          {log.downtime_minutes ? `${log.downtime_minutes} min` : "-"}
+                          {log.downtime_minutes
+                            ? t("printers.maintenance.downtimeMinutes", { minutes: log.downtime_minutes })
+                            : "-"}
                         </td>
                       </tr>
                     );

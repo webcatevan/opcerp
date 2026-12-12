@@ -1,3 +1,4 @@
+import { useI18n } from "../../hooks/useI18n";
 /**
  * FulfillmentProgress - Shows line-by-line fulfillment status on SO detail page.
  * UI-302 - Week 4 UI Refactor
@@ -84,6 +85,7 @@ export default function FulfillmentProgress({
   canShip = null,
   closedShort = false,
 }) {
+  const { t } = useI18n();
   // Loading state
   if (loading) {
     return (
@@ -141,12 +143,12 @@ export default function FulfillmentProgress({
   const percent = summary?.fulfillment_percent ?? 0;
 
   return (
-    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl mb-4 shadow-[var(--shadow-pop)]">
+    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl mb-4 shadow-[var(--shadow-pop)]" data-zh-skip>
       {/* Header */}
       <div className="p-4 border-b border-[var(--rule-hair)]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <h3 className="text-lg font-semibold text-[var(--ink)]">Fulfillment Progress</h3>
+            <h3 className="text-lg font-semibold text-[var(--ink)]">{t("orderDetail.fulfillment.title")}</h3>
             <span className={`px-2 py-1 rounded-full text-xs font-medium border ${STATUS_STYLES[state] || STATUS_STYLES.blocked}`}>
               {STATUS_LABELS[state] || state}
             </span>
@@ -155,7 +157,7 @@ export default function FulfillmentProgress({
             <button
               onClick={onRefresh}
               className="p-2 text-[var(--ink-4)] hover:text-[var(--ink)] rounded-lg hover:bg-[var(--paper-sunk)]"
-              title="Refresh"
+              title={t("orderDetail.fulfillment.refresh")}
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />

@@ -16,6 +16,7 @@ import {
   Truck,
 } from "lucide-react";
 import {
+import { useI18n } from "../../hooks/useI18n";
   formatMoney,
   SHIPPED_ORDER_STATUSES,
   UNCONFIRMED_ORDER_STATUSES,
@@ -55,6 +56,7 @@ export default function OrderWorkflowPanel({
   onCloseShort,
   onDeleteOrder,
 }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   const canCancelOrder = () => {
@@ -301,12 +303,12 @@ export default function OrderWorkflowPanel({
   };
 
   return (
-      <div className="rounded-xl border border-[var(--rule-hair)] bg-[var(--paper)] p-5 shadow-[var(--shadow-pop)]">
+      <div className="rounded-xl border border-[var(--rule-hair)] bg-[var(--paper)] p-5 shadow-[var(--shadow-pop)]" data-zh-skip>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-[var(--ink)]">Order Workflow</h2>
+            <h2 className="text-lg font-semibold text-[var(--ink)]">{t("orderDetail.workflow.title")}</h2>
             <p className="text-sm text-[var(--ink-3)]">
-              Confirm, bill, release production, then fulfill.
+              {t("orderDetail.workflow.subtitle")}
             </p>
           </div>
           <span className="w-fit rounded-full bg-[var(--paper-sunk)] px-3 py-1 text-xs font-medium text-[var(--ink-2)]">

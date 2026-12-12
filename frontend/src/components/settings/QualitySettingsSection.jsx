@@ -12,35 +12,23 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 const MODES = [
-  {
-    value: "off",
-    label: "Off",
-    desc: "No quality surfaces. The Quality module is hidden everywhere.",
-  },
-  {
-    value: "basic",
-    label: "Basic",
-    desc: "Simple pass / fail + notes on a work order. The historical behavior.",
-  },
-  {
-    value: "full",
-    label: "Full",
-    desc: "Plan-driven inspection: characteristics, measurements, defect reasons, photos, and a configurable inspection gate.",
-  },
+  { value: "off", labelKey: "settings.quality.mode.off", descKey: "settings.quality.mode.offDesc" },
+  { value: "basic", labelKey: "settings.quality.mode.basic", descKey: "settings.quality.mode.basicDesc" },
+  { value: "full", labelKey: "settings.quality.mode.full", descKey: "settings.quality.mode.fullDesc" },
 ];
 
-// What the inspection gate does when a PASS is recorded against an incomplete
-// or out-of-spec inspection. Only meaningful in full mode.
 const GATE_ACTIONS = [
-  { value: "off", label: "Off", desc: "Record results; never block. No enforcement." },
-  { value: "warn", label: "Warn", desc: "Flag an incomplete or out-of-spec pass, but allow it." },
-  { value: "block", label: "Block", desc: "Reject the pass unless every characteristic is measured and in spec." },
+  { value: "off", labelKey: "settings.quality.gate.off", descKey: "settings.quality.gate.offDesc" },
+  { value: "warn", labelKey: "settings.quality.gate.warn", descKey: "settings.quality.gate.warnDesc" },
+  { value: "block", labelKey: "settings.quality.gate.block", descKey: "settings.quality.gate.blockDesc" },
 ];
 
 export default function QualitySettingsSection() {
   const toast = useToast();
+  const { t } = useI18n();
   const [mode, setMode] = useState("basic");
   const [gateAction, setGateAction] = useState("warn");
   const [loading, setLoading] = useState(true);
@@ -76,7 +64,7 @@ export default function QualitySettingsSection() {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || `Failed to save ${key}`);
+      throw new Error(err.detail || t("settings.quality.err.saveKey", { key }));
     }
   };
 
@@ -85,7 +73,7 @@ export default function QualitySettingsSection() {
     try {
       await putSetting("quality_mode", mode);
       await putSetting("quality_gate_action", gateAction);
-      toast.success("Quality settings saved");
+      toast.success(t("settings.quality.toast.saved"));
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -95,18 +83,17 @@ export default function QualitySettingsSection() {
 
   if (loading) {
     return (
-      <div className="bg-gray-800 rounded-lg p-6 text-gray-400">
-        Loading quality settings…
+      <div className="bg-gray-800 rounded-lg p-6 text-gray-400" data-zh-skip>
+        {t("settings.quality.loading")}
       </div>
     );
   }
 
   return (
-    <div className="bg-gray-800 rounded-lg p-6">
-      <h2 className="text-xl font-semibold text-white mb-1">Quality (QC)</h2>
+    <div className="bg-gray-800 rounded-lg p-6" data-zh-skip>
+      <h2 className="text-xl font-semibold text-white mb-1">{t("settings.quality.title")}</h2>
       <p className="text-sm text-gray-400 mb-4">
-        Choose how much quality rigor this shop runs. Casual shops can leave it
-        off or basic; regulated shops turn on full inspection.
+        {t("settings.quality.subtitle")}
       </p>
 
       {/* Mode selector — radio cards */}
@@ -129,8 +116,8 @@ export default function QualitySettingsSection() {
               className="mt-1 w-4 h-4 text-blue-600"
             />
             <div>
-              <div className="text-white font-medium">{m.label}</div>
-              <p className="text-sm text-gray-400 mt-0.5">{m.desc}</p>
+              <div className="text-white font-medium">{t(m.labelKey)}</div>
+              <p className="text-sm text-gray-400 mt-0.5">{t(m.descKey)}</p>
             </div>
           </label>
         ))}
@@ -138,10 +125,9 @@ export default function QualitySettingsSection() {
 
       {/* Gate action selector — only meaningful in full mode */}
       <div className={`mt-5 ${mode === "full" ? "" : "opacity-50 pointer-events-none"}`}>
-        <h3 className="text-sm font-medium text-white mb-1">Inspection Gate</h3>
+        <h3 className="text-sm font-medium text-white mb-1">{t("settings.quality.gate.title")}</h3>
         <p className="text-sm text-gray-400 mb-3">
-          What happens when a pass is recorded against an incomplete or
-          out-of-spec inspection. Only applies in Full mode.
+          {t("settings.quality.gate.subtitle")}
         </p>
         <div className="space-y-2">
           {GATE_ACTIONS.map((g) => (
@@ -163,8 +149,8 @@ export default function QualitySettingsSection() {
                 className="mt-0.5 w-4 h-4 text-blue-600"
               />
               <div>
-                <div className="text-white font-medium text-sm">{g.label}</div>
-                <p className="text-xs text-gray-400 mt-0.5">{g.desc}</p>
+                <div className="text-white font-medium text-sm">{t(g.labelKey)}</div>
+                <p className="text-xs text-gray-400 mt-0.5">{t(g.descKey)}</p>
               </div>
             </label>
           ))}
@@ -178,7 +164,7 @@ export default function QualitySettingsSection() {
           disabled={saving}
           className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors"
         >
-          {saving ? "Saving…" : "Save Quality Settings"}
+          {saving ? t("settings.quality.saving") : t("settings.quality.save")}
         </button>
       </div>
     </div>

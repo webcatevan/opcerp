@@ -1,0 +1,126 @@
+# OPCERP 客户 Docker 编排
+# 在 install/docker 目录执行：docker compose up -d
+# 构建上下文指向仓库根目录下的 backend / frontend
+
+name: opcerp
+
+services:
+  db:
+    image: postgres:16
+    container_name: opcerp-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-opcerp}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - opcerp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - opcerp-network
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    container_name: opcerp-migrate
+    command: ["bash", "scripts/docker-migrate.sh"]
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-opcerp}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+      SECRET_KEY: ${SECRET_KEY:?请在 .env 中设置 SECRET_KEY}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DATABASE_URL: postgresql+psycopg://${DB_USER:-postgres}:${DB_PASSWORD}@db:5432/${DB_NAME:-opcerp}
+      FILAOPS_INSTALL_METHOD: docker
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - opcerp-network
+
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    container_name: opcerp-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-opcerp}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SECRET_KEY: ${SECRET_KEY}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      FILAOPS_INSTALL_METHOD: docker
+      ENABLE_PUBLIC_QUOTER: ${ENABLE_PUBLIC_QUOTER:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@example.com}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-OPCERP}
+      SMTP_TLS: ${SMTP_TLS:-true}
+      ADMIN_APPROVAL_EMAIL: ${ADMIN_APPROVAL_EMAIL:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5).read()",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    volumes:
+      - ../../uploads:/app/uploads
+      - opcerp_config:/var/lib/filaops/config
+    networks:
+      - opcerp-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+    container_name: opcerp-frontend
+    ports:
+      - "${HTTP_PORT:-80}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - opcerp-network
+    restart: unless-stopped
+
+volumes:
+  opcerp_pgdata:
+    name: opcerp_pgdata
+  opcerp_config:
+    name: opcerp_config
+
+networks:
+  opcerp-network:
+    name: opcerp-network

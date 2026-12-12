@@ -3,10 +3,12 @@ import { useApi } from "../../hooks/useApi";
 import { useCRUD } from "../../hooks/useCRUD";
 import { useToast } from "../../components/Toast";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function AdminCatalogs() {
   const toast = useToast();
   const api = useApi();
+  const { t } = useI18n();
   const { isPro, loading: flagsLoading } = useFeatureFlags();
 
   const {
@@ -32,7 +34,7 @@ export default function AdminCatalogs() {
   // -- PRO gate --
   if (flagsLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center h-64" data-zh-skip>
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
       </div>
     );
@@ -40,25 +42,23 @@ export default function AdminCatalogs() {
 
   if (!isPro) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" data-zh-skip>
         <div>
-          <h1 className="text-2xl font-bold text-white">Catalogs</h1>
+          <h1 className="text-2xl font-bold text-white">{t("catalogs.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Control which products your B2B customers can see and order
+            {t("catalogs.subtitleGate")}
           </p>
         </div>
         <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-6 text-center">
           <svg className="w-12 h-12 text-blue-400 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
           </svg>
-          <h3 className="text-lg font-semibold text-white mb-2">PRO Feature</h3>
+          <h3 className="text-lg font-semibold text-white mb-2">{t("catalogs.proFeature.title")}</h3>
           <p className="text-gray-400 mb-4">
-            Catalogs let you create curated product collections for different
-            customer groups. Assign products, set price overrides, and control
-            who sees what on the B2B portal.
+            {t("catalogs.proFeature.description")}
           </p>
           <a href="/pricing" className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition-colors">
-            Upgrade to PRO
+            {t("catalogs.proFeature.upgrade")}
           </a>
         </div>
       </div>
@@ -67,7 +67,7 @@ export default function AdminCatalogs() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center h-64" data-zh-skip>
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
       </div>
     );
@@ -75,8 +75,8 @@ export default function AdminCatalogs() {
 
   if (error) {
     return (
-      <div className="space-y-6">
-        <div><h1 className="text-2xl font-bold text-white">Catalogs</h1></div>
+      <div className="space-y-6" data-zh-skip>
+        <div><h1 className="text-2xl font-bold text-white">{t("catalogs.title")}</h1></div>
         <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400">{error}</div>
       </div>
     );
@@ -87,10 +87,10 @@ export default function AdminCatalogs() {
     try {
       if (editingCatalog) {
         await api.patch(`/api/v1/pro/catalogs/${editingCatalog.id}`, formData);
-        toast.success("Catalog updated");
+        toast.success(t("catalogs.toast.updated"));
       } else {
         await api.post("/api/v1/pro/catalogs", formData);
-        toast.success("Catalog created");
+        toast.success(t("catalogs.toast.created"));
       }
       setShowModal(false);
       setEditingCatalog(null);
@@ -103,13 +103,13 @@ export default function AdminCatalogs() {
 
   const handleDelete = async (catalog) => {
     if (catalog.code === "PUBLIC") {
-      toast.error("Cannot delete the default PUBLIC catalog");
+      toast.error(t("catalogs.toast.cannotDeletePublic"));
       return;
     }
-    if (!window.confirm(`Deactivate catalog "${catalog.name}"? This won't delete products.`)) return;
+    if (!window.confirm(t("catalogs.toast.confirmDeactivate", { name: catalog.name }))) return;
     try {
       await api.del(`/api/v1/pro/catalogs/${catalog.id}`);
-      toast.success("Catalog deactivated");
+      toast.success(t("catalogs.toast.deactivated"));
       await refresh();
     } catch (err) {
       toast.error(err.message);
@@ -117,13 +117,13 @@ export default function AdminCatalogs() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Catalogs</h1>
+          <h1 className="text-2xl font-bold text-white">{t("catalogs.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Product collections for B2B portal customers
+            {t("catalogs.subtitle")}
           </p>
         </div>
         <button
@@ -133,7 +133,7 @@ export default function AdminCatalogs() {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          Add Catalog
+          {t("catalogs.add")}
         </button>
       </div>
 
@@ -144,10 +144,7 @@ export default function AdminCatalogs() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <p className="text-blue-400 text-sm">
-            <strong>Public</strong> catalogs are visible to all portal users.
-            <strong> Private</strong> catalogs are only visible to assigned customers.
-            Products in the <strong>default</strong> catalog are automatically included
-            for new items. Catalogs sync to the hosted portal every 15 minutes.
+            {t("catalogs.infoBanner")}
           </p>
         </div>
       </div>
@@ -155,7 +152,7 @@ export default function AdminCatalogs() {
       {/* Catalogs Grid */}
       {catalogs.length === 0 ? (
         <div className="bg-gray-900 rounded-lg border border-gray-800 p-8 text-center text-gray-500">
-          No catalogs yet. Click "Add Catalog" to create your first product collection.
+          {t("catalogs.empty")}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -174,17 +171,17 @@ export default function AdminCatalogs() {
                 <div className="flex gap-1">
                   {catalog.is_public && (
                     <span className="px-2 py-0.5 rounded text-xs font-medium bg-green-500/20 text-green-400">
-                      Public
+                      {t("catalogs.badge.public")}
                     </span>
                   )}
                   {catalog.is_default && (
                     <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-500/20 text-blue-400">
-                      Default
+                      {t("catalogs.badge.default")}
                     </span>
                   )}
                   {!catalog.active && (
                     <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-500/20 text-gray-400">
-                      Inactive
+                      {t("catalogs.badge.inactive")}
                     </span>
                   )}
                 </div>
@@ -199,13 +196,13 @@ export default function AdminCatalogs() {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                   </svg>
-                  {catalog.product_count} products
+                  {t("catalogs.card.products", { count: catalog.product_count })}
                 </span>
                 <span className="flex items-center gap-1">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
-                  {catalog.customer_count} customers
+                  {t("catalogs.card.customers", { count: catalog.customer_count })}
                 </span>
               </div>
 
@@ -214,12 +211,12 @@ export default function AdminCatalogs() {
                   onClick={() => setDetailCatalog(catalog)}
                   className="flex-1 text-center text-sm text-blue-400 hover:text-blue-300 py-1 rounded hover:bg-gray-800 transition-colors"
                 >
-                  Manage
+                  {t("catalogs.action.manage")}
                 </button>
                 <button
                   onClick={() => { setEditingCatalog(catalog); setShowModal(true); }}
                   className="text-gray-400 hover:text-white p-1"
-                  title="Edit"
+                  title={t("catalogs.action.edit")}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -229,7 +226,7 @@ export default function AdminCatalogs() {
                   <button
                     onClick={() => handleDelete(catalog)}
                     className="text-gray-400 hover:text-red-400 p-1"
-                    title="Deactivate"
+                    title={t("catalogs.action.deactivate")}
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
@@ -266,6 +263,7 @@ export default function AdminCatalogs() {
 // -- Catalog Create/Edit Modal --
 
 function CatalogModal({ catalog, onSave, onClose }) {
+  const { t } = useI18n();
   const firstInputRef = useRef(null);
   const [formData, setFormData] = useState({
     code: catalog?.code || "",
@@ -288,8 +286,8 @@ function CatalogModal({ catalog, onSave, onClose }) {
 
   const validate = () => {
     const newErrors = {};
-    if (!formData.code.trim()) newErrors.code = "Code is required";
-    if (!formData.name.trim()) newErrors.name = "Name is required";
+    if (!formData.code.trim()) newErrors.code = t("catalogs.modal.codeRequired");
+    if (!formData.name.trim()) newErrors.name = t("catalogs.modal.nameRequired");
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -310,14 +308,14 @@ function CatalogModal({ catalog, onSave, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={(e) => e.target === e.currentTarget && onClose()} data-zh-skip>
       <div className="bg-gray-900 rounded-lg border border-gray-800 w-full max-w-md mx-4 p-6" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <h2 className="text-xl font-bold text-white mb-4">
-          {catalog ? "Edit Catalog" : "Create Catalog"}
+          {catalog ? t("catalogs.modal.editTitle") : t("catalogs.modal.createTitle")}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-400 mb-1">Code *</label>
+            <label className="block text-sm font-medium text-gray-400 mb-1">{t("catalogs.modal.code")}</label>
             <input
               ref={firstInputRef}
               type="text"
@@ -329,7 +327,7 @@ function CatalogModal({ catalog, onSave, onClose }) {
               className={`w-full bg-gray-800 border rounded-lg px-3 py-2 text-white focus:outline-none ${
                 errors.code ? "border-red-500" : "border-gray-700 focus:border-blue-500"
               }`}
-              placeholder="e.g., WHOLESALE"
+              placeholder={t("catalogs.modal.codePlaceholder")}
               maxLength={50}
               disabled={!!catalog || isSubmitting}
             />
@@ -337,7 +335,7 @@ function CatalogModal({ catalog, onSave, onClose }) {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-400 mb-1">Name *</label>
+            <label className="block text-sm font-medium text-gray-400 mb-1">{t("catalogs.modal.name")}</label>
             <input
               type="text"
               value={formData.name}
@@ -348,7 +346,7 @@ function CatalogModal({ catalog, onSave, onClose }) {
               className={`w-full bg-gray-800 border rounded-lg px-3 py-2 text-white focus:outline-none ${
                 errors.name ? "border-red-500" : "border-gray-700 focus:border-blue-500"
               }`}
-              placeholder="e.g., Wholesale Collection"
+              placeholder={t("catalogs.modal.namePlaceholder")}
               maxLength={100}
               disabled={isSubmitting}
             />
@@ -356,13 +354,13 @@ function CatalogModal({ catalog, onSave, onClose }) {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-400 mb-1">Description</label>
+            <label className="block text-sm font-medium text-gray-400 mb-1">{t("catalogs.modal.description")}</label>
             <textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 h-20 resize-none"
               disabled={isSubmitting}
-              placeholder="What this catalog is for"
+              placeholder={t("catalogs.modal.descriptionPlaceholder")}
             />
           </div>
 
@@ -376,7 +374,7 @@ function CatalogModal({ catalog, onSave, onClose }) {
                 className="rounded border-gray-700 bg-gray-800 text-blue-600 focus:ring-blue-500"
                 disabled={isSubmitting}
               />
-              <label htmlFor="is_public" className="text-sm text-gray-400">Public</label>
+              <label htmlFor="is_public" className="text-sm text-gray-400">{t("catalogs.modal.public")}</label>
             </div>
             <div className="flex items-center gap-2">
               <input
@@ -387,12 +385,12 @@ function CatalogModal({ catalog, onSave, onClose }) {
                 className="rounded border-gray-700 bg-gray-800 text-blue-600 focus:ring-blue-500"
                 disabled={isSubmitting}
               />
-              <label htmlFor="is_default" className="text-sm text-gray-400">Default</label>
+              <label htmlFor="is_default" className="text-sm text-gray-400">{t("catalogs.modal.default")}</label>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-400 mb-1">Sort Order</label>
+            <label className="block text-sm font-medium text-gray-400 mb-1">{t("catalogs.modal.sortOrder")}</label>
             <input
               type="number"
               value={formData.sort_order}
@@ -413,14 +411,18 @@ function CatalogModal({ catalog, onSave, onClose }) {
                 className="rounded border-gray-700 bg-gray-800 text-blue-600 focus:ring-blue-500"
                 disabled={isSubmitting}
               />
-              <label htmlFor="active" className="text-sm text-gray-400">Active</label>
+              <label htmlFor="active" className="text-sm text-gray-400">{t("catalogs.modal.active")}</label>
             </div>
           )}
 
           <div className="flex justify-end gap-3 pt-4">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-gray-400 hover:text-white transition-colors" disabled={isSubmitting}>Cancel</button>
+            <button type="button" onClick={onClose} className="px-4 py-2 text-gray-400 hover:text-white transition-colors" disabled={isSubmitting}>{t("catalogs.modal.cancel")}</button>
             <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-50" disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : catalog ? "Save Changes" : "Create Catalog"}
+              {isSubmitting
+                ? t("catalogs.modal.saving")
+                : catalog
+                  ? t("catalogs.modal.saveChanges")
+                  : t("catalogs.modal.create")}
             </button>
           </div>
         </form>
@@ -435,6 +437,7 @@ function CatalogModal({ catalog, onSave, onClose }) {
 function CatalogDetailPanel({ catalogId, onClose }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("products");
@@ -446,11 +449,11 @@ function CatalogDetailPanel({ catalogId, onClose }) {
       const data = await api.get(`/api/v1/pro/catalogs/${catalogId}`);
       setCatalog(data);
     } catch (err) {
-      toast.error("Failed to load catalog details");
+      toast.error(t("catalogs.toast.loadDetailFailed"));
     } finally {
       setLoading(false);
     }
-  }, [api, catalogId, toast]);
+  }, [api, catalogId, toast, t]);
 
   useEffect(() => { fetchCatalog(); }, [fetchCatalog]);
 
@@ -464,7 +467,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
   const handleRemoveProduct = async (productId) => {
     try {
       await api.del(`/api/v1/pro/catalogs/${catalogId}/products/${productId}`);
-      toast.success("Product removed from catalog");
+      toast.success(t("catalogs.toast.productRemoved"));
       fetchCatalog();
     } catch (err) {
       toast.error(err.message);
@@ -476,7 +479,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
       const result = await api.post(`/api/v1/pro/catalogs/${catalogId}/products/bulk`, {
         product_ids: productIds,
       });
-      toast.success(`Added ${result.added} products (${result.skipped} already in catalog)`);
+      toast.success(t("catalogs.toast.productsAdded", { added: result.added, skipped: result.skipped }));
       setShowAddProducts(false);
       fetchCatalog();
     } catch (err) {
@@ -488,7 +491,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
   const handleRemoveCustomer = async (customerId) => {
     try {
       await api.del(`/api/v1/pro/catalogs/${catalogId}/customers/${customerId}`);
-      toast.success("Customer removed from catalog");
+      toast.success(t("catalogs.toast.customerRemoved"));
       fetchCatalog();
     } catch (err) {
       toast.error(err.message);
@@ -500,7 +503,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
       const result = await api.post(`/api/v1/pro/catalogs/${catalogId}/customers/bulk`, {
         customer_ids: customerIds,
       });
-      toast.success(`Added ${result.added} customers (${result.skipped} already assigned)`);
+      toast.success(t("catalogs.toast.customersAdded", { added: result.added, skipped: result.skipped }));
       setShowAddCustomers(false);
       fetchCatalog();
     } catch (err) {
@@ -510,7 +513,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
 
   if (loading) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" data-zh-skip>
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
       </div>
     );
@@ -519,7 +522,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
   if (!catalog) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50" onClick={(e) => e.target === e.currentTarget && onClose()} data-zh-skip>
       <div className="bg-gray-900 rounded-t-lg sm:rounded-lg border border-gray-800 w-full max-w-3xl mx-0 sm:mx-4 max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-800">
@@ -547,8 +550,8 @@ function CatalogDetailPanel({ catalogId, onClose }) {
               }`}
             >
               {tab === "products"
-                ? `Products (${catalog.products?.length || 0})`
-                : `Customers (${catalog.customers?.length || 0})`}
+                ? t("catalogs.detail.productsTab", { count: catalog.products?.length || 0 })
+                : t("catalogs.detail.customersTab", { count: catalog.customers?.length || 0 })}
             </button>
           ))}
         </div>
@@ -565,24 +568,24 @@ function CatalogDetailPanel({ catalogId, onClose }) {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
-                  Add Products
+                  {t("catalogs.detail.addProducts")}
                 </button>
               </div>
 
               {catalog.products?.length === 0 ? (
                 <p className="text-gray-500 text-sm text-center py-6">
-                  No products in this catalog. Click "Add Products" to get started.
+                  {t("catalogs.detail.noProducts")}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead className="bg-gray-800/50">
                       <tr>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">SKU</th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">Name</th>
-                        <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">Base Price</th>
-                        <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">Override</th>
-                        <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">Effective</th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">{t("catalogs.detail.col.sku")}</th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">{t("catalogs.detail.col.name")}</th>
+                        <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">{t("catalogs.detail.col.basePrice")}</th>
+                        <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">{t("catalogs.detail.col.override")}</th>
+                        <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">{t("catalogs.detail.col.effective")}</th>
                         <th className="px-3 py-2 w-10"></th>
                       </tr>
                     </thead>
@@ -608,7 +611,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
                             <button
                               onClick={() => handleRemoveProduct(p.product_id)}
                               className="text-gray-500 hover:text-red-400 p-1"
-                              title="Remove"
+                              title={t("catalogs.action.remove")}
                             >
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -634,13 +637,15 @@ function CatalogDetailPanel({ catalogId, onClose }) {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
-                  Add Customers
+                  {t("catalogs.detail.addCustomers")}
                 </button>
               </div>
 
               {catalog.customers?.length === 0 ? (
                 <p className="text-gray-500 text-sm text-center py-6">
-                  No customers assigned. {catalog.is_public ? "This is a public catalog — all portal users can see it." : "Add customers to give them access."}
+                  {catalog.is_public
+                    ? t("catalogs.detail.noCustomersPublic")
+                    : t("catalogs.detail.noCustomersPrivate")}
                 </p>
               ) : (
                 <div className="space-y-1">
@@ -653,7 +658,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
                       <button
                         onClick={() => handleRemoveCustomer(c.customer_id)}
                         className="text-gray-500 hover:text-red-400 p-1"
-                        title="Remove"
+                        title={t("catalogs.action.remove")}
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -694,6 +699,7 @@ function CatalogDetailPanel({ catalogId, onClose }) {
 
 function ProductPicker({ catalogProducts, onAdd, onClose }) {
   const api = useApi();
+  const { t } = useI18n();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -734,11 +740,11 @@ function ProductPicker({ catalogProducts, onAdd, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={(e) => e.target === e.currentTarget && onClose()} data-zh-skip>
       <div className="bg-gray-900 rounded-lg border border-gray-800 w-full max-w-lg mx-4 max-h-[70vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="p-4 border-b border-gray-800">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-bold text-white">Add Products</h3>
+            <h3 className="text-lg font-bold text-white">{t("catalogs.picker.productsTitle")}</h3>
             <button onClick={onClose} className="text-gray-400 hover:text-white p-1">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -749,7 +755,7 @@ function ProductPicker({ catalogProducts, onAdd, onClose }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name or SKU..."
+            placeholder={t("catalogs.picker.searchProducts")}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
             autoFocus
           />
@@ -762,12 +768,14 @@ function ProductPicker({ catalogProducts, onAdd, onClose }) {
             </div>
           ) : filtered.length === 0 ? (
             <p className="text-gray-500 text-sm text-center py-4">
-              {search ? "No matching products" : "All products are already in this catalog"}
+              {search
+                ? t("catalogs.picker.noMatchingProducts")
+                : t("catalogs.picker.allProductsInCatalog")}
             </p>
           ) : (
             <>
               <button onClick={selectAll} className="text-xs text-blue-400 hover:text-blue-300 mb-2">
-                Select all ({filtered.length})
+                {t("catalogs.picker.selectAll", { count: filtered.length })}
               </button>
               <div className="space-y-1">
                 {filtered.map((p) => (
@@ -798,15 +806,17 @@ function ProductPicker({ catalogProducts, onAdd, onClose }) {
         </div>
 
         <div className="p-4 border-t border-gray-800 flex justify-between items-center">
-          <span className="text-gray-400 text-sm">{selected.size} selected</span>
+          <span className="text-gray-400 text-sm">{t("catalogs.picker.selected", { count: selected.size })}</span>
           <div className="flex gap-2">
-            <button onClick={onClose} className="px-3 py-1.5 text-gray-400 hover:text-white text-sm transition-colors">Cancel</button>
+            <button onClick={onClose} className="px-3 py-1.5 text-gray-400 hover:text-white text-sm transition-colors">{t("catalogs.picker.cancel")}</button>
             <button
               onClick={() => onAdd([...selected])}
               disabled={selected.size === 0}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm transition-colors disabled:opacity-50"
             >
-              Add {selected.size > 0 ? `(${selected.size})` : ""}
+              {selected.size > 0
+                ? t("catalogs.picker.addCount", { count: selected.size })
+                : t("catalogs.picker.add")}
             </button>
           </div>
         </div>
@@ -820,6 +830,7 @@ function ProductPicker({ catalogProducts, onAdd, onClose }) {
 
 function CustomerPicker({ catalogCustomers, onAdd, onClose }) {
   const api = useApi();
+  const { t } = useI18n();
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -856,11 +867,11 @@ function CustomerPicker({ catalogCustomers, onAdd, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={(e) => e.target === e.currentTarget && onClose()} data-zh-skip>
       <div className="bg-gray-900 rounded-lg border border-gray-800 w-full max-w-lg mx-4 max-h-[70vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="p-4 border-b border-gray-800">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-bold text-white">Add Customers</h3>
+            <h3 className="text-lg font-bold text-white">{t("catalogs.picker.customersTitle")}</h3>
             <button onClick={onClose} className="text-gray-400 hover:text-white p-1">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -871,7 +882,7 @@ function CustomerPicker({ catalogCustomers, onAdd, onClose }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, company, or email..."
+            placeholder={t("catalogs.picker.searchCustomers")}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
             autoFocus
           />
@@ -884,7 +895,9 @@ function CustomerPicker({ catalogCustomers, onAdd, onClose }) {
             </div>
           ) : filtered.length === 0 ? (
             <p className="text-gray-500 text-sm text-center py-4">
-              {search ? "No matching customers" : "All customers are already assigned"}
+              {search
+                ? t("catalogs.picker.noMatchingCustomers")
+                : t("catalogs.picker.allCustomersAssigned")}
             </p>
           ) : (
             <div className="space-y-1">
@@ -912,15 +925,17 @@ function CustomerPicker({ catalogCustomers, onAdd, onClose }) {
         </div>
 
         <div className="p-4 border-t border-gray-800 flex justify-between items-center">
-          <span className="text-gray-400 text-sm">{selected.size} selected</span>
+          <span className="text-gray-400 text-sm">{t("catalogs.picker.selected", { count: selected.size })}</span>
           <div className="flex gap-2">
-            <button onClick={onClose} className="px-3 py-1.5 text-gray-400 hover:text-white text-sm transition-colors">Cancel</button>
+            <button onClick={onClose} className="px-3 py-1.5 text-gray-400 hover:text-white text-sm transition-colors">{t("catalogs.picker.cancel")}</button>
             <button
               onClick={() => onAdd([...selected])}
               disabled={selected.size === 0}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm transition-colors disabled:opacity-50"
             >
-              Add {selected.size > 0 ? `(${selected.size})` : ""}
+              {selected.size > 0
+                ? t("catalogs.picker.addCount", { count: selected.size })
+                : t("catalogs.picker.add")}
             </button>
           </div>
         </div>

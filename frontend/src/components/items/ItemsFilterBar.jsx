@@ -1,15 +1,16 @@
 import StatCard from "../StatCard";
 import { ACTIVE_FILTER_OPTIONS } from "../../hooks/useItemsActiveFilter";
+import { useI18n } from "../../hooks/useI18n";
 
 // Item type options used in the filter dropdown
 const ITEM_TYPES = [
-  { value: "finished_good", label: "Finished Good", color: "blue" },
-  { value: "component", label: "Component", color: "purple" },
-  { value: "material", label: "Material", color: "orange" },
-  { value: "filament", label: "Filament (Legacy)", color: "orange" },
-  { value: "packaging", label: "Packaging", color: "teal" },
-  { value: "supply", label: "Supply", color: "yellow" },
-  { value: "service", label: "Service", color: "green" },
+  { value: "finished_good", labelKey: "items.type.finished_good", color: "blue" },
+  { value: "component", labelKey: "items.type.component", color: "purple" },
+  { value: "material", labelKey: "items.type.material", color: "orange" },
+  { value: "filament", labelKey: "items.type.filamentLegacy", color: "orange" },
+  { value: "packaging", labelKey: "items.type.packaging", color: "teal" },
+  { value: "supply", labelKey: "items.type.supply", color: "yellow" },
+  { value: "service", labelKey: "items.type.service", color: "green" },
 ];
 
 /**
@@ -25,6 +26,8 @@ export default function ItemsFilterBar({
   onQuickFilterChange,
   stats,
 }) {
+  const { t } = useI18n();
+
   function handleStatClick(filterKey) {
     if (filterKey === "all") {
       onQuickFilterChange(quickFilter === "all" ? null : "all");
@@ -43,13 +46,13 @@ export default function ItemsFilterBar({
   }
 
   return (
-    <>
+    <div className="space-y-6" data-zh-skip>
       {/* Filters */}
       <div className="flex gap-4 bg-gray-900 border border-gray-800 rounded-xl p-4">
         <div className="flex-1">
           <input
             type="text"
-            placeholder="Search by SKU, name, or UPC..."
+            placeholder={t("items.filter.searchPlaceholder")}
             value={filters.search}
             onChange={(e) =>
               onFiltersChange({ ...filters, search: e.target.value })
@@ -65,22 +68,22 @@ export default function ItemsFilterBar({
           }}
           className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
         >
-          <option value="all">All Types</option>
+          <option value="all">{t("items.filter.allTypes")}</option>
           {ITEM_TYPES.map((type) => (
             <option key={type.value} value={type.value}>
-              {type.label}
+              {t(type.labelKey)}
             </option>
           ))}
         </select>
         <select
           value={activeFilter}
           onChange={(e) => onActiveFilterChange(e.target.value)}
-          aria-label="Status"
+          aria-label={t("items.filter.statusAria")}
           className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
         >
           {ACTIVE_FILTER_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.labelKey)}
             </option>
           ))}
         </select>
@@ -93,7 +96,7 @@ export default function ItemsFilterBar({
             }
             className="rounded"
           />
-          Show variants
+          {t("items.filter.showVariants")}
         </label>
       </div>
 
@@ -101,7 +104,7 @@ export default function ItemsFilterBar({
       <div className="grid grid-cols-6 gap-4">
         <StatCard
           variant="simple"
-          title="Total Items"
+          title={t("items.stats.total")}
           value={stats.total}
           color="neutral"
           onClick={() => handleStatClick("all")}
@@ -109,7 +112,7 @@ export default function ItemsFilterBar({
         />
         <StatCard
           variant="simple"
-          title="Finished Goods"
+          title={t("items.stats.finishedGoods")}
           value={stats.finishedGoods}
           color="primary"
           onClick={() => handleStatClick("finished_good")}
@@ -117,7 +120,7 @@ export default function ItemsFilterBar({
         />
         <StatCard
           variant="simple"
-          title="Components"
+          title={t("items.stats.components")}
           value={stats.components}
           color="secondary"
           onClick={() => handleStatClick("component")}
@@ -125,7 +128,7 @@ export default function ItemsFilterBar({
         />
         <StatCard
           variant="simple"
-          title="Materials"
+          title={t("items.stats.materials")}
           value={stats.materials}
           color="primary"
           onClick={() => handleStatClick("material")}
@@ -133,7 +136,7 @@ export default function ItemsFilterBar({
         />
         <StatCard
           variant="simple"
-          title="Supplies"
+          title={t("items.stats.supplies")}
           value={stats.supplies}
           color="warning"
           onClick={() => handleStatClick("supply")}
@@ -141,13 +144,13 @@ export default function ItemsFilterBar({
         />
         <StatCard
           variant="simple"
-          title="Needs Reorder"
+          title={t("items.stats.needsReorder")}
           value={stats.needsReorder}
           color="danger"
           onClick={() => handleStatClick("needs_reorder")}
           active={quickFilter === "needs_reorder"}
         />
       </div>
-    </>
+    </div>
   );
 }

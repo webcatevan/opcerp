@@ -2,6 +2,7 @@ import { statusColors } from "./constants";
 import EmptyState from "../EmptyState";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
 import { useLocale } from "../../contexts/LocaleContext";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function PurchaseOrdersTab({
   filteredOrders,
@@ -15,6 +16,7 @@ export default function PurchaseOrdersTab({
   onDeletePO,
   onCancelPO,
 }) {
+  const { t } = useI18n();
   const formatCurrency = useFormatCurrency();
   const { locale } = useLocale();
   const formatDate = (value) =>
@@ -25,36 +27,36 @@ export default function PurchaseOrdersTab({
       : "-";
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+    <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden" data-zh-skip>
       <table className="w-full">
         <thead className="bg-gray-800/50">
           <tr>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              PO #
+              {t("purchasing.po.col.number")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Vendor
+              {t("purchasing.po.col.vendor")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Status
+              {t("purchasing.po.col.status")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Order Date
+              {t("purchasing.po.col.orderDate")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Expected
+              {t("purchasing.po.col.expected")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Received
+              {t("purchasing.po.col.received")}
             </th>
             <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Total
+              {t("purchasing.po.col.total")}
             </th>
             <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Lines
+              {t("purchasing.po.col.lines")}
             </th>
             <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Actions
+              {t("purchasing.po.col.actions")}
             </th>
           </tr>
         </thead>
@@ -74,7 +76,9 @@ export default function PurchaseOrdersTab({
                     statusColors[po.status]
                   }`}
                 >
-                  {po.status}
+                  {["draft","ordered","shipped","received","closed","cancelled"].includes(po.status)
+                    ? t(`purchasing.status.${po.status}`)
+                    : po.status}
                 </span>
               </td>
               <td className="py-3 px-4 text-gray-400">
@@ -97,14 +101,14 @@ export default function PurchaseOrdersTab({
                   onClick={() => onViewPO(po.id)}
                   className="text-blue-400 hover:text-blue-300 text-sm"
                 >
-                  View
+                  {t("purchasing.po.action.view")}
                 </button>
                 {po.status === "draft" && (
                   <button
                     onClick={() => onStatusChange(po.id, "ordered")}
                     className="text-green-400 hover:text-green-300 text-sm"
                   >
-                    Order
+                    {t("purchasing.po.action.order")}
                   </button>
                 )}
                 {(po.status === "ordered" || po.status === "shipped") && (
@@ -112,7 +116,7 @@ export default function PurchaseOrdersTab({
                     onClick={() => onReceivePO(po.id)}
                     className="text-purple-400 hover:text-purple-300 text-sm"
                   >
-                    Receive
+                    {t("purchasing.po.action.receive")}
                   </button>
                 )}
                 {po.status === "draft" && (
@@ -120,7 +124,7 @@ export default function PurchaseOrdersTab({
                     onClick={() => onDeletePO(po.id, po.po_number)}
                     className="text-red-400 hover:text-red-300 text-sm"
                   >
-                    Delete
+                    {t("purchasing.po.action.delete")}
                   </button>
                 )}
                 {!["draft", "closed", "cancelled"].includes(po.status) && (
@@ -128,7 +132,7 @@ export default function PurchaseOrdersTab({
                     onClick={() => onCancelPO(po.id, po.po_number)}
                     className="text-orange-400 hover:text-orange-300 text-sm"
                   >
-                    Cancel
+                    {t("purchasing.po.action.cancel")}
                   </button>
                 )}
               </td>
@@ -140,15 +144,15 @@ export default function PurchaseOrdersTab({
                 {hasActiveFilters ? (
                   <EmptyState
                     icon="filter"
-                    title="No purchase orders match your filters"
+                    title={t("purchasing.po.empty.filtered")}
                     onClearFilters={onClearFilters}
                   />
                 ) : (
                   <EmptyState
                     icon="inventory"
-                    title="No purchase orders yet"
-                    description="Create a purchase order to restock your materials."
-                    actionLabel="Create PO"
+                    title={t("purchasing.po.empty.title")}
+                    description={t("purchasing.po.empty.description")}
+                    actionLabel={t("purchasing.po.empty.action")}
                     onAction={onCreatePO}
                   />
                 )}

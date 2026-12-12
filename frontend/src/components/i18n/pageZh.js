@@ -32,6 +32,18 @@ const EXACT = {
   "operations running": "道工序进行中",
   "overdue": "笔逾期",
   "running": "运行中",
+  "Running": "运行中",
+  "Idle": "空闲",
+  "Offline": "离线",
+  "Available": "可用",
+  "Under maintenance": "维护中",
+  "Maint": "维保",
+  "Maintenance due within 7 days": "7 天内需维保",
+  "Unassigned": "未分配",
+  "Auto-refreshes every 60s": "每 60 秒自动刷新",
+  "Error Loading Data": "数据加载失败",
+  "Try Again": "重试",
+  "Operation assigned — queue updated": "工序已分配，队列已更新",
   "Create Account & Continue": "创建账号并继续",
   "Create your admin account to get started": "创建管理员账号以开始使用",
   "Your Name": "你的姓名",
@@ -49,7 +61,70 @@ const EXACT = {
   "Inventory Locations": "库位",
   "Work Centers & Routings": "工作中心与工艺路线",
   "Advanced Analytics": "高级分析",
+  "Analytics": "分析",
   "Analytics Dashboard": "分析看板",
+  "KPIs and trends for your print farm": "打印农场的关键指标与趋势",
+  "← Command Center": "← 工作台",
+  // AdminDashboard (+ SalesChart / ProductionPipeline)
+  "Error loading dashboard": "仪表盘加载失败",
+  "View all →": "查看全部 →",
+  "View all Sales": "查看全部销售",
+  "View all Inventory": "查看全部库存",
+  "View all Production": "查看全部生产",
+  "View all Orders": "查看全部订单",
+  "View all Purchases": "查看全部采购",
+  "Pending Quotes": "待处理报价",
+  "Awaiting review": "待审核",
+  "Orders in Progress": "进行中的订单",
+  "Ready to Ship": "待发货",
+  "Revenue (30 Days)": "近 30 天收入",
+  "Accounts Receivable": "应收账款",
+  "No overdue invoices": "无逾期发票",
+  "Low Stock Items": "低库存物料",
+  "Below reorder point or MRP shortage": "低于再订货点或 MRP 短缺",
+  "Active BOMs": "启用中的物料清单",
+  "Orders Needing Materials": "缺料订单",
+  "For MRP planning": "用于 MRP 计划",
+  "Production Pipeline": "生产管道",
+  "No active production orders": "暂无进行中的生产订单",
+  "Work Orders In Progress": "进行中的工单",
+  "Completed Today": "今日完工",
+  "Units finished": "已完工数量",
+  "Recent Orders": "最近订单",
+  "No recent orders": "暂无最近订单",
+  "Pending Purchases": "待处理采购",
+  "No pending purchase orders": "暂无待处理采购单",
+  "No vendor": "无供应商",
+  "Daily Orders": "每日订单",
+  "Cumulative Orders": "累计订单额",
+  "Cumulative Payments": "累计收款",
+  "collected": "已收款",
+  "outstanding": "未收清",
+  "No data for this period": "该期间暂无数据",
+  "Orders:": "订单：",
+  "Day Sales:": "当日销售：",
+  "Day Payments:": "当日收款：",
+  "Total Orders:": "累计订单额：",
+  "Total Paid:": "累计已收：",
+  "Outstanding:": "未收清：",
+  "Draft": "草稿",
+  "Released": "已下达",
+  "Scheduled": "已排程",
+  "In Progress": "进行中",
+  "Complete": "已完成",
+  "Ordered": "已下单",
+  "Week": "本周",
+  "Month": "本月",
+  "Quarter": "本季",
+  "Year": "本年",
+  "All": "全部",
+  "Order": "订单",
+  "Product": "产品",
+  "Status": "状态",
+  "Total": "合计",
+  "Sales": "销售",
+  "Inventory": "库存",
+  "Production": "生产",
   "License & PRO Activation": "许可证与专业版激活",
   "Import Material Inventory": "导入物料库存",
   "Import Orders": "导入订单",
@@ -914,8 +989,39 @@ function translateCore(text) {
   if (match) return `${match[1]} 道工序进行中`;
   match = text.match(/^(\d+)\s+overdue$/i);
   if (match) return `${match[1]} 笔逾期`;
-  match = text.match(/^(\d+)\s*\/\s*(\d+)\s+running$/i);
-  if (match) return `${match[1]}/${match[2]} 运行中`;
+  match = text.match(/^(\d+)\s+confirmed,\s+(\d+)\s+in production$/i);
+  if (match) return `${match[1]} 已确认，${match[2]} 生产中`;
+  match = text.match(/^(\d+)\s+orders$/i);
+  if (match) return `${match[1]} 笔订单`;
+  match = text.match(/^(\d+)\s+need review$/i);
+  if (match) return `${match[1]} 项待复核`;
+  match = text.match(/^(\d+)\s+ready to start$/i);
+  if (match) return `${match[1]} 可开工`;
+  match = text.match(/^(\d+)\s+items$/i);
+  if (match) return `${match[1]} 项`;
+  match = text.match(/^(Draft|Released|Scheduled|In Progress|Complete):\s*(\d+)$/i);
+  if (match) {
+    const label = {
+      draft: "草稿",
+      released: "已下达",
+      scheduled: "已排程",
+      "in progress": "进行中",
+      complete: "已完成",
+    }[match[1].toLowerCase()] || match[1];
+    return `${label}：${match[2]}`;
+  }
+  match = text.match(/^Due:\s*(.+)$/i);
+  if (match) return `到期：${match[1]}`;
+  match = text.match(/^\(?\s*(\d+)\s*\/\s*(\d+)\s+running\s*\)?$/i);
+  if (match) {
+    const wrapped = /^\(/.test(text.trim());
+    const body = `${match[1]}/${match[2]} 运行中`;
+    return wrapped ? `(${body})` : body;
+  }
+  match = text.match(/^(\d+)\s+ops waiting$/i);
+  if (match) return `${match[1]} 道工序等待中`;
+  match = text.match(/^Op\s+(\d+)$/i);
+  if (match) return `工序 ${match[1]}`;
   match = text.match(/^Recosted\s+(\d+)\s+items$/i);
   if (match) return `已重新核算 ${match[1]} 项`;
   match = text.match(/^\.\.\.and\s+(\d+)\s+more$/i);

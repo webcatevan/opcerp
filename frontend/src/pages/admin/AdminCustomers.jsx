@@ -4,6 +4,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useCRUD } from "../../hooks/useCRUD";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 import StatCard from "../../components/StatCard";
 import EmptyState from "../../components/EmptyState";
 import { STATUS_OPTIONS, getStatusStyle, PAYMENT_TERMS_LABELS } from "../../components/customers/constants";
@@ -11,8 +12,15 @@ import CustomerModal from "../../components/customers/CustomerModal";
 import CustomerDetailsModal from "../../components/customers/CustomerDetailsModal";
 import ImportCSVModal from "../../components/customers/ImportCSVModal";
 
+const STATUS_LABEL_KEYS = {
+  active: "customers.status.active",
+  inactive: "customers.status.inactive",
+  suspended: "customers.status.suspended",
+};
+
 export default function AdminCustomers() {
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
@@ -93,6 +101,11 @@ export default function AdminCustomers() {
     ),
   };
 
+  const statusLabel = (value) => {
+    const key = STATUS_LABEL_KEYS[value];
+    return key ? t(key) : value;
+  };
+
   // Save customer
   const handleSaveCustomer = async (customerData) => {
     try {
@@ -119,7 +132,9 @@ export default function AdminCustomers() {
         return;
       }
 
-      toast.success(editingCustomer ? "Customer updated" : "Customer created");
+      toast.success(
+        editingCustomer ? t("customers.toast.updated") : t("customers.toast.created"),
+      );
       setShowCustomerModal(false);
       setEditingCustomer(null);
       refresh();
@@ -150,14 +165,12 @@ export default function AdminCustomers() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Customers</h1>
-          <p className="text-gray-400 mt-1">
-            Manage customer accounts and view order history
-          </p>
+          <h1 className="text-2xl font-bold text-white">{t("customers.title")}</h1>
+          <p className="text-gray-400 mt-1">{t("customers.subtitle")}</p>
         </div>
         <div className="flex gap-3">
           <button
@@ -167,7 +180,7 @@ export default function AdminCustomers() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
-            Import CSV
+            {t("customers.importCsv")}
           </button>
           <button
             onClick={() => {
@@ -176,31 +189,31 @@ export default function AdminCustomers() {
             }}
             className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-500 hover:to-purple-500"
           >
-            + Add Customer
+            {t("customers.add")}
           </button>
         </div>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
-        <StatCard variant="simple" title="Total Customers" value={stats.total} color="neutral" />
-        <StatCard variant="simple" title="Active" value={stats.active} color="success" />
-        <StatCard variant="simple" title="With Orders" value={stats.withOrders} color="secondary" />
+        <StatCard variant="simple" title={t("customers.stats.total")} value={stats.total} color="neutral" />
+        <StatCard variant="simple" title={t("customers.stats.active")} value={stats.active} color="success" />
+        <StatCard variant="simple" title={t("customers.stats.withOrders")} value={stats.withOrders} color="secondary" />
         <StatCard
           variant="simple"
-          title="Booked Orders"
+          title={t("customers.stats.booked")}
           value={formatCurrency(stats.bookedOrders)}
           color="primary"
         />
         <StatCard
           variant="simple"
-          title="Paid Cash"
+          title={t("customers.stats.paid")}
           value={formatCurrency(stats.paidCash)}
           color="success"
         />
         <StatCard
           variant="simple"
-          title="Outstanding"
+          title={t("customers.stats.outstanding")}
           value={formatCurrency(stats.outstanding)}
           color="warning"
         />
@@ -211,7 +224,7 @@ export default function AdminCustomers() {
         <div className="flex-1">
           <input
             type="text"
-            placeholder="Search by email, name, company, or customer #..."
+            placeholder={t("customers.searchPlaceholder")}
             value={filters.search}
             onChange={(e) => setFilters({ ...filters, search: e.target.value })}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500"
@@ -222,10 +235,10 @@ export default function AdminCustomers() {
           onChange={(e) => setFilters({ ...filters, status: e.target.value })}
           className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
         >
-          <option value="all">All Status</option>
+          <option value="all">{t("customers.filter.allStatus")}</option>
           {STATUS_OPTIONS.map((status) => (
             <option key={status.value} value={status.value}>
-              {status.label}
+              {statusLabel(status.value)}
             </option>
           ))}
         </select>
@@ -253,37 +266,37 @@ export default function AdminCustomers() {
             <thead className="bg-gray-800/50">
               <tr>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Customer #
+                  {t("customers.col.number")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Name
+                  {t("customers.col.name")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Email
+                  {t("customers.col.email")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Company
+                  {t("customers.col.company")}
                 </th>
                 <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Terms
+                  {t("customers.col.terms")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Orders
+                  {t("customers.col.orders")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Booked
+                  {t("customers.col.booked")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Paid
+                  {t("customers.col.paid")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Balance
+                  {t("customers.col.balance")}
                 </th>
                 <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Status
+                  {t("customers.col.status")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Actions
+                  {t("customers.col.actions")}
                 </th>
               </tr>
             </thead>
@@ -324,8 +337,7 @@ export default function AdminCustomers() {
                         customer.status
                       )}`}
                     >
-                      {STATUS_OPTIONS.find((s) => s.value === customer.status)
-                        ?.label || customer.status}
+                      {statusLabel(customer.status)}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right">
@@ -334,13 +346,13 @@ export default function AdminCustomers() {
                         onClick={() => handleViewCustomer(customer.id)}
                         className="text-gray-400 hover:text-white text-sm"
                       >
-                        View
+                        {t("customers.action.view")}
                       </button>
                       <button
                         onClick={() => handleEditCustomer(customer.id)}
                         className="text-blue-400 hover:text-blue-300 text-sm"
                       >
-                        Edit
+                        {t("customers.action.edit")}
                       </button>
                     </div>
                   </td>
@@ -352,15 +364,15 @@ export default function AdminCustomers() {
                     {customers.length === 0 ? (
                       <EmptyState
                         icon="customers"
-                        title="No customers yet"
-                        description="Add your first customer to start creating quotes and orders."
-                        actionLabel="Add Customer"
+                        title={t("customers.empty.title")}
+                        description={t("customers.empty.description")}
+                        actionLabel={t("customers.addShort")}
                         onAction={() => { setEditingCustomer(null); setShowCustomerModal(true); }}
                       />
                     ) : (
                       <EmptyState
                         icon="filter"
-                        title="No customers match your filters"
+                        title={t("customers.empty.filteredTitle")}
                         onClearFilters={() => setFilters({ search: "", status: "all" })}
                       />
                     )}

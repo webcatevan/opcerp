@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useI18n } from "../../hooks/useI18n";
 import { API_URL } from "../../config/api";
 
 export default function AdminMaterialImport() {
+  const { t } = useI18n();
   const [step, setStep] = useState("upload"); // upload, importing, complete
   const [file, setFile] = useState(null);
   const [importing, setImporting] = useState(false);
@@ -32,7 +34,7 @@ export default function AdminMaterialImport() {
 
   const handleFile = (selectedFile) => {
     if (!selectedFile.name.endsWith(".csv")) {
-      setError("Please select a CSV file");
+      setError(t("materialImport.err.csvOnly"));
       return;
     }
     setFile(selectedFile);
@@ -53,7 +55,7 @@ export default function AdminMaterialImport() {
       });
 
       if (!res.ok) {
-        throw new Error("Failed to download template");
+        throw new Error(t("materialImport.err.template"));
       }
 
       const blob = await res.blob();
@@ -66,13 +68,13 @@ export default function AdminMaterialImport() {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err) {
-      setError(err.message || "Failed to download template");
+      setError(err.message || t("materialImport.err.template"));
     }
   };
 
   const handleImport = async () => {
     if (!file) {
-      setError("Please select a file first");
+      setError(t("materialImport.err.selectFile"));
       return;
     }
 
@@ -99,12 +101,12 @@ export default function AdminMaterialImport() {
       });
 
       if (!res.ok) {
-        let errorMessage = "Import failed";
+        let errorMessage = t("materialImport.err.importFailed");
         try {
           const errorData = await res.json();
           errorMessage = errorData.detail || errorData.message || errorMessage;
         } catch {
-          errorMessage = `Server error: ${res.status} ${res.statusText}`;
+          errorMessage = t("materialImport.err.server", { status: res.status, statusText: res.statusText });
         }
         throw new Error(errorMessage);
       }
@@ -115,9 +117,9 @@ export default function AdminMaterialImport() {
       setStep("complete");
     } catch (err) {
       if (err.message === "Failed to fetch") {
-        setError("Cannot connect to server. Please ensure the backend is running and check the browser console for details.");
+        setError(t("materialImport.err.connect"));
       } else {
-        setError(err.message || "Import failed");
+        setError(err.message || t("materialImport.err.importFailed"));
       }
       setStep("upload");
     } finally {
@@ -134,13 +136,13 @@ export default function AdminMaterialImport() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
+    <div className="min-h-screen bg-gray-950 text-white p-6" data-zh-skip>
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">Import Material Inventory</h1>
+          <h1 className="text-3xl font-bold mb-2">{t("materialImport.title")}</h1>
           <p className="text-gray-400">
-            Import your material inventory from CSV. This will create material types, colors, products, and inventory records.
+            {t("materialImport.subtitle")}
           </p>
         </div>
 
@@ -148,16 +150,16 @@ export default function AdminMaterialImport() {
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 mb-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-semibold mb-2">Need a Template?</h2>
+              <h2 className="text-xl font-semibold mb-2">{t("materialImport.needTemplate")}</h2>
               <p className="text-gray-400 text-sm">
-                Download our CSV template to see the required format. Fill it with your material data and upload it here.
+                {t("materialImport.templateHint")}
               </p>
             </div>
             <button
               onClick={downloadTemplate}
               className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors"
             >
-              Download Template
+              {t("materialImport.downloadTemplate")}
             </button>
           </div>
         </div>
@@ -165,7 +167,7 @@ export default function AdminMaterialImport() {
         {/* Upload Section */}
         {step === "upload" && (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-            <h2 className="text-xl font-semibold mb-4">Upload CSV File</h2>
+            <h2 className="text-xl font-semibold mb-4">{t("materialImport.uploadTitle")}</h2>
 
             {/* Drag and Drop Area */}
             <div
@@ -204,7 +206,7 @@ export default function AdminMaterialImport() {
                     onClick={() => setFile(null)}
                     className="text-gray-400 hover:text-white text-sm"
                   >
-                    Remove file
+                    {t("materialImport.removeFile")}
                   </button>
                 </div>
               ) : (
@@ -224,12 +226,12 @@ export default function AdminMaterialImport() {
                   </svg>
                   <div>
                     <p className="text-lg font-medium mb-2">
-                      Drag and drop your CSV file here
+                      {t("materialImport.dragDrop")}
                     </p>
-                    <p className="text-gray-400 text-sm">or</p>
+                    <p className="text-gray-400 text-sm">{t("materialImport.or")}</p>
                   </div>
                   <label className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium cursor-pointer transition-colors">
-                    Browse Files
+                    {t("materialImport.browse")}
                     <input
                       type="file"
                       accept=".csv"
@@ -252,7 +254,7 @@ export default function AdminMaterialImport() {
                     className="w-5 h-5 rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-500"
                   />
                   <span className="text-gray-300">
-                    Update existing materials if SKU already exists
+                    {t("materialImport.updateExisting")}
                   </span>
                 </label>
 
@@ -265,10 +267,10 @@ export default function AdminMaterialImport() {
                   />
                   <div>
                     <span className="text-gray-300">
-                      Import categories from CSV
+                      {t("materialImport.importCategories")}
                     </span>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Creates categories nested under "Filament" (e.g., Filament → PLA Matte)
+                      {t("materialImport.importCategoriesHint")}
                     </p>
                   </div>
                 </label>
@@ -278,7 +280,7 @@ export default function AdminMaterialImport() {
                   disabled={!file || importing}
                   className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-700 disabled:cursor-not-allowed text-white px-6 py-3 rounded-lg font-medium transition-colors"
                 >
-                  {importing ? "Importing..." : "Import Materials"}
+                  {importing ? t("materialImport.importingBtn") : t("materialImport.importBtn")}
                 </button>
               </div>
             )}
@@ -296,8 +298,8 @@ export default function AdminMaterialImport() {
         {step === "importing" && (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-12 text-center">
             <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-500 mx-auto mb-4"></div>
-            <p className="text-xl font-medium">Importing materials...</p>
-            <p className="text-gray-400 mt-2">This may take a moment for large files</p>
+            <p className="text-xl font-medium">{t("materialImport.importing")}</p>
+            <p className="text-gray-400 mt-2">{t("materialImport.pleaseWait")}</p>
           </div>
         )}
 
@@ -305,31 +307,31 @@ export default function AdminMaterialImport() {
         {step === "complete" && result && (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-semibold">Import Complete</h2>
+              <h2 className="text-xl font-semibold">{t("materialImport.complete")}</h2>
               <button
                 onClick={handleReset}
                 className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm"
               >
-                Import Another File
+                {t("materialImport.another")}
               </button>
             </div>
 
             {/* Summary Stats */}
             <div className="grid grid-cols-4 gap-4 mb-6">
               <div className="bg-gray-800 rounded-lg p-4">
-                <p className="text-gray-400 text-sm mb-1">Total Rows</p>
+                <p className="text-gray-400 text-sm mb-1">{t("materialImport.totalRows")}</p>
                 <p className="text-2xl font-bold text-white">{result.total_rows}</p>
               </div>
               <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
-                <p className="text-green-400 text-sm mb-1">Created</p>
+                <p className="text-green-400 text-sm mb-1">{t("materialImport.created")}</p>
                 <p className="text-2xl font-bold text-green-400">{result.created}</p>
               </div>
               <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
-                <p className="text-blue-400 text-sm mb-1">Updated</p>
+                <p className="text-blue-400 text-sm mb-1">{t("materialImport.updated")}</p>
                 <p className="text-2xl font-bold text-blue-400">{result.updated}</p>
               </div>
               <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4">
-                <p className="text-yellow-400 text-sm mb-1">Skipped</p>
+                <p className="text-yellow-400 text-sm mb-1">{t("materialImport.skipped")}</p>
                 <p className="text-2xl font-bold text-yellow-400">{result.skipped}</p>
               </div>
             </div>
@@ -338,7 +340,7 @@ export default function AdminMaterialImport() {
             {result.errors && result.errors.length > 0 && (
               <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
                 <h3 className="text-red-400 font-semibold mb-3">
-                  Errors ({result.errors.length})
+                  {t("materialImport.errors", { count: result.errors.length })}
                 </h3>
                 <div className="max-h-64 overflow-y-auto space-y-2">
                   {result.errors.map((err, idx) => (
@@ -347,10 +349,10 @@ export default function AdminMaterialImport() {
                       className="bg-gray-800 rounded p-3 text-sm text-gray-300"
                     >
                       <div className="font-medium text-red-400">
-                        Row {err.row}: {err.error}
+                        {t("materialImport.rowError", { row: err.row, error: err.error })}
                       </div>
                       {err.sku && (
-                        <div className="text-gray-500 mt-1">SKU: {err.sku}</div>
+                        <div className="text-gray-500 mt-1">{t("materialImport.skuLabel", { sku: err.sku })}</div>
                       )}
                     </div>
                   ))}
@@ -361,7 +363,7 @@ export default function AdminMaterialImport() {
             {/* Success Message */}
             {result.errors.length === 0 && (
               <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 text-green-400">
-                <p className="font-medium">✓ All materials imported successfully!</p>
+                <p className="font-medium">{t("materialImport.success")}</p>
               </div>
             )}
           </div>
@@ -369,30 +371,29 @@ export default function AdminMaterialImport() {
 
         {/* Instructions */}
         <div className="mt-6 bg-gray-900 border border-gray-800 rounded-xl p-6">
-          <h2 className="text-xl font-semibold mb-4">CSV Format Requirements</h2>
+          <h2 className="text-xl font-semibold mb-4">{t("materialImport.formatTitle")}</h2>
           <div className="space-y-3 text-gray-300 text-sm">
             <div>
-              <p className="font-medium text-white mb-1">Required Columns:</p>
+              <p className="font-medium text-white mb-1">{t("materialImport.requiredCols")}</p>
               <ul className="list-disc list-inside space-y-1 ml-4">
-                <li><code className="bg-gray-800 px-2 py-1 rounded">SKU</code> - Product SKU (e.g., MAT-FDM-PLA-MATTE-CHAR)</li>
-                <li><code className="bg-gray-800 px-2 py-1 rounded">Material Type</code> - Material type code (e.g., PLA_MATTE, PLA_BASIC)</li>
-                <li><code className="bg-gray-800 px-2 py-1 rounded">Material Color Name</code> - Color name (e.g., Charcoal, Red)</li>
+                <li>{t("materialImport.col.sku")}</li>
+                <li>{t("materialImport.col.materialType")}</li>
+                <li>{t("materialImport.col.colorName")}</li>
               </ul>
             </div>
             <div>
-              <p className="font-medium text-white mb-1">Optional Columns:</p>
+              <p className="font-medium text-white mb-1">{t("materialImport.optionalCols")}</p>
               <ul className="list-disc list-inside space-y-1 ml-4">
-                <li><code className="bg-gray-800 px-2 py-1 rounded">Category</code> - Category name (e.g., "PLA Matte", "PETG HF") - nested under Filament</li>
-                <li><code className="bg-gray-800 px-2 py-1 rounded">Name</code> - Product name (auto-generated if not provided)</li>
-                <li><code className="bg-gray-800 px-2 py-1 rounded">HEX Code</code> - Color hex code (e.g., #0C0C0C)</li>
-                <li><code className="bg-gray-800 px-2 py-1 rounded">Price</code> - Price per kg (e.g., 19.99)</li>
-                <li><code className="bg-gray-800 px-2 py-1 rounded">On Hand (g)</code> - Quantity in grams (converted to kg automatically)</li>
+                <li>{t("materialImport.col.category")}</li>
+                <li>{t("materialImport.col.name")}</li>
+                <li>{t("materialImport.col.hex")}</li>
+                <li>{t("materialImport.col.price")}</li>
+                <li>{t("materialImport.col.onHand")}</li>
               </ul>
             </div>
             <div className="mt-4 p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
               <p className="text-blue-400 text-xs">
-                <strong>Tip:</strong> The system will automatically create material types and colors if they don't exist. 
-                Material types will be created with default settings that you can update later.
+                {t("materialImport.tip")}
               </p>
             </div>
           </div>

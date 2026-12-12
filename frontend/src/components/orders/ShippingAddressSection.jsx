@@ -6,9 +6,11 @@
 import { useState } from "react";
 import { API_URL } from "../../config/api";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ShippingAddressSection({ order, onOrderUpdated }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [editingAddress, setEditingAddress] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
   const [addressForm, setAddressForm] = useState({});
@@ -48,10 +50,10 @@ export default function ShippingAddressSection({ order, onOrderUpdated }) {
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to update address");
+        throw new Error(err.detail || t("orderDetail.shipping.updateFailed"));
       }
 
-      toast.success("Shipping address updated");
+      toast.success(t("orderDetail.shipping.updated"));
       setEditingAddress(false);
       onOrderUpdated();
     } catch (err) {
@@ -62,15 +64,15 @@ export default function ShippingAddressSection({ order, onOrderUpdated }) {
   };
 
   return (
-    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
+    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]" data-zh-skip>
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg font-semibold text-[var(--ink)]">Shipping Address</h2>
+        <h2 className="text-lg font-semibold text-[var(--ink)]">{t("orderDetail.shipping.title")}</h2>
         {!editingAddress && (
           <button
             onClick={handleEditAddress}
             className="text-[var(--orange)] hover:text-[var(--orange-press)] text-sm"
           >
-            Edit
+            {t("orderDetail.shipping.edit")}
           </button>
         )}
       </div>
@@ -197,15 +199,14 @@ export default function ShippingAddressSection({ order, onOrderUpdated }) {
             <button
               onClick={() => setEditingAddress(false)}
               className="px-4 py-2 text-[var(--ink-3)] hover:text-[var(--ink)]"
-            >
-              Cancel
+            >{t("orderDetail.shipping.cancel")}
             </button>
             <button
               onClick={handleSaveAddress}
               disabled={savingAddress}
               className="px-4 py-2 bg-[var(--orange)] hover:bg-[var(--orange-press)] text-white rounded-lg disabled:opacity-50"
             >
-              {savingAddress ? "Saving..." : "Save Address"}
+              {savingAddress ? "{t("orderDetail.shipping.saving")}" : "Save Address"}
             </button>
           </div>
         </div>

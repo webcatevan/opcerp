@@ -10,6 +10,7 @@
  */
 import { useState, useEffect } from "react";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 import Modal from "../Modal";
 import ProductSearchSelect from "./ProductSearchSelect";
 import QuickCreateItemModal from "./QuickCreateItemModal";
@@ -27,6 +28,7 @@ export default function POCreateModal({
   preselectedVendorId = null, // From Buy List / vendor detail
 }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [showCreateItemModal, setShowCreateItemModal] = useState(false);
   const [createItemInitialName, setCreateItemInitialName] = useState("");
   const [pendingLineIndex, setPendingLineIndex] = useState(null);
@@ -235,18 +237,18 @@ export default function POCreateModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.vendor_id) {
-      toast.warning("Please select a vendor");
+      toast.warning(t("purchasing.poCreate.selectVendorWarn"));
       return;
     }
     if (!po && form.lines.length === 0) {
-      toast.warning("Please add at least one line item");
+      toast.warning(t("purchasing.poCreate.addLineWarn"));
       return;
     }
 
     // Validate all lines have products selected
     const invalidLines = form.lines.filter((l) => !l.product_id);
     if (invalidLines.length > 0) {
-      toast.warning("Please select a product for all line items");
+      toast.warning(t("purchasing.poCreate.selectProductWarn"));
       return;
     }
 
@@ -289,15 +291,15 @@ export default function POCreateModal({
   );
 
   return (
-    <Modal isOpen={true} onClose={onClose} title={po ? `Edit PO ${po.po_number}` : "New Purchase Order"} className="max-w-4xl w-full mx-auto p-6 max-h-[90vh] overflow-y-auto">
+    <Modal isOpen={true} onClose={onClose} title={po ? t("purchasing.poCreate.titleEdit", { number: po.po_number }) : t("purchasing.poCreate.titleNew")} className="max-w-4xl w-full mx-auto p-6 max-h-[90vh] overflow-y-auto">
           <div className="flex justify-between items-center mb-6">
             <div>
               <h3 className="text-xl font-semibold text-white">
-                {po ? `Edit PO ${po.po_number}` : "New Purchase Order"}
+                {po ? t("purchasing.poCreate.titleEdit", { number: po.po_number }) : t("purchasing.poCreate.titleNew")}
               </h3>
               {selectedVendor && (
                 <p className="text-sm text-gray-400 mt-1">
-                  Vendor: {selectedVendor.name}
+                  {t("purchasing.poCreate.vendorLabel", { name: selectedVendor.name })}
                 </p>
               )}
             </div>
@@ -321,12 +323,12 @@ export default function POCreateModal({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6" data-zh-skip>
             {/* Header Info */}
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Vendor *
+                  {t("purchasing.poCreate.vendor")}
                 </label>
                 <select
                   value={form.vendor_id ?? ""}
@@ -339,7 +341,7 @@ export default function POCreateModal({
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white"
                   required
                 >
-                  <option value="">Select vendor...</option>
+                  <option value="">{t("purchasing.poCreate.selectVendor")}</option>
                   {vendors
                     .filter((v) => v.is_active)
                     .map((v) => (
@@ -351,7 +353,7 @@ export default function POCreateModal({
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Order Date
+                  {t("purchasing.poCreate.orderDate")}
                 </label>
                 <input
                   type="date"
@@ -366,7 +368,7 @@ export default function POCreateModal({
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Expected Date
+                  {t("purchasing.poCreate.expectedDate")}
                 </label>
                 <input
                   type="date"
@@ -399,7 +401,7 @@ export default function POCreateModal({
                         d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
                       />
                     </svg>
-                    Line Items ({form.lines.length})
+                    {t("purchasing.poCreate.lineItems", { count: form.lines.length })}
                   </h4>
                   <button
                     type="button"
@@ -419,18 +421,18 @@ export default function POCreateModal({
                         d="M12 4v16m8-8H4"
                       />
                     </svg>
-                    Add Line
+                    {t("purchasing.poCreate.addLine")}
                   </button>
                 </div>
 
                 {/* Table Header */}
                 {form.lines.length > 0 && (
                   <div className="grid grid-cols-12 gap-2 px-3 py-2 text-xs text-gray-400 font-medium border-b border-gray-800">
-                    <div className="col-span-4">Product</div>
-                    <div className="col-span-2 text-right">Qty</div>
-                    <div className="col-span-1 text-center">UOM</div>
-                    <div className="col-span-2 text-right">Unit Cost</div>
-                    <div className="col-span-2 text-right">Total</div>
+                    <div className="col-span-4">{t("purchasing.poCreate.col.product")}</div>
+                    <div className="col-span-2 text-right">{t("purchasing.poCreate.col.qty")}</div>
+                    <div className="col-span-1 text-center">{t("purchasing.poCreate.col.uom")}</div>
+                    <div className="col-span-2 text-right">{t("purchasing.poCreate.col.unitCost")}</div>
+                    <div className="col-span-2 text-right">{t("purchasing.poCreate.col.total")}</div>
                     <div className="col-span-1"></div>
                   </div>
                 )}
@@ -452,7 +454,7 @@ export default function POCreateModal({
                           onCreateNew={(searchText) =>
                             handleCreateNewItem(index, searchText)
                           }
-                          placeholder="Search products..."
+                          placeholder={t("purchasing.poCreate.searchProducts")}
                         />
                       </div>
 
@@ -464,7 +466,7 @@ export default function POCreateModal({
                           onChange={(e) =>
                             updateLine(index, "quantity_ordered", e.target.value)
                           }
-                          placeholder="Qty"
+                          placeholder={t("purchasing.poCreate.qtyPlaceholder")}
                           min="0.01"
                           step="0.01"
                           className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white text-right"
@@ -580,13 +582,13 @@ export default function POCreateModal({
                           d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
                         />
                       </svg>
-                      <p className="text-gray-400 mb-2">No line items yet</p>
+                      <p className="text-gray-400 mb-2">{t("purchasing.poCreate.noLines")}</p>
                       <button
                         type="button"
                         onClick={addLine}
                         className="text-blue-400 hover:text-blue-300 text-sm font-medium"
                       >
-                        + Add your first item
+                        {t("purchasing.poCreate.addFirst")}
                       </button>
                     </div>
                   )}
@@ -598,7 +600,7 @@ export default function POCreateModal({
             <div className="grid grid-cols-4 gap-4 border-t border-gray-800 pt-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1 flex items-center justify-between">
-                  <span>Tax Amount</span>
+                  <span>{t("purchasing.poCreate.tax")}</span>
                   {companySettings?.tax_rate_percent && (
                     <span className="text-xs text-gray-500">
                       {taxOverridden ? (
@@ -612,10 +614,10 @@ export default function POCreateModal({
                           }}
                           className="text-blue-400 hover:text-blue-300"
                         >
-                          Reset to {companySettings.tax_rate_percent}%
+                          {t("purchasing.poCreate.taxReset", { rate: companySettings.tax_rate_percent })}
                         </button>
                       ) : (
-                        `Auto: ${companySettings.tax_rate_percent}%`
+                        t("purchasing.poCreate.taxAuto", { rate: companySettings.tax_rate_percent })
                       )}
                     </span>
                   )}
@@ -641,7 +643,7 @@ export default function POCreateModal({
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Shipping Cost
+                  {t("purchasing.poCreate.shipping")}
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
@@ -661,7 +663,7 @@ export default function POCreateModal({
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Payment Method
+                  {t("purchasing.poCreate.paymentMethod")}
                 </label>
                 <input
                   type="text"
@@ -669,13 +671,13 @@ export default function POCreateModal({
                   onChange={(e) =>
                     setForm({ ...form, payment_method: e.target.value })
                   }
-                  placeholder="Card, Check, etc."
+                  placeholder={t("purchasing.poCreate.paymentMethodPh")}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 />
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Payment Ref
+                  {t("purchasing.poCreate.paymentRefShort")}
                 </label>
                 <input
                   type="text"
@@ -683,7 +685,7 @@ export default function POCreateModal({
                   onChange={(e) =>
                     setForm({ ...form, payment_reference: e.target.value })
                   }
-                  placeholder="Last 4, Check #"
+                  placeholder={t("purchasing.poCreate.paymentRefPh")}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 />
               </div>
@@ -693,7 +695,7 @@ export default function POCreateModal({
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Document URL
+                  {t("purchasing.poCreate.documentUrl")}
                 </label>
                 <input
                   type="text"
@@ -701,13 +703,13 @@ export default function POCreateModal({
                   onChange={(e) =>
                     setForm({ ...form, document_url: e.target.value })
                   }
-                  placeholder="Google Drive link, etc."
+                  placeholder={t("purchasing.poCreate.documentUrlPh")}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 />
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Tracking Number
+                  {t("purchasing.poCreate.tracking")}
                 </label>
                 <input
                   type="text"
@@ -720,7 +722,7 @@ export default function POCreateModal({
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Carrier
+                  {t("purchasing.poCreate.carrier")}
                 </label>
                 <input
                   type="text"
@@ -728,7 +730,7 @@ export default function POCreateModal({
                   onChange={(e) =>
                     setForm({ ...form, carrier: e.target.value })
                   }
-                  placeholder="UPS, FedEx, etc."
+                  placeholder={t("purchasing.poCreate.carrierPh")}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 />
               </div>
@@ -736,7 +738,7 @@ export default function POCreateModal({
 
             {/* Notes */}
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Notes</label>
+              <label className="block text-sm text-gray-400 mb-1">{t("purchasing.poCreate.notes")}</label>
               <textarea
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -751,14 +753,14 @@ export default function POCreateModal({
                 <div className="flex justify-end">
                   <div className="text-right space-y-1">
                     <div className="text-sm text-gray-400">
-                      Subtotal ({form.lines.length} items):{" "}
+                      {t("purchasing.poCreate.subtotalItems", { count: form.lines.length })}{" "}
                       <span className="text-white">
                         ${lineTotal.toFixed(2)}
                       </span>
                     </div>
                     {parseFloat(effectiveTaxAmount) > 0 && (
                       <div className="text-sm text-gray-400">
-                        Tax:{" "}
+                        {t("purchasing.poCreate.taxColon")}{" "}
                         <span className="text-white">
                           ${parseFloat(effectiveTaxAmount).toFixed(2)}
                         </span>
@@ -766,14 +768,14 @@ export default function POCreateModal({
                     )}
                     {parseFloat(form.shipping_cost) > 0 && (
                       <div className="text-sm text-gray-400">
-                        Shipping:{" "}
+                        {t("purchasing.poCreate.shippingColon")}{" "}
                         <span className="text-white">
                           ${parseFloat(form.shipping_cost).toFixed(2)}
                         </span>
                       </div>
                     )}
                     <div className="text-lg font-semibold text-white pt-1 border-t border-gray-700">
-                      Total: ${grandTotal.toFixed(2)}
+                      {t("purchasing.poCreate.totalColon", { amount: grandTotal.toFixed(2) })}
                     </div>
                   </div>
                 </div>
@@ -785,8 +787,9 @@ export default function POCreateModal({
               <div className="text-sm text-gray-400">
                 {!po && form.lines.length > 0 && (
                   <>
-                    {form.lines.length} item{form.lines.length !== 1 ? "s" : ""}{" "}
-                    in order
+                    {form.lines.length === 1
+                      ? t("purchasing.poCreate.itemInOrder", { count: form.lines.length })
+                      : t("purchasing.poCreate.itemsInOrder", { count: form.lines.length })}
                   </>
                 )}
               </div>
@@ -796,7 +799,7 @@ export default function POCreateModal({
                   onClick={onClose}
                   className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-300"
                 >
-                  Cancel
+                  {t("purchasing.poCreate.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -817,7 +820,7 @@ export default function POCreateModal({
                           d="M5 13l4 4L19 7"
                         />
                       </svg>
-                      Save Changes
+                      {t("purchasing.poCreate.save")}
                     </>
                   ) : (
                     <>
@@ -834,7 +837,7 @@ export default function POCreateModal({
                           d="M12 4v16m8-8H4"
                         />
                       </svg>
-                      Create PO
+                      {t("purchasing.poCreate.create")}
                     </>
                   )}
                 </button>

@@ -7,11 +7,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 import SearchableSelect from "../SearchableSelect";
 
 export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceItem }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
 
   const [newSku, setNewSku] = useState("");
   const [newName, setNewName] = useState("");
@@ -26,12 +28,12 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
   useEffect(() => {
     if (isOpen && sourceItem) {
       setNewSku("");
-      setNewName(`${sourceItem.name} (Copy)`);
+      setNewName(t("items.duplicate.nameCopySuffix", { name: sourceItem.name }));
       setOverrides({});
       setSwappingLineIdx(null);
       setBomLines([]);
     }
-  }, [isOpen, sourceItem]);
+  }, [isOpen, sourceItem, t]);
 
   // Fetch BOM lines for the source item
   useEffect(() => {
@@ -59,9 +61,9 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
       const data = await api.get("/api/v1/items?limit=500&active_only=true");
       setAllProducts(data.items || []);
     } catch {
-      toast.error("Failed to load products for swap");
+      toast.error(t("items.toast.swapProductsFailed"));
     }
-  }, [api, allProducts.length, toast]);
+  }, [api, allProducts.length, toast, t]);
 
   const handleSwapClick = async (idx) => {
     await ensureProducts();
@@ -101,11 +103,11 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!newSku.trim()) {
-      toast.error("SKU is required");
+      toast.error(t("items.toast.skuRequired"));
       return;
     }
     if (!newName.trim()) {
-      toast.error("Name is required");
+      toast.error(t("items.toast.nameRequired"));
       return;
     }
 
@@ -124,10 +126,10 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
         bom_line_overrides: bomLineOverrides,
       });
 
-      toast.success(result.message || "Item duplicated");
+      toast.success(result.message || t("items.toast.duplicateOk"));
       onSuccess?.(result);
     } catch (err) {
-      toast.error(err.message || "Failed to duplicate item");
+      toast.error(err.message || t("items.toast.duplicateFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -137,13 +139,14 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl" data-zh-skip>
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-700">
           <div>
-            <h2 className="text-xl font-semibold text-white">Duplicate Item</h2>
+            <h2 className="text-xl font-semibold text-white">{t("items.duplicate.title")}</h2>
             <p className="text-sm text-gray-400 mt-1">
-              Cloning from <span className="text-blue-400 font-mono">{sourceItem.sku}</span>
+              {t("items.duplicate.cloningFrom")}{" "}
+              <span className="text-blue-400 font-mono">{sourceItem.sku}</span>
             </p>
           </div>
           <button
@@ -159,13 +162,13 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
           <div className="p-6 space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                New SKU <span className="text-red-400">*</span>
+                {t("items.duplicate.newSku")} <span className="text-red-400">*</span>
               </label>
               <input
                 type="text"
                 value={newSku}
                 onChange={(e) => setNewSku(e.target.value)}
-                placeholder="Enter new SKU"
+                placeholder={t("items.duplicate.skuPlaceholder")}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
                 autoFocus
                 required
@@ -173,7 +176,7 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                New Name <span className="text-red-400">*</span>
+                {t("items.duplicate.newName")} <span className="text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -187,24 +190,26 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
 
           {/* BOM Lines */}
           {loadingBom && (
-            <div className="px-6 pb-4 text-gray-400 text-sm">Loading BOM...</div>
+            <div className="px-6 pb-4 text-gray-400 text-sm">{t("items.duplicate.loadingBom")}</div>
           )}
 
           {!loadingBom && bomLines.length > 0 && (
             <div className="px-6 pb-4">
               <h3 className="text-sm font-medium text-gray-300 mb-3">
-                BOM Lines
-                <span className="text-gray-500 ml-2">({bomLines.length} components)</span>
+                {t("items.duplicate.bomLines")}
+                <span className="text-gray-500 ml-2">
+                  {t("items.duplicate.componentsCount", { count: bomLines.length })}
+                </span>
               </h3>
               <div className="border border-gray-700 rounded-lg overflow-hidden">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-800/50">
-                      <th className="text-left px-3 py-2 text-gray-400 font-medium">#</th>
-                      <th className="text-left px-3 py-2 text-gray-400 font-medium">Component</th>
-                      <th className="text-right px-3 py-2 text-gray-400 font-medium">Qty</th>
-                      <th className="text-left px-3 py-2 text-gray-400 font-medium">Unit</th>
-                      <th className="text-right px-3 py-2 text-gray-400 font-medium">Action</th>
+                      <th className="text-left px-3 py-2 text-gray-400 font-medium">{t("items.duplicate.col.seq")}</th>
+                      <th className="text-left px-3 py-2 text-gray-400 font-medium">{t("items.duplicate.col.component")}</th>
+                      <th className="text-right px-3 py-2 text-gray-400 font-medium">{t("items.duplicate.col.qty")}</th>
+                      <th className="text-left px-3 py-2 text-gray-400 font-medium">{t("items.duplicate.col.unit")}</th>
+                      <th className="text-right px-3 py-2 text-gray-400 font-medium">{t("items.duplicate.col.action")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -226,7 +231,7 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
                                 options={allProducts}
                                 value={String(overrides[line.component_id] || line.component_id)}
                                 onChange={handleSwapSelect}
-                                placeholder="Search for replacement..."
+                                placeholder={t("items.duplicate.searchReplacement")}
                                 displayKey="name"
                                 valueKey="id"
                                 formatOption={(opt) => `${opt.sku} — ${opt.name}`}
@@ -236,7 +241,7 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
                                 <span className="text-white font-mono text-xs">{display.sku}</span>
                                 <span className="text-gray-400 ml-2">{display.name}</span>
                                 {display.swapped && (
-                                  <span className="ml-2 text-xs text-blue-400">(swapped)</span>
+                                  <span className="ml-2 text-xs text-blue-400">{t("items.duplicate.swapped")}</span>
                                 )}
                               </div>
                             )}
@@ -252,7 +257,7 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
                                 onClick={() => setSwappingLineIdx(null)}
                                 className="text-gray-400 hover:text-white text-xs"
                               >
-                                Cancel
+                                {t("items.duplicate.cancel")}
                               </button>
                             ) : (
                               <button
@@ -260,7 +265,7 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
                                 onClick={() => handleSwapClick(idx)}
                                 className="text-amber-400 hover:text-amber-300 text-xs"
                               >
-                                Swap
+                                {t("items.duplicate.swap")}
                               </button>
                             )}
                           </td>
@@ -273,7 +278,7 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
 
               {Object.keys(overrides).length > 0 && (
                 <p className="text-xs text-blue-400 mt-2">
-                  {Object.keys(overrides).length} component{Object.keys(overrides).length > 1 ? "s" : ""} will be swapped
+                  {t("items.duplicate.willSwap", { count: Object.keys(overrides).length })}
                 </p>
               )}
             </div>
@@ -281,7 +286,7 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
 
           {!loadingBom && bomLines.length === 0 && sourceItem.has_bom && (
             <div className="px-6 pb-4 text-gray-500 text-sm">
-              No active BOM found for this item.
+              {t("items.duplicate.noBom")}
             </div>
           )}
 
@@ -292,14 +297,14 @@ export default function DuplicateItemModal({ isOpen, onClose, onSuccess, sourceI
               onClick={onClose}
               className="px-4 py-2 text-gray-400 hover:text-white border border-gray-600 rounded-lg text-sm"
             >
-              Cancel
+              {t("items.duplicate.cancel")}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="px-6 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/50 text-white rounded-lg text-sm font-medium"
             >
-              {submitting ? "Duplicating..." : "Duplicate Item"}
+              {submitting ? t("items.duplicate.submitting") : t("items.duplicate.submit")}
             </button>
           </div>
         </form>

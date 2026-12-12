@@ -25,6 +25,7 @@
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
 import { parseDateTime } from "../../utils/formatting";
 import CobookedMembersPanel from "./scheduler/CobookedMembersPanel";
 import { groupOperationBlocks, describeMember } from "./scheduler/groupOperationBlocks";
@@ -121,12 +122,23 @@ function toLocalDateInput(d) {
   return `${y}-${m}-${day}`;
 }
 
+function operationStatusLabel(t, status) {
+  const opKey = `production.opStatus.${status}`;
+  const opTr = t(opKey);
+  if (opTr !== opKey) return opTr;
+  const stKey = `production.status.${status}`;
+  const stTr = t(stKey);
+  if (stTr !== stKey) return stTr;
+  return status.replace(/_/g, " ");
+}
+
 /**
  * One drawn block: a single operation, or several operations co-booked into
  * the same window (S4) — `group.members` lists them, `group.primary` supplies
  * the shared window and the label.
  */
 function OperationBlock({ group, windowStart, windowEnd, onClick }) {
+  const { t } = useI18n();
   const { primary: op, members } = group;
   const cobooked = members.length > 1;
   // Backend sends naive-UTC timestamps; parseDateTime appends 'Z' so the
@@ -146,9 +158,10 @@ function OperationBlock({ group, windowStart, windowEnd, onClick }) {
       minute: "2-digit",
     });
 
-  const when = `${fmt(start)} → ${fmt(end)} · ${group.status.replace(/_/g, " ")}`;
+  const statusLabel = operationStatusLabel(t, group.status);
+  const when = `${fmt(start)} → ${fmt(end)} · ${statusLabel}`;
   const title = cobooked
-    ? `${members.length} operations co-booked as one run\n${members
+    ? `${t("production.scheduler.cobookedTitle", { count: members.length })}\n${members
         .map(describeMember)
         .join("\n")}\n${when}`
     : `${op.production_order_code} · ${op.operation_name || op.operation_code}\n${
@@ -170,7 +183,7 @@ function OperationBlock({ group, windowStart, windowEnd, onClick }) {
       </span>
       <span className="block text-[9px] opacity-80 leading-tight truncate">
         {cobooked
-          ? `${members.length} co-booked`
+          ? t("production.scheduler.cobookedLabel", { count: members.length })
           : op.operation_name || op.operation_code}
       </span>
     </button>
@@ -182,6 +195,7 @@ const MAINTENANCE_STRIPES =
   "repeating-linear-gradient(135deg, color-mix(in srgb, var(--status-amber) 28%, transparent) 0 6px, color-mix(in srgb, var(--status-amber) 8%, transparent) 6px 12px)";
 
 function MaintenanceWindowBlock({ win, windowStart, windowEnd }) {
+  const { t } = useI18n();
   // Same naive-UTC convention as OperationBlock.
   const start = parseDateTime(win.starts_at);
   const end = parseDateTime(win.ends_at);
@@ -197,12 +211,15 @@ function MaintenanceWindowBlock({ win, windowStart, windowEnd }) {
       minute: "2-digit",
     });
 
+  const reason = win.reason || t("production.scheduler.scheduledDowntime");
+  const statusLabel = operationStatusLabel(t, win.status);
+
   return (
     <div
       data-testid={`gantt-window-${win.id}`}
-      title={`Maintenance — ${win.reason || "scheduled downtime"}\n${fmt(start)} → ${fmt(
+      title={`${t("production.scheduler.maintenanceTitle", { reason })}\n${fmt(start)} → ${fmt(
         end
-      )} · ${win.status.replace(/_/g, " ")}`}
+      )} · ${statusLabel}`}
       className={`absolute top-0 bottom-0 rounded-sm border-x border-[var(--status-amber)]/50 ${
         win.status === "completed" ? "opacity-40" : ""
       }`}
@@ -217,6 +234,7 @@ function MaintenanceWindowBlock({ win, windowStart, windowEnd }) {
 
 export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 }) {
   const api = useApi();
+  const { t } = useI18n();
   const [viewMode, setViewMode] = useState("day");
   const [anchor, setAnchor] = useState(() => new Date());
   const [board, setBoard] = useState(null);
@@ -245,11 +263,11 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
       setBoard(data);
     } catch (err) {
       if (seq !== fetchSeq.current) return;
-      setError(err.message || "Failed to load schedule");
+      setError(err.message || t("production.scheduler.loadFailed"));
     } finally {
       if (seq === fetchSeq.current) setLoading(false);
     }
-  }, [api, start, end]);
+  }, [api, start, end, t]);
 
   useEffect(() => {
     fetchBoard();
@@ -330,27 +348,29 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
     .find(({ group }) => group.key === openGroupKey);
 
   return (
-    <div className="space-y-4" data-testid="scheduler-board">
+    <div className="space-y-4" data-testid="scheduler-board" data-zh-skip>
       {/* Header: title + controls */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <h2 className="text-xl font-semibold text-[var(--ink)]">Production Scheduler</h2>
+        <h2 className="text-xl font-semibold text-[var(--ink)]">
+          {t("production.scheduler.title")}
+        </h2>
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={viewMode}
             onChange={(e) => setViewMode(e.target.value)}
             className="bg-[var(--paper)] border border-[var(--rule-hair)] text-[var(--ink)] text-sm rounded-lg px-3 py-1.5"
-            aria-label="View mode"
+            aria-label={t("production.scheduler.viewMode")}
           >
-            <option value="day">Day View</option>
-            <option value="week">Week View</option>
-            <option value="month">Month View</option>
+            <option value="day">{t("production.scheduler.dayView")}</option>
+            <option value="week">{t("production.scheduler.weekView")}</option>
+            <option value="month">{t("production.scheduler.monthView")}</option>
           </select>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => shift(-1)}
               className="px-2 py-1.5 bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg text-[var(--ink-2)] hover:text-[var(--ink)] text-sm"
-              aria-label="Previous"
+              aria-label={t("production.scheduler.previous")}
             >
               ‹
             </button>
@@ -367,7 +387,7 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
               type="button"
               onClick={() => shift(1)}
               className="px-2 py-1.5 bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg text-[var(--ink-2)] hover:text-[var(--ink)] text-sm"
-              aria-label="Next"
+              aria-label={t("production.scheduler.next")}
             >
               ›
             </button>
@@ -377,7 +397,7 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
             onClick={() => setAnchor(new Date())}
             className="px-3 py-1.5 bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg text-[var(--ink-2)] hover:text-[var(--ink)] text-sm"
           >
-            Today
+            {t("production.scheduler.today")}
           </button>
         </div>
       </div>
@@ -386,26 +406,26 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
       <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--ink-3)]">
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-sm bg-[var(--paper-sunk)] border border-[var(--rule-hair)]" />
-          Scheduled
+          {t("production.scheduler.legend.scheduled")}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-sm bg-[var(--status-green-tint)] border border-[var(--status-green)]" />
-          Running
+          {t("production.scheduler.legend.running")}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-sm bg-[var(--status-amber-tint)] border border-[var(--status-amber)]" />
-          On hold
+          {t("production.scheduler.legend.onHold")}
         </span>
         <span className="flex items-center gap-1.5">
           <span
             className="w-3 h-3 rounded-sm border border-[var(--status-amber)]/50"
             style={{ backgroundImage: MAINTENANCE_STRIPES }}
           />
-          Maintenance
+          {t("production.scheduler.legend.maintenance")}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="w-0.5 h-3 bg-[var(--status-red)]" />
-          Now
+          {t("production.scheduler.legend.now")}
         </span>
       </div>
 
@@ -434,15 +454,14 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
             </div>
           ) : groupedLanes.length === 0 ? (
             <div className="p-8 text-center text-[var(--ink-4)] text-sm">
-              No machines found. Add printers or machine work-center resources to
-              see the schedule.
+              {t("production.scheduler.noMachines")}
             </div>
           ) : (
             <table className="w-full min-w-[640px]">
               <thead>
                 <tr className="border-b border-[var(--rule-hair)]">
                   <th className="text-left p-3 text-xs font-semibold text-[var(--ink-3)] uppercase tracking-wider w-44">
-                    Machine
+                    {t("production.scheduler.machine")}
                   </th>
                   <th className="p-0 relative h-8">
                     {/* Time axis labels */}
@@ -493,7 +512,9 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
                         {/* Utilization bar */}
                         <div
                           className="mt-1.5 h-1 bg-[var(--rule-hair)] rounded overflow-hidden"
-                          title={`${lane.utilization_percent}% booked in window`}
+                          title={t("production.scheduler.bookedPct", {
+                            pct: lane.utilization_percent,
+                          })}
                         >
                           <div
                             className={`h-full ${
@@ -558,7 +579,7 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
         {/* Unscheduled orders work queue */}
         <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)]">
           <h3 className="text-sm font-semibold text-[var(--ink)] mb-3">
-            Unscheduled Orders
+            {t("production.scheduler.unscheduled")}
             {unscheduled.length > 0 && (
               <span className="ml-2 px-2 py-0.5 bg-[var(--status-amber-tint)] text-[var(--status-amber)] text-xs rounded-full">
                 {unscheduled.length}
@@ -567,7 +588,7 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
           </h3>
           {unscheduled.length === 0 ? (
             <p className="text-xs text-[var(--ink-4)]">
-              Everything released is on the board. Nice.
+              {t("production.scheduler.unscheduledEmpty")}
             </p>
           ) : (
             <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
@@ -585,21 +606,28 @@ export default function SchedulerBoard({ onScheduleOperation, refreshSignal = 0 
                       {item.product_name}
                     </div>
                     <div className="text-[10px] text-[var(--ink-4)]">
-                      Qty {item.quantity}
-                      {item.due_date &&
-                        ` · due ${new Date(item.due_date).toLocaleDateString()}`}
-                      {` · ${item.unscheduled_operation_count} op${
-                        item.unscheduled_operation_count === 1 ? "" : "s"
-                      } to schedule`}
+                      {t("production.scheduler.qtyDueOps", {
+                        qty: item.quantity,
+                        duePart: item.due_date
+                          ? t("production.scheduler.duePart", {
+                              date: new Date(item.due_date).toLocaleDateString(),
+                            })
+                          : "",
+                        ops: item.unscheduled_operation_count,
+                        opWord:
+                          item.unscheduled_operation_count === 1
+                            ? t("production.scheduler.opOne")
+                            : t("production.scheduler.opMany"),
+                      })}
                     </div>
                   </div>
                   <button
                     type="button"
-                    title="Auto-schedule — pick a slot for the next operation"
+                    title={t("production.scheduler.scheduleTitle")}
                     onClick={() => handleUnscheduledClick(item)}
                     className="shrink-0 px-2 py-1 bg-[var(--orange)] hover:bg-[var(--orange-press)] text-white text-xs rounded transition-colors"
                   >
-                    ⚡ Schedule
+                    {t("production.scheduler.schedule")}
                   </button>
                 </div>
               ))}

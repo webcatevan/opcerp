@@ -3,8 +3,10 @@
  */
 import { useState } from "react";
 import { CENTER_TYPES } from "./constants";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function WorkCenterModal({ workCenter, onClose, onSave }) {
+  const { t } = useI18n();
   const [form, setForm] = useState({
     code: workCenter?.code || "",
     name: workCenter?.name || "",
@@ -64,18 +66,25 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div
+      className="fixed inset-0 bg-black/70 flex items-center justify-center z-50"
+      data-zh-skip
+    >
       <div className="bg-gray-900 rounded-lg border border-gray-700 w-full max-w-xl max-h-[90vh] overflow-y-auto">
         <div className="p-6 border-b border-gray-800">
           <h2 className="text-xl font-bold text-white">
-            {workCenter ? "Edit Work Center" : "New Work Center"}
+            {workCenter
+              ? t("manufacturing.wcModal.titleEdit")
+              : t("manufacturing.wcModal.titleNew")}
           </h2>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Code *</label>
+              <label className="block text-sm text-gray-400 mb-1">
+                {t("manufacturing.wcModal.code")}
+              </label>
               <input
                 type="text"
                 value={form.code}
@@ -88,7 +97,9 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Type</label>
+              <label className="block text-sm text-gray-400 mb-1">
+                {t("manufacturing.wcModal.type")}
+              </label>
               <select
                 value={form.center_type}
                 onChange={(e) =>
@@ -96,9 +107,9 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                 }
                 className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
               >
-                {CENTER_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
+                {CENTER_TYPES.map((ct) => (
+                  <option key={ct.value} value={ct.value}>
+                    {t(ct.labelKey)}
                   </option>
                 ))}
               </select>
@@ -106,7 +117,9 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
           </div>
 
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Name *</label>
+            <label className="block text-sm text-gray-400 mb-1">
+              {t("manufacturing.wcModal.name")}
+            </label>
             <input
               type="text"
               value={form.name}
@@ -119,7 +132,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
 
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              Description
+              {t("manufacturing.wcModal.description")}
             </label>
             <textarea
               value={form.description}
@@ -132,11 +145,13 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
           </div>
 
           <div className="border-t border-gray-800 pt-4">
-            <h3 className="text-sm font-medium text-gray-300 mb-3">Capacity</h3>
+            <h3 className="text-sm font-medium text-gray-300 mb-3">
+              {t("manufacturing.wcModal.capacity")}
+            </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Hours/Day
+                  {t("manufacturing.wcModal.hoursPerDay")}
                 </label>
                 <input
                   type="number"
@@ -151,7 +166,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Units/Hour
+                  {t("manufacturing.wcModal.unitsPerHour")}
                 </label>
                 <input
                   type="number"
@@ -172,12 +187,12 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
 
           <div className="border-t border-gray-800 pt-4">
             <h3 className="text-sm font-medium text-gray-300 mb-3">
-              Hourly Rates ($)
+              {t("manufacturing.wcModal.hourlyRates")}
             </h3>
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Machine
+                  {t("manufacturing.wcModal.machine")}
                 </label>
                 <input
                   type="number"
@@ -192,7 +207,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Labor
+                  {t("manufacturing.wcModal.labor")}
                 </label>
                 <input
                   type="number"
@@ -207,13 +222,15 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Overhead
+                  {t("manufacturing.wcModal.overhead")}
                   <button
                     type="button"
                     onClick={() => setShowCalculator(!showCalculator)}
                     className="ml-2 text-xs text-blue-400 hover:text-blue-300"
                   >
-                    {showCalculator ? "Hide Calculator" : "Calculate"}
+                    {showCalculator
+                      ? t("manufacturing.wcModal.hideCalculator")
+                      : t("manufacturing.wcModal.calculate")}
                   </button>
                 </label>
                 <input
@@ -233,17 +250,16 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
             {showCalculator && (
               <div className="mt-4 p-4 bg-gray-800 rounded-lg border border-blue-500/30">
                 <h4 className="text-sm font-medium text-blue-400 mb-3">
-                  Overhead Rate Calculator
+                  {t("manufacturing.wcModal.calculatorTitle")}
                 </h4>
                 <p className="text-xs text-gray-500 mb-3">
-                  Calculate machine overhead from depreciation + electricity +
-                  maintenance
+                  {t("manufacturing.wcModal.calculatorHelp")}
                 </p>
 
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
                     <label className="block text-xs text-gray-400 mb-1">
-                      Printer Cost ($)
+                      {t("manufacturing.wcModal.printerCost")}
                     </label>
                     <input
                       type="number"
@@ -259,7 +275,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                   </div>
                   <div>
                     <label className="block text-xs text-gray-400 mb-1">
-                      Lifespan (years)
+                      {t("manufacturing.wcModal.lifespanYears")}
                     </label>
                     <input
                       type="number"
@@ -275,7 +291,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                   </div>
                   <div>
                     <label className="block text-xs text-gray-400 mb-1">
-                      Hours/Day
+                      {t("manufacturing.wcModal.hoursPerDay")}
                     </label>
                     <input
                       type="number"
@@ -291,7 +307,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                   </div>
                   <div>
                     <label className="block text-xs text-gray-400 mb-1">
-                      Days/Year
+                      {t("manufacturing.wcModal.daysPerYear")}
                     </label>
                     <input
                       type="number"
@@ -307,7 +323,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                   </div>
                   <div>
                     <label className="block text-xs text-gray-400 mb-1">
-                      Electricity ($/kWh)
+                      {t("manufacturing.wcModal.electricity")}
                     </label>
                     <input
                       type="number"
@@ -324,7 +340,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                   </div>
                   <div>
                     <label className="block text-xs text-gray-400 mb-1">
-                      Wattage (W)
+                      {t("manufacturing.wcModal.wattage")}
                     </label>
                     <input
                       type="number"
@@ -340,7 +356,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                   </div>
                   <div className="col-span-2">
                     <label className="block text-xs text-gray-400 mb-1">
-                      Annual Maintenance ($)
+                      {t("manufacturing.wcModal.annualMaintenance")}
                     </label>
                     <input
                       type="number"
@@ -358,9 +374,13 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
 
                 <div className="mt-4 flex items-center justify-between">
                   <div className="text-sm">
-                    <span className="text-gray-400">Calculated rate: </span>
+                    <span className="text-gray-400">
+                      {t("manufacturing.wcModal.calculatedRate")}{" "}
+                    </span>
                     <span className="text-green-400 font-mono font-bold">
-                      ${calculatedOverhead.toFixed(3)}/hr
+                      {t("manufacturing.wcModal.rateValue", {
+                        rate: calculatedOverhead.toFixed(3),
+                      })}
                     </span>
                   </div>
                   <button
@@ -368,7 +388,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                     onClick={applyCalculatedRate}
                     className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded"
                   >
-                    Apply Rate
+                    {t("manufacturing.wcModal.applyRate")}
                   </button>
                 </div>
               </div>
@@ -377,12 +397,12 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
 
           <div className="border-t border-gray-800 pt-4">
             <h3 className="text-sm font-medium text-gray-300 mb-3">
-              Scheduling
+              {t("manufacturing.wcModal.scheduling")}
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Priority (0-100)
+                  {t("manufacturing.wcModal.priority")}
                 </label>
                 <input
                   type="number"
@@ -410,7 +430,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                     }
                     className="rounded bg-gray-800 border-gray-700"
                   />
-                  Bottleneck
+                  {t("manufacturing.wcModal.bottleneck")}
                 </label>
                 <label className="flex items-center gap-2 text-sm text-gray-300">
                   <input
@@ -421,7 +441,7 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
                     }
                     className="rounded bg-gray-800 border-gray-700"
                   />
-                  Active
+                  {t("manufacturing.wcModal.active")}
                 </label>
               </div>
             </div>
@@ -433,13 +453,15 @@ export default function WorkCenterModal({ workCenter, onClose, onSave }) {
               onClick={onClose}
               className="px-4 py-2 text-gray-400 hover:text-white"
             >
-              Cancel
+              {t("manufacturing.wcModal.cancel")}
             </button>
             <button
               type="submit"
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
             >
-              {workCenter ? "Save Changes" : "Create Work Center"}
+              {workCenter
+                ? t("manufacturing.wcModal.save")
+                : t("manufacturing.wcModal.create")}
             </button>
           </div>
         </form>

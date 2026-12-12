@@ -3,6 +3,7 @@
  *
  * Extracted from OrderDetail.jsx (ARCHITECT-002)
  */
+import { useI18n } from "../../hooks/useI18n";
 
 export default function CapacityRequirementsSection({
   capacityRequirements,
@@ -10,6 +11,7 @@ export default function CapacityRequirementsSection({
   onToggle,
   orderQuantity,
 }) {
+  const { t } = useI18n();
   const totalCapacityHours = capacityRequirements.reduce(
     (sum, op) => sum + (op.total_time_minutes || 0) / 60,
     0
@@ -18,7 +20,7 @@ export default function CapacityRequirementsSection({
   if (capacityRequirements.length === 0) return null;
 
   return (
-    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
+    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]" data-zh-skip>
       <button
         onClick={() => onToggle("capacityRequirements")}
         className="flex items-center gap-2 text-lg font-semibold text-[var(--ink)] hover:text-[var(--ink-2)] mb-4"
@@ -31,17 +33,17 @@ export default function CapacityRequirementsSection({
         >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
         </svg>
-        Capacity Requirements
+        {t("orderDetail.capacity.title")}
       </button>
       {expandedSections.capacityRequirements && (
         <table className="w-full">
           <thead>
             <tr className="border-b border-[var(--rule-hair)]">
-              <th className="text-left p-2 text-[var(--ink-3)]">Operation</th>
-              <th className="text-left p-2 text-[var(--ink-3)]">Work Center</th>
-              <th className="text-right p-2 text-[var(--ink-3)]">Setup (min)</th>
-              <th className="text-right p-2 text-[var(--ink-3)]">Run (min)</th>
-              <th className="text-right p-2 text-[var(--ink-3)]">Total (hrs)</th>
+              <th className="text-left p-2 text-[var(--ink-3)]">{t("orderDetail.capacity.col.op")}</th>
+              <th className="text-left p-2 text-[var(--ink-3)]">{t("orderDetail.capacity.col.workCenter")}</th>
+              <th className="text-right p-2 text-[var(--ink-3)]">{t("orderDetail.capacity.col.setup")}</th>
+              <th className="text-right p-2 text-[var(--ink-3)]">{t("orderDetail.capacity.col.run")}</th>
+              <th className="text-right p-2 text-[var(--ink-3)]">{t("orderDetail.capacity.col.totalHrs")}</th>
             </tr>
           </thead>
           <tbody>
@@ -66,10 +68,10 @@ export default function CapacityRequirementsSection({
           <tfoot>
             <tr className="bg-[var(--paper-sunk)] font-semibold">
               <td colSpan="4" className="p-2 text-right text-[var(--ink)]">
-                Total Time:
+                {t("orderDetail.capacity.totalTime")}
               </td>
               <td className="p-2 text-right text-[var(--ink)]">
-                {totalCapacityHours.toFixed(2)} hrs
+                {t("orderDetail.capacity.hrs", { hours: totalCapacityHours.toFixed(2) })}
               </td>
             </tr>
           </tfoot>

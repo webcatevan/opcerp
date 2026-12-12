@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
 import { useLocale } from "../../contexts/LocaleContext";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * BuyListTab — consolidated buy list (HARD-7, Layer 1 live view).
@@ -17,6 +18,7 @@ export default function BuyListTab() {
   const navigate = useNavigate();
   const formatMoney = useFormatCurrency();
   const { locale } = useLocale();
+  const { t } = useI18n();
 
   const [buyList, setBuyList] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -30,7 +32,7 @@ export default function BuyListTab() {
       const data = await api.get("/api/v1/buy-list");
       setBuyList(data);
     } catch (err) {
-      setError(err.message || "加载采购清单失败");
+      setError(err.message || t("purchasing.buyList.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -94,14 +96,14 @@ export default function BuyListTab() {
 
   if (error) {
     return (
-      <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 text-red-400">
-        <p className="font-semibold mb-1">加载采购清单失败</p>
+      <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 text-red-400" data-zh-skip>
+        <p className="font-semibold mb-1">{t("purchasing.buyList.loadFailed")}</p>
         <p className="text-sm">{error}</p>
         <button
           onClick={fetchBuyList}
           className="mt-3 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/40 rounded text-sm"
         >
-          重试
+          {t("purchasing.buyList.retry")}
         </button>
       </div>
     );
@@ -112,32 +114,32 @@ export default function BuyListTab() {
   const { summary, items } = buyList;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4">
           <div className="text-3xl font-bold text-red-400">
             {summary.components_short}
           </div>
-          <div className="text-sm text-gray-400 mt-1">缺料物料数</div>
+          <div className="text-sm text-gray-400 mt-1">{t("purchasing.buyList.componentsShort")}</div>
         </div>
         <div className="bg-orange-500/10 border border-orange-500/30 rounded-xl p-4">
           <div className="text-2xl font-bold text-orange-400">
             {formatCurrency(summary.total_estimated_buy_value)}
           </div>
-          <div className="text-sm text-gray-400 mt-1">预估采购额</div>
+          <div className="text-sm text-gray-400 mt-1">{t("purchasing.buyList.estimatedValue")}</div>
         </div>
         <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4">
           <div className="text-3xl font-bold text-blue-400">
             {summary.open_sales_orders_included}
           </div>
-          <div className="text-sm text-gray-400 mt-1">关联销售订单</div>
+          <div className="text-sm text-gray-400 mt-1">{t("purchasing.buyList.openSOs")}</div>
         </div>
         <div className="bg-purple-500/10 border border-purple-500/30 rounded-xl p-4">
           <div className="text-3xl font-bold text-purple-400">
             {summary.open_production_orders_included}
           </div>
-          <div className="text-sm text-gray-400 mt-1">关联生产订单</div>
+          <div className="text-sm text-gray-400 mt-1">{t("purchasing.buyList.openPOs")}</div>
         </div>
       </div>
 
@@ -158,8 +160,7 @@ export default function BuyListTab() {
             />
           </svg>
           <p className="text-yellow-300 text-sm">
-            下方在途量中有 <strong>{formatQty(summary.draft_incoming_qty)}</strong>{" "}
-            来自<strong>草稿</strong>采购单（尚未下单）。若这些草稿未确认，对应行仍可能缺料。
+            {t("purchasing.buyList.draftNotice", { qty: formatQty(summary.draft_incoming_qty) })}
           </p>
         </div>
       )}
@@ -181,16 +182,16 @@ export default function BuyListTab() {
             />
           </svg>
           <h3 className="text-lg font-semibold text-white mb-2">
-            当前无短缺
+            {t("purchasing.buyList.emptyTitle")}
           </h3>
           <p className="text-gray-400 text-sm">
-            打开的销售订单与生产订单所需物料均可覆盖。
+            {t("purchasing.buyList.emptyBody")}
           </p>
           <button
             onClick={fetchBuyList}
             className="mt-4 px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded text-sm text-gray-300"
           >
-            刷新
+            {t("purchasing.buyList.refresh")}
           </button>
         </div>
       )}
@@ -200,7 +201,7 @@ export default function BuyListTab() {
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between p-4 border-b border-gray-800">
             <h3 className="text-sm font-semibold text-white">
-              待采购物料（{items.length}）
+              {t("purchasing.buyList.tableTitle", { count: items.length })}
             </h3>
             <button
               onClick={fetchBuyList}
@@ -219,7 +220,7 @@ export default function BuyListTab() {
                   d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                 />
               </svg>
-              刷新
+              {t("purchasing.buyList.refresh")}
             </button>
           </div>
 
@@ -228,15 +229,15 @@ export default function BuyListTab() {
               <thead>
                 <tr className="text-left text-gray-400 border-b border-gray-800">
                   <th className="px-4 py-3 font-medium w-6" />
-                  <th className="px-4 py-3 font-medium">物料</th>
-                  <th className="px-4 py-3 font-medium text-right">毛需求</th>
-                  <th className="px-4 py-3 font-medium text-right">库存</th>
-                  <th className="px-4 py-3 font-medium text-right">在途</th>
-                  <th className="px-4 py-3 font-medium text-right">净短缺</th>
-                  <th className="px-4 py-3 font-medium text-right">建议量</th>
-                  <th className="px-4 py-3 font-medium">供应商/来源</th>
-                  <th className="px-4 py-3 font-medium text-right">预估金额</th>
-                  <th className="px-4 py-3 font-medium">需用日</th>
+                  <th className="px-4 py-3 font-medium">{t("purchasing.buyList.col.item")}</th>
+                  <th className="px-4 py-3 font-medium text-right">{t("purchasing.buyList.col.gross")}</th>
+                  <th className="px-4 py-3 font-medium text-right">{t("purchasing.buyList.col.onHand")}</th>
+                  <th className="px-4 py-3 font-medium text-right">{t("purchasing.buyList.col.incoming")}</th>
+                  <th className="px-4 py-3 font-medium text-right">{t("purchasing.buyList.col.net")}</th>
+                  <th className="px-4 py-3 font-medium text-right">{t("purchasing.buyList.col.suggested")}</th>
+                  <th className="px-4 py-3 font-medium">{t("purchasing.buyList.col.vendor")}</th>
+                  <th className="px-4 py-3 font-medium text-right">{t("purchasing.buyList.col.value")}</th>
+                  <th className="px-4 py-3 font-medium">{t("purchasing.buyList.col.needBy")}</th>
                   <th className="px-4 py-3 font-medium" />
                 </tr>
               </thead>
@@ -315,7 +316,7 @@ export default function BuyListTab() {
                           </span>
                           {hasDraft && (
                             <span className="ml-1 text-yellow-500 text-xs">
-                              ⚠ draft
+                              {t("purchasing.buyList.draftWarn")}
                             </span>
                           )}
                         </td>
@@ -346,7 +347,7 @@ export default function BuyListTab() {
                                 {item.preferred_vendor_name || item.preferred_source_shop_name}
                               </span>
                             ) : (
-                              <span className="text-gray-600 italic text-xs">无供应商</span>
+                              <span className="text-gray-600 italic text-xs">{t("purchasing.buyList.noVendor")}</span>
                             )}
                             {item.preferred_source_url && (
                               <a
@@ -357,7 +358,7 @@ export default function BuyListTab() {
                                 data-zh-skip
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                打开采购链接
+                                {t("purchasing.buyList.openLink")}
                               </a>
                             )}
                           </div>
@@ -378,9 +379,14 @@ export default function BuyListTab() {
                           <button
                             onClick={() => handleCreatePO(item)}
                             className="px-2.5 py-1 bg-blue-600/80 hover:bg-blue-600 rounded text-white text-xs font-medium whitespace-nowrap"
-                            title={`为 ${item.sku} 建采购单 — ${formatQty(item.suggested_qty)} ${item.unit}${item.preferred_vendor_name ? " · " + item.preferred_vendor_name : ""}`}
+                            title={t("purchasing.buyList.createPOTitle", {
+                              sku: item.sku,
+                              qty: formatQty(item.suggested_qty),
+                              unit: item.unit,
+                              vendor: item.preferred_vendor_name ? " · " + item.preferred_vendor_name : "",
+                            })}
                           >
-                            + 建采购单
+                            {t("purchasing.buyList.createPO")}
                           </button>
                         </td>
                       </tr>
@@ -393,7 +399,7 @@ export default function BuyListTab() {
                         >
                           <td colSpan={11} className="px-10 py-3">
                             <div className="text-xs text-gray-400 mb-2 font-medium uppercase tracking-wide">
-                              Open PO Supply
+                              {t("purchasing.buyList.openSupply")}
                             </div>
                             <div className="space-y-1">
                               {item.incoming_details.map((d) => (
@@ -417,12 +423,14 @@ export default function BuyListTab() {
                                     }`}
                                   >
                                     {d.status === "draft"
-                                      ? "draft (uncommitted)"
-                                      : d.status}
+                                      ? t("purchasing.buyList.draftUncommitted")
+                                      : (["ordered","shipped","received","closed","cancelled"].includes(d.status)
+                                          ? t(`purchasing.status.${d.status}`)
+                                          : d.status)}
                                   </span>
                                   {d.expected_date && (
                                     <span className="text-gray-500">
-                                      due {formatDate(d.expected_date)}
+                                      {t("purchasing.buyList.due", { date: formatDate(d.expected_date) })}
                                     </span>
                                   )}
                                 </div>

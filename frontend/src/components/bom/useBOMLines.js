@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api.js";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * Custom hook that manages BOM line CRUD operations,
  * product/UOM reference data, and the exploded BOM view.
  */
 export default function useBOMLines({ bom, toast, onUpdate }) {
+  const { t } = useI18n();
   const [lines, setLines] = useState(bom.lines || []);
 
   // The parent refetches the BOM after changes (and after a routing sync
@@ -46,7 +48,7 @@ export default function useBOMLines({ bom, toast, onUpdate }) {
           setProducts(data.items || data);
         }
       } catch {
-        toast.error("Failed to load products. Please refresh the page.");
+        toast.error(t("bom.toast.loadProductsFailedRefresh"));
       }
     };
 
@@ -98,11 +100,13 @@ export default function useBOMLines({ bom, toast, onUpdate }) {
         setExplodedData(data);
         setShowExploded(true);
       } else {
-        toast.error("Failed to load exploded BOM view. Please try again.");
+        toast.error(t("bom.toast.explodeFailed"));
       }
     } catch (err) {
       toast.error(
-        `Failed to load exploded BOM: ${err.message || "Network error"}`
+        t("bom.toast.explodeFailedDetail", {
+          error: err.message || t("bom.page.networkError"),
+        })
       );
     } finally {
       setLoading(false);
@@ -146,12 +150,16 @@ export default function useBOMLines({ bom, toast, onUpdate }) {
       } else {
         const errorData = await res.json();
         toast.error(
-          `Failed to add BOM line: ${errorData.detail || "Unknown error"}`
+          t("bom.toast.addLineFailed", {
+            error: errorData.detail || t("bom.page.unknownError"),
+          })
         );
       }
     } catch (err) {
       toast.error(
-        `Failed to add BOM line: ${err.message || "Network error"}`
+        t("bom.toast.addLineFailed", {
+          error: err.message || t("bom.page.networkError"),
+        })
       );
     } finally {
       setLoading(false);
@@ -179,12 +187,16 @@ export default function useBOMLines({ bom, toast, onUpdate }) {
       } else {
         const errorData = await res.json();
         toast.error(
-          `Failed to update BOM line: ${errorData.detail || "Unknown error"}`
+          t("bom.toast.updateLineFailed", {
+            error: errorData.detail || t("bom.page.unknownError"),
+          })
         );
       }
     } catch (err) {
       toast.error(
-        `Failed to update BOM line: ${err.message || "Network error"}`
+        t("bom.toast.updateLineFailed", {
+          error: err.message || t("bom.page.networkError"),
+        })
       );
     } finally {
       setLoading(false);
@@ -192,7 +204,7 @@ export default function useBOMLines({ bom, toast, onUpdate }) {
   }
 
   async function handleDeleteLine(lineId) {
-    if (!confirm("Are you sure you want to delete this line?")) return;
+    if (!confirm(t("bom.toast.deleteLineConfirm"))) return;
 
     setLoading(true);
     try {
@@ -210,12 +222,16 @@ export default function useBOMLines({ bom, toast, onUpdate }) {
       } else {
         const errorData = await res.json();
         toast.error(
-          `Failed to delete BOM line: ${errorData.detail || "Unknown error"}`
+          t("bom.toast.deleteLineFailed", {
+            error: errorData.detail || t("bom.page.unknownError"),
+          })
         );
       }
     } catch (err) {
       toast.error(
-        `Failed to delete BOM line: ${err.message || "Network error"}`
+        t("bom.toast.deleteLineFailed", {
+          error: err.message || t("bom.page.networkError"),
+        })
       );
     } finally {
       setLoading(false);

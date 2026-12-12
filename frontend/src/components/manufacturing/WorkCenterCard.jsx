@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { API_URL } from "../../config/api";
 import { useToast } from "../Toast";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 import {
   getTypeColor,
   getStatusColor,
@@ -23,6 +24,26 @@ export default function WorkCenterCard({
 }) {
   const toast = useToast();
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
+
+  const centerTypeLabel = (type) => {
+    const key = `manufacturing.centerType.${type}`;
+    const label = t(key);
+    return label === key ? type : label;
+  };
+
+  const resourceStatusLabel = (status) => {
+    const key = `manufacturing.resourceStatus.${status}`;
+    const label = t(key);
+    return label === key ? status : label;
+  };
+
+  const printerStatusLabel = (status) => {
+    const raw = status || "offline";
+    const key = `manufacturing.printerStatus.${raw}`;
+    const label = t(key);
+    return label === key ? raw : label;
+  };
   const [expanded, setExpanded] = useState(false);
   const [resources, setResources] = useState([]);
   const [printers, setPrinters] = useState([]);
@@ -141,16 +162,17 @@ export default function WorkCenterCard({
     // Notify user of results
     if (successCount === printersToAdd.length) {
       toast.success(
-        `Successfully added all ${successCount} printer${
-          successCount !== 1 ? "s" : ""
-        } as resources`
+        t("manufacturing.wcCard.toastAddAllOk", { count: successCount })
       );
     } else if (successCount > 0) {
       toast.warning(
-        `Added ${successCount} of ${printersToAdd.length} printers as resources`
+        t("manufacturing.wcCard.toastAddAllPartial", {
+          success: successCount,
+          total: printersToAdd.length,
+        })
       );
     } else {
-      toast.error("Failed to add printers as resources");
+      toast.error(t("manufacturing.wcCard.toastAddAllFail"));
     }
   };
 
@@ -158,7 +180,10 @@ export default function WorkCenterCard({
   const typeBadgeClass = TYPE_BADGE_CLASS[typeColor] ?? TYPE_BADGE_CLASS.gray;
 
   return (
-    <div className="bg-gray-900 rounded-lg border border-gray-800 overflow-hidden">
+    <div
+      className="bg-gray-900 rounded-lg border border-gray-800 overflow-hidden"
+      data-zh-skip
+    >
       {/* Header */}
       <div className="p-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -178,27 +203,37 @@ export default function WorkCenterCard({
               <span
                 className={`px-2 py-0.5 rounded text-xs ${typeBadgeClass}`}
               >
-                {workCenter.center_type}
+                {centerTypeLabel(workCenter.center_type)}
               </span>
               {!workCenter.is_active && (
                 <span className="px-2 py-0.5 rounded text-xs bg-gray-700 text-gray-400">
-                  Inactive
+                  {t("manufacturing.wcCard.inactive")}
                 </span>
               )}
               {workCenter.is_bottleneck && (
                 <span className="px-2 py-0.5 rounded text-xs bg-red-900/30 text-red-400">
-                  Bottleneck
+                  {t("manufacturing.wcCard.bottleneck")}
                 </span>
               )}
             </div>
             <div className="text-sm text-gray-400 mt-1 flex gap-4">
               <span>
-                Capacity: {workCenter.capacity_hours_per_day || "-"} hrs/day
+                {t("manufacturing.wcCard.capacity", {
+                  hours: workCenter.capacity_hours_per_day || "-",
+                })}
               </span>
               <span>
-                Rate: {formatCurrency(parseFloat(workCenter.total_rate_per_hour || 0))}/hr
+                {t("manufacturing.wcCard.rate", {
+                  amount: formatCurrency(
+                    parseFloat(workCenter.total_rate_per_hour || 0)
+                  ),
+                })}
               </span>
-              <span>Resources: {workCenter.resource_count || 0}</span>
+              <span>
+                {t("manufacturing.wcCard.resourcesCount", {
+                  count: workCenter.resource_count || 0,
+                })}
+              </span>
             </div>
           </div>
         </div>
@@ -208,13 +243,13 @@ export default function WorkCenterCard({
             onClick={onEdit}
             className="text-blue-400 hover:text-blue-300 text-sm px-3 py-1"
           >
-            Edit
+            {t("manufacturing.wcCard.edit")}
           </button>
           <button
             onClick={onDelete}
             className="text-red-400 hover:text-red-300 text-sm px-3 py-1"
           >
-            Delete
+            {t("manufacturing.wcCard.delete")}
           </button>
         </div>
       </div>
@@ -224,21 +259,23 @@ export default function WorkCenterCard({
         <div className="border-t border-gray-800 p-4 bg-gray-950">
           <div className="flex justify-between items-center mb-3">
             <h4 className="text-sm font-medium text-gray-400">
-              Resources / Machines
+              {t("manufacturing.wcCard.resourcesTitle")}
             </h4>
             <button
               onClick={onAddResource}
               className="text-sm text-blue-400 hover:text-blue-300"
             >
-              + Add Resource
+              {t("manufacturing.wcCard.addResource")}
             </button>
           </div>
 
           {loadingResources ? (
-            <div className="text-gray-500 text-sm">Loading...</div>
+            <div className="text-gray-500 text-sm">
+              {t("manufacturing.wcCard.loading")}
+            </div>
           ) : resources.length === 0 ? (
             <div className="text-gray-500 text-sm">
-              No resources defined. Add individual machines or stations.
+              {t("manufacturing.wcCard.noResources")}
             </div>
           ) : (
             <div className="grid gap-2">
@@ -262,7 +299,7 @@ export default function WorkCenterCard({
                     )}
                     {r.bambu_device_id && (
                       <span className="text-xs text-purple-400">
-                        Bambu Connected
+                        {t("manufacturing.wcCard.bambuConnected")}
                       </span>
                     )}
                   </div>
@@ -270,19 +307,19 @@ export default function WorkCenterCard({
                     <span
                       className={`px-2 py-0.5 rounded text-xs ${STATUS_BADGE_CLASS[getStatusColor(r.status)] ?? STATUS_BADGE_CLASS.gray}`}
                     >
-                      {r.status}
+                      {resourceStatusLabel(r.status)}
                     </span>
                     <button
                       onClick={() => onEditResource(r)}
                       className="text-blue-400 hover:text-blue-300 text-xs"
                     >
-                      Edit
+                      {t("manufacturing.wcCard.edit")}
                     </button>
                     <button
                       onClick={() => onDeleteResource(r)}
                       className="text-red-400 hover:text-red-300 text-xs"
                     >
-                      Delete
+                      {t("manufacturing.wcCard.delete")}
                     </button>
                   </div>
                 </div>
@@ -303,10 +340,12 @@ export default function WorkCenterCard({
                 <div className="mt-4 pt-4 border-t border-gray-800">
                   <div className="flex justify-between items-center mb-3">
                     <h4 className="text-sm font-medium text-gray-400">
-                      🖨️ Available Printers
+                      🖨️ {t("manufacturing.wcCard.availablePrinters")}
                       {unaddedPrinters.length > 0 && (
                         <span className="ml-2 text-xs text-yellow-500">
-                          ({unaddedPrinters.length} not added)
+                          {t("manufacturing.wcCard.notAdded", {
+                            count: unaddedPrinters.length,
+                          })}
                         </span>
                       )}
                     </h4>
@@ -318,27 +357,28 @@ export default function WorkCenterCard({
                           className="text-sm px-3 py-1 bg-green-600 hover:bg-green-700 disabled:bg-green-800 disabled:cursor-wait text-white rounded"
                         >
                           {addingAll
-                            ? "Adding..."
-                            : `Add All (${unaddedPrinters.length})`}
+                            ? t("manufacturing.wcCard.adding")
+                            : t("manufacturing.wcCard.addAll", {
+                                count: unaddedPrinters.length,
+                              })}
                         </button>
                       )}
                       <a
                         href="/admin/printers"
                         className="text-sm text-blue-400 hover:text-blue-300"
                       >
-                        Manage Printers →
+                        {t("manufacturing.wcCard.managePrinters")}
                       </a>
                     </div>
                   </div>
 
                   {printers.length === 0 ? (
                     <div className="text-gray-500 text-sm">
-                      No printers assigned to this pool. Assign printers from
-                      the Printers page.
+                      {t("manufacturing.wcCard.noPrinters")}
                     </div>
                   ) : unaddedPrinters.length === 0 ? (
                     <div className="text-green-500 text-sm">
-                      ✓ All assigned printers have been added as resources.
+                      {t("manufacturing.wcCard.allPrintersAdded")}
                     </div>
                   ) : (
                     <div className="grid gap-2">
@@ -383,7 +423,7 @@ export default function WorkCenterCard({
                                 : "bg-gray-700 text-gray-400"
                             }`}
                           >
-                            {p.status || "offline"}
+                            {printerStatusLabel(p.status)}
                           </span>
                         </div>
                       ))}

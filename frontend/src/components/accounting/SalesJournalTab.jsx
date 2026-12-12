@@ -5,8 +5,19 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
+import { useLocale } from "../../contexts/LocaleContext";
+
+const PAY_STATUS_KEYS = {
+  paid: "accounting.payStatus.paid",
+  partial: "accounting.payStatus.partial",
+  unpaid: "accounting.payStatus.unpaid",
+  pending: "accounting.payStatus.pending",
+};
 
 export default function SalesJournalTab() {
+  const { t } = useI18n();
+  const { locale } = useLocale();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -23,6 +34,11 @@ export default function SalesJournalTab() {
   useEffect(() => {
     fetchJournal();
   }, [startDate, endDate]);
+
+  const payStatusLabel = (status) => {
+    const key = PAY_STATUS_KEYS[status];
+    return key ? t(key) : status;
+  };
 
   const fetchJournal = async () => {
     setLoading(true);
@@ -41,11 +57,16 @@ export default function SalesJournalTab() {
       if (res.ok) {
         setData(await res.json());
       } else {
-        setError(`Failed to load: ${res.status} ${res.statusText}`);
+        setError(
+          t("accounting.common.loadFailed", {
+            status: res.status,
+            statusText: res.statusText,
+          }),
+        );
       }
     } catch (err) {
       console.error("Error fetching journal:", err);
-      setError(`Network error: ${err.message}`);
+      setError(t("accounting.common.networkError", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -67,7 +88,9 @@ export default function SalesJournalTab() {
       );
 
       if (!res.ok) {
-        setExportError(`Export failed: ${res.statusText}`);
+        setExportError(
+          t("accounting.common.exportFailed", { statusText: res.statusText }),
+        );
         console.error("Export failed:", res.statusText);
         return;
       }
@@ -83,7 +106,9 @@ export default function SalesJournalTab() {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err) {
-      setExportError(`Export error: ${err.message}`);
+      setExportError(
+        t("accounting.common.exportError", { message: err.message }),
+      );
       console.error("Export error:", err);
     }
   };
@@ -91,11 +116,13 @@ export default function SalesJournalTab() {
   const formatCurrency = useFormatCurrency();
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {/* Filters & Export */}
       <div className="flex flex-wrap items-center gap-4 bg-gray-900 border border-gray-800 rounded-xl p-4">
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Start Date</label>
+          <label className="block text-xs text-gray-400 mb-1">
+            {t("accounting.common.startDate")}
+          </label>
           <input
             type="date"
             value={startDate}
@@ -106,7 +133,9 @@ export default function SalesJournalTab() {
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">End Date</label>
+          <label className="block text-xs text-gray-400 mb-1">
+            {t("accounting.common.endDate")}
+          </label>
           <input
             type="date"
             value={endDate}
@@ -122,7 +151,7 @@ export default function SalesJournalTab() {
             onClick={() => handleExport()}
             className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 text-sm"
           >
-            Export CSV
+            {t("accounting.common.exportCsv")}
           </button>
         </div>
       </div>
@@ -149,13 +178,13 @@ export default function SalesJournalTab() {
           </svg>
           <div className="flex-1">
             <p className="text-red-400 font-medium text-sm">{error}</p>
-            <p className="text-gray-500 text-xs mt-1">Check that the backend server is running.</p>
+            <p className="text-gray-500 text-xs mt-1">{t("accounting.common.checkBackend")}</p>
           </div>
           <button
             onClick={fetchJournal}
             className="px-3 py-1 bg-red-600/20 text-red-400 rounded hover:bg-red-600/30 text-sm"
           >
-            Retry
+            {t("accounting.common.retry")}
           </button>
         </div>
       )}
@@ -164,31 +193,31 @@ export default function SalesJournalTab() {
       {data?.totals && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Orders</div>
+            <div className="text-xs text-gray-400">{t("accounting.sales.orders")}</div>
             <div className="text-lg font-semibold text-white">
               {data.totals.order_count}
             </div>
           </div>
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Subtotal</div>
+            <div className="text-xs text-gray-400">{t("accounting.sales.subtotal")}</div>
             <div className="text-lg font-semibold text-white">
               {formatCurrency(data.totals.subtotal)}
             </div>
           </div>
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Tax</div>
+            <div className="text-xs text-gray-400">{t("accounting.sales.tax")}</div>
             <div className="text-lg font-semibold text-blue-400">
               {formatCurrency(data.totals.tax)}
             </div>
           </div>
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Shipping</div>
+            <div className="text-xs text-gray-400">{t("accounting.sales.shipping")}</div>
             <div className="text-lg font-semibold text-white">
               {formatCurrency(data.totals.shipping)}
             </div>
           </div>
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Grand Total</div>
+            <div className="text-xs text-gray-400">{t("accounting.sales.grandTotal")}</div>
             <div className="text-lg font-semibold text-green-400">
               {formatCurrency(data.totals.grand_total)}
             </div>
@@ -203,25 +232,25 @@ export default function SalesJournalTab() {
             <thead className="bg-gray-800/50">
               <tr>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Date
+                  {t("accounting.common.date")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Order
+                  {t("accounting.common.order")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Product
+                  {t("accounting.sales.product")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Subtotal
+                  {t("accounting.sales.subtotal")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Tax
+                  {t("accounting.sales.tax")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Total
+                  {t("accounting.common.total")}
                 </th>
                 <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Status
+                  {t("accounting.common.status")}
                 </th>
               </tr>
             </thead>
@@ -229,7 +258,7 @@ export default function SalesJournalTab() {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-gray-500">
-                    Loading...
+                    {t("accounting.common.loading")}
                   </td>
                 </tr>
               ) : data?.entries?.length > 0 ? (
@@ -240,7 +269,7 @@ export default function SalesJournalTab() {
                   >
                     <td className="py-3 px-4 text-gray-400 text-sm">
                       {entry.date
-                        ? new Date(entry.date).toLocaleDateString()
+                        ? new Date(entry.date).toLocaleDateString(locale || "en-US")
                         : "-"}
                     </td>
                     <td className="py-3 px-4 text-white font-medium">
@@ -268,7 +297,7 @@ export default function SalesJournalTab() {
                             : "bg-gray-500/20 text-gray-400"
                         }`}
                       >
-                        {entry.payment_status}
+                        {payStatusLabel(entry.payment_status)}
                       </span>
                     </td>
                   </tr>
@@ -276,7 +305,7 @@ export default function SalesJournalTab() {
               ) : (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-gray-500">
-                    No sales in this period
+                    {t("accounting.sales.empty")}
                   </td>
                 </tr>
               )}

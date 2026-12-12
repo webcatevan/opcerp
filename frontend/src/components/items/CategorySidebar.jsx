@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import CategoryNode from "./CategoryNode";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * Left sidebar showing the category tree for filtering items.
@@ -12,16 +13,18 @@ export default function CategorySidebar({
   onToggleExpand,
   onSelectCategory,
 }) {
+  const { t } = useI18n();
+
   return (
-    <div className="w-64 flex-shrink-0">
+    <div className="w-64 flex-shrink-0" data-zh-skip>
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
         <div className="flex justify-between items-center mb-4 gap-2">
-          <h2 className="text-lg font-semibold text-white">Categories</h2>
+          <h2 className="text-lg font-semibold text-white">{t("items.category.title")}</h2>
           <Link
             to="/admin/system-parameters?tab=categories"
             className="text-blue-400 hover:text-blue-300 text-sm whitespace-nowrap"
           >
-            Manage
+            {t("items.category.manage")}
           </Link>
         </div>
 
@@ -34,7 +37,7 @@ export default function CategorySidebar({
               : "text-gray-400 hover:bg-gray-800 hover:text-white"
           }`}
         >
-          All Items
+          {t("items.category.allItems")}
         </button>
 
         <div className="space-y-1">

@@ -11,10 +11,12 @@
  */
 import { useState, useMemo } from "react";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 import Modal from "../Modal";
 
 export default function ReceiveModal({ po, onClose, onReceive }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [lines, setLines] = useState(
     po.lines
       ?.filter(
@@ -207,10 +209,11 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
         if (Math.abs(spoolSumGrams - targetGrams) > 0.1) {
           // 0.1g tolerance
           toast.error(
-            `Spool weights for ${l.product_sku} must equal received quantity. ` +
-              `Expected: ${targetGrams.toFixed(
-                1
-              )}g, Got: ${spoolSumGrams.toFixed(1)}g`
+            t("purchasing.receive.spoolWeightMismatch", {
+              sku: l.product_sku,
+              expected: targetGrams.toFixed(1),
+              got: spoolSumGrams.toFixed(1),
+            })
           );
           return;
         }
@@ -220,7 +223,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
 
         if (validSpools.length === 0) {
           toast.warning(
-            `Please specify at least one spool weight for ${l.product_sku}`
+            t("purchasing.receive.spoolRequired", { sku: l.product_sku })
           );
           return;
         }
@@ -255,7 +258,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
     };
 
     if (receiveData.lines.length === 0) {
-      toast.warning("Please enter quantities to receive");
+      toast.warning(t("purchasing.receive.enterQty"));
       return;
     }
 
@@ -270,7 +273,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
   };
 
   return (
-    <Modal isOpen={true} onClose={onClose} title="Receive Items" className="max-w-4xl w-full mx-auto p-6 max-h-[90vh] overflow-y-auto">
+    <Modal isOpen={true} onClose={onClose} title={t("purchasing.receive.title")} className="max-w-4xl w-full mx-auto p-6 max-h-[90vh] overflow-y-auto">
           {/* Header */}
           <div className="flex justify-between items-start mb-6">
             <div>
@@ -288,7 +291,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                     d="M20 7l-8 8-4-4M4 12l4-4 4 4"
                   />
                 </svg>
-                Receive Items
+                {t("purchasing.receive.title")}
               </h3>
               <p className="text-gray-400 mt-1">
                 {po.po_number} • {po.vendor_name}
@@ -323,7 +326,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                   onClick={receiveAllLines}
                   className="px-3 py-1.5 bg-green-600/20 hover:bg-green-600/30 text-green-400 rounded-lg text-sm font-medium transition-colors"
                 >
-                  Receive All Items
+                  {t("purchasing.receive.allItems")}
                 </button>
                 <div className="flex items-center gap-2">
                   <input
@@ -334,13 +337,13 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                     className="rounded bg-gray-700 border-gray-600 text-blue-600"
                   />
                   <label htmlFor="autoLot" className="text-sm text-gray-400">
-                    Auto-generate lot numbers
+                    {t("purchasing.receive.autoLot")}
                   </label>
                 </div>
                 {/* Received Date Picker */}
                 <div className="flex items-center gap-2 border-l border-gray-700 pl-4">
                   <label htmlFor="receivedDate" className="text-sm text-gray-400">
-                    Received:
+                    {t("purchasing.receive.receivedDate")}
                   </label>
                   <input
                     type="date"
@@ -353,19 +356,15 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                 </div>
               </div>
               <div className="text-sm text-gray-400">
-                <span className="text-white font-medium">
-                  {totals.itemsToReceive}
-                </span>{" "}
-                items •
-                <span className="text-white font-medium ml-1">
-                  {totals.totalQty.toFixed(2)}
-                </span>{" "}
-                qty
+                {t("purchasing.receive.itemsQty", {
+                  items: totals.itemsToReceive,
+                  qty: totals.totalQty.toFixed(2),
+                })}
               </div>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" data-zh-skip>
             {lines.length === 0 ? (
               <div className="text-center py-12">
                 <svg
@@ -382,10 +381,10 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                   />
                 </svg>
                 <p className="text-gray-300 text-lg">
-                  All items have been received
+                  {t("purchasing.receive.allDone")}
                 </p>
                 <p className="text-gray-500 mt-1">
-                  This purchase order is fully received
+                  {t("purchasing.receive.allDoneHint")}
                 </p>
               </div>
             ) : (
@@ -435,9 +434,11 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                           </div>
                           <div className="text-right">
                             <div className="text-sm text-gray-400">
-                              {line.quantity_already_received.toFixed(2)} of{" "}
-                              {line.quantity_ordered.toFixed(2)}{" "}
-                              {line.purchase_unit} received
+                              {t("purchasing.receive.ofReceived", {
+                                got: line.quantity_already_received.toFixed(2),
+                                ordered: line.quantity_ordered.toFixed(2),
+                                unit: line.purchase_unit,
+                              })}
                             </div>
                             <div
                               className={`text-sm font-medium ${
@@ -448,8 +449,10 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                   : "text-gray-500"
                               }`}
                             >
-                              {line.remaining.toFixed(2)} {line.purchase_unit}{" "}
-                              remaining
+                              {t("purchasing.receive.remaining", {
+                                qty: line.remaining.toFixed(2),
+                                unit: line.purchase_unit,
+                              })}
                             </div>
                           </div>
                         </div>
@@ -459,7 +462,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                           {/* Quantity Input - Large and prominent */}
                           <div className="col-span-4">
                             <label className="block text-xs text-gray-400 mb-1">
-                              Qty to Receive
+                              {t("purchasing.receive.qtyToReceive")}
                             </label>
                             <div className="flex items-center gap-2">
                               <input
@@ -475,9 +478,10 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                 min="0"
                                 max={line.remaining}
                                 step="0.01"
-                                placeholder={`Max: ${line.remaining.toFixed(
-                                  2
-                                )} ${line.purchase_unit}`}
+                                placeholder={t("purchasing.receive.maxPh", {
+                                  qty: line.remaining.toFixed(2),
+                                  unit: line.purchase_unit,
+                                })}
                                 className="w-full bg-gray-700 border-2 border-gray-600 focus:border-blue-500 rounded-lg px-4 py-3 text-white text-lg font-medium"
                               />
                               <span className="text-gray-400 text-sm whitespace-nowrap">
@@ -497,7 +501,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                   : "bg-gray-700 hover:bg-green-600/20 text-gray-300 hover:text-green-400"
                               }`}
                             >
-                              All ({line.remaining.toFixed(0)})
+                              {t("purchasing.receive.allBtn", { qty: line.remaining.toFixed(0) })}
                             </button>
                             <button
                               type="button"
@@ -508,14 +512,14 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                   : "bg-gray-700 hover:bg-gray-600 text-gray-300"
                               }`}
                             >
-                              None
+                              {t("purchasing.receive.none")}
                             </button>
                           </div>
 
                           {/* Lot Number */}
                           <div className="col-span-3">
                             <label className="block text-xs text-gray-400 mb-1">
-                              Lot Number
+                              {t("purchasing.receive.lot")}
                             </label>
                             <input
                               type="text"
@@ -524,7 +528,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                 updateLine(index, "lot_number", e.target.value)
                               }
                               placeholder={
-                                autoGenerateLot ? "(auto)" : "Optional"
+                                autoGenerateLot ? t("purchasing.receive.auto") : t("purchasing.receive.optional")
                               }
                               disabled={autoGenerateLot}
                               className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2.5 text-white disabled:opacity-50 disabled:cursor-not-allowed"
@@ -534,7 +538,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                           {/* Notes */}
                           <div className="col-span-3">
                             <label className="block text-xs text-gray-400 mb-1">
-                              Notes
+                              {t("purchasing.receive.notes")}
                             </label>
                             <input
                               type="text"
@@ -542,7 +546,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                               onChange={(e) =>
                                 updateLine(index, "notes", e.target.value)
                               }
-                              placeholder="Optional"
+                              placeholder={t("purchasing.receive.optional")}
                               className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2.5 text-white"
                             />
                           </div>
@@ -583,9 +587,9 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                                     />
                                   </svg>
-                                  Create Material Spools
+                                  {t("purchasing.receive.createSpools")}
                                   <span className="text-xs text-gray-500">
-                                    (Enables lot-level traceability)
+                                    {t("purchasing.receive.spoolsHint")}
                                   </span>
                                 </label>
                               </div>
@@ -594,21 +598,18 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                 <div className="ml-6 space-y-3 bg-gray-900/50 rounded-lg p-3">
                                   <div className="flex items-center justify-between text-xs">
                                     <span className="text-gray-400">
-                                      Total to allocate:{" "}
-                                      <span className="font-mono text-white">
-                                        {line.quantity_to_receive}
-                                      </span>{" "}
-                                      {line.purchase_unit}
+                                      {t("purchasing.receive.allocate", {
+                                        qty: line.quantity_to_receive,
+                                        unit: line.purchase_unit,
+                                      })}
                                     </span>
                                     <span className="text-gray-400">
-                                      ={" "}
-                                      <span className="font-mono text-white">
-                                        {convertToGrams(
+                                      {t("purchasing.receive.allocateGrams", {
+                                        grams: convertToGrams(
                                           line.quantity_to_receive,
                                           line.purchase_unit
-                                        ).toFixed(1)}
-                                      </span>{" "}
-                                      g
+                                        ).toFixed(1),
+                                      })}
                                     </span>
                                   </div>
 
@@ -620,7 +621,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                       {/* Spool Number Preview */}
                                       <div className="col-span-3">
                                         <label className="block text-xs text-gray-400 mb-1">
-                                          Spool #
+                                          {t("purchasing.receive.spoolNum")}
                                         </label>
                                         <div className="px-2 py-1.5 bg-gray-700/50 rounded text-xs font-mono text-gray-300 border border-gray-600">
                                           {po.po_number}-L{line.line_number}-
@@ -634,7 +635,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                       {/* Weight Input */}
                                       <div className="col-span-2">
                                         <label className="block text-xs text-gray-400 mb-1">
-                                          Weight ({line.purchase_unit})
+                                          {t("purchasing.receive.weight", { unit: line.purchase_unit })}
                                         </label>
                                         <input
                                           type="number"
@@ -662,7 +663,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                       {/* Grams Display */}
                                       <div className="col-span-2">
                                         <label className="block text-xs text-gray-400 mb-1">
-                                          Grams
+                                          {t("purchasing.receive.grams")}
                                         </label>
                                         <div className="px-2 py-1.5 bg-gray-900 rounded text-xs font-mono text-green-400 border border-gray-700">
                                           {(spool.weight_g || 0).toFixed(1)}g
@@ -672,7 +673,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                       {/* Lot Number */}
                                       <div className="col-span-2">
                                         <label className="block text-xs text-gray-400 mb-1">
-                                          Lot #
+                                          {t("purchasing.receive.lotShort")}
                                         </label>
                                         <input
                                           type="text"
@@ -685,7 +686,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                               e.target.value
                                             )
                                           }
-                                          placeholder="Optional"
+                                          placeholder={t("purchasing.receive.optional")}
                                           className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-white text-xs"
                                         />
                                       </div>
@@ -693,7 +694,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                       {/* Expiry */}
                                       <div className="col-span-2">
                                         <label className="block text-xs text-gray-400 mb-1">
-                                          Expiry
+                                          {t("purchasing.receive.expiry")}
                                         </label>
                                         <input
                                           type="date"
@@ -719,7 +720,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                               removeSpool(index, spoolIdx)
                                             }
                                             className="w-full px-2 py-1.5 text-red-400 hover:bg-red-500/10 rounded"
-                                            title="Remove spool"
+                                            title={t("purchasing.receive.removeSpool")}
                                           >
                                             <svg
                                               className="w-4 h-4 mx-auto"
@@ -760,12 +761,12 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                                           d="M12 6v6m0 0v6m0-6h6m-6 0H6"
                                         />
                                       </svg>
-                                      Add Another Spool
+                                      {t("purchasing.receive.addAnotherSpool")}
                                     </button>
 
                                     <div className="text-xs">
                                       <span className="text-gray-400">
-                                        Total:{" "}
+                                        {t("purchasing.receive.totalColon")}{" "}
                                       </span>
                                       <span
                                         className={getSpoolWeightClass(index)}
@@ -791,13 +792,13 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
             {lines.length > 0 && (
               <div className="border-t border-gray-800 pt-4">
                 <label className="block text-sm text-gray-400 mb-1">
-                  Receipt Notes (applies to all items)
+                  {t("purchasing.receive.receiptNotesAll")}
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={2}
-                  placeholder="Optional notes for this receipt transaction"
+                  placeholder={t("purchasing.receive.receiptNotesPh")}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
                 />
               </div>
@@ -808,14 +809,10 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
               <div className="text-sm text-gray-400">
                 {totals.itemsToReceive > 0 && (
                   <>
-                    Receiving{" "}
-                    <span className="text-white font-medium">
-                      {totals.itemsToReceive}
-                    </span>{" "}
-                    line items, total qty:{" "}
-                    <span className="text-white font-medium">
-                      {totals.totalQty.toFixed(2)}
-                    </span>
+                    {t("purchasing.receive.receivingSummary", {
+                      items: totals.itemsToReceive,
+                      qty: totals.totalQty.toFixed(2),
+                    })}
                   </>
                 )}
               </div>
@@ -825,7 +822,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                   onClick={onClose}
                   className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-300"
                 >
-                  Cancel
+                  {t("purchasing.receive.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -845,7 +842,7 @@ export default function ReceiveModal({ po, onClose, onReceive }) {
                       d="M5 13l4 4L19 7"
                     />
                   </svg>
-                  Receive Items
+                  {t("purchasing.receive.submit")}
                 </button>
               </div>
             </div>

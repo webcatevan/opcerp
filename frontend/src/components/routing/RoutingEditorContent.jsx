@@ -12,6 +12,7 @@ import OperationRow from "./OperationRow";
 import AddOperationForm from "./AddOperationForm";
 import RoutingModelFiles from "./RoutingModelFiles";
 import RoutingProductSearch from "./RoutingProductSearch";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function RoutingEditorContent({
   productId = null,
@@ -26,6 +27,7 @@ export default function RoutingEditorContent({
   // template). Embedded BOM page uses it to refresh lines synced from routing.
   onRoutingChanged,
 }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [routing, setRouting] = useState(null);
@@ -238,7 +240,9 @@ export default function RoutingEditorContent({
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to apply template");
+        throw new Error(
+          err.detail || t("manufacturing.routing.error.applyTemplate")
+        );
       }
 
       // Re-fetch full routing data (apply-template returns ApplyTemplateResponse,
@@ -256,7 +260,7 @@ export default function RoutingEditorContent({
   const handleCreateRouting = async () => {
     const finalProductId = selectedProductId || productId;
     if (!finalProductId) {
-      setError("Please select a product");
+      setError(t("manufacturing.routing.error.selectProduct"));
       return;
     }
 
@@ -292,7 +296,7 @@ export default function RoutingEditorContent({
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || "Failed to create routing");
+        throw new Error(err.detail || t("manufacturing.routing.error.create"));
       }
 
       const data = await res.json();
@@ -343,7 +347,7 @@ export default function RoutingEditorContent({
           );
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || "Failed to update operation");
+            throw new Error(err.detail || t("manufacturing.routing.error.updateOp"));
           }
         } else {
           const res = await fetch(
@@ -370,7 +374,7 @@ export default function RoutingEditorContent({
           );
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || "Failed to add operation");
+            throw new Error(err.detail || t("manufacturing.routing.error.addOp"));
           }
         }
       }
@@ -402,7 +406,7 @@ export default function RoutingEditorContent({
   const addOperation = async () => {
     if (loading) return;
     if (!newOperation.operation_type) {
-      setError("Please select an operation type");
+      setError(t("manufacturing.routing.error.selectOpType"));
       return;
     }
 
@@ -410,7 +414,7 @@ export default function RoutingEditorContent({
       (wc) => wc.id === parseInt(newOperation.work_center_id)
     );
     if (!workCenter) {
-      setError("Please select a work center");
+      setError(t("manufacturing.routing.error.selectWc"));
       return;
     }
 
@@ -461,7 +465,9 @@ export default function RoutingEditorContent({
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(
-            typeof err.detail === "string" ? err.detail : "Failed to add operation"
+            typeof err.detail === "string"
+              ? err.detail
+              : t("manufacturing.routing.error.addOp")
           );
         }
         if (routingId) {
@@ -514,7 +520,12 @@ export default function RoutingEditorContent({
     if (operation.id) {
       if (
         !window.confirm(
-          `Remove operation "${operation.operation_name || operation.operation_code || "Unnamed"}"? This cannot be undone.`
+          t("manufacturing.routing.confirmRemoveOp", {
+            name:
+              operation.operation_name ||
+              operation.operation_code ||
+              t("manufacturing.routing.unnamedOp"),
+          })
         )
       ) {
         return;
@@ -533,7 +544,8 @@ export default function RoutingEditorContent({
         if (!res.ok) {
           const errorData = await res.json().catch(() => ({}));
           throw new Error(
-            errorData.detail || `Failed to delete operation: ${res.status}`
+            errorData.detail ||
+              t("manufacturing.routing.error.deleteOp", { status: res.status })
           );
         }
 
@@ -546,7 +558,7 @@ export default function RoutingEditorContent({
         setError(null);
         onRoutingChanged?.();
       } catch (err) {
-        setError(err.message || "Failed to remove operation");
+        setError(err.message || t("manufacturing.routing.error.removeOp"));
         console.error("Failed to remove operation:", err);
       } finally {
         setLoading(false);
@@ -656,14 +668,16 @@ export default function RoutingEditorContent({
     !selectedProductId && !productId && !routingId && !routing;
 
   return (
-    <>
+    <div data-zh-skip>
       {/* Header — shown in modal mode only */}
       {!embedded && (
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold text-white">
             {routing
-              ? `Edit Routing: ${routing.code || routing.name}`
-              : "Create Routing"}
+              ? t("manufacturing.routing.titleEdit", {
+                  name: routing.code || routing.name,
+                })
+              : t("manufacturing.routing.titleCreate")}
           </h2>
           <button
             onClick={onCancel}
@@ -696,7 +710,7 @@ export default function RoutingEditorContent({
       {needsProductSelection && (
         <div className="mb-6 p-4 bg-gray-800 rounded-lg border border-gray-700">
           <label className="block text-sm font-medium text-gray-300 mb-2">
-            Select Product *
+            {t("manufacturing.routing.selectProduct")}
           </label>
           <RoutingProductSearch
             products={productList}
@@ -709,7 +723,7 @@ export default function RoutingEditorContent({
             }}
           />
           <p className="text-xs text-gray-500 mt-2">
-            Select a product to create or edit its routing
+            {t("manufacturing.routing.selectProductHint")}
           </p>
         </div>
       )}
@@ -721,7 +735,7 @@ export default function RoutingEditorContent({
           {!routing && templates.length > 0 && (
             <div className="mb-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
               <h4 className="font-semibold mb-3 text-blue-400">
-                Apply Template
+                {t("manufacturing.routing.applyTemplateSection")}
               </h4>
               <div className="flex gap-2">
                 <select
@@ -729,10 +743,16 @@ export default function RoutingEditorContent({
                   onChange={(e) => setSelectedTemplate(e.target.value)}
                   className="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded text-white"
                 >
-                  <option value="">Select a template...</option>
+                  <option value="">
+                    {t("manufacturing.routing.selectTemplate")}
+                  </option>
                   {templates.map((tpl) => (
                     <option key={tpl.id} value={tpl.id}>
-                      {tpl.code} - {tpl.name} ({tpl.operation_count} operations)
+                      {t("manufacturing.routing.templateOption", {
+                        code: tpl.code,
+                        name: tpl.name,
+                        count: tpl.operation_count,
+                      })}
                     </option>
                   ))}
                 </select>
@@ -741,7 +761,7 @@ export default function RoutingEditorContent({
                   disabled={!selectedTemplate || loading}
                   className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
                 >
-                  Apply Template
+                  {t("manufacturing.routing.applyTemplate")}
                 </button>
               </div>
             </div>
@@ -753,44 +773,45 @@ export default function RoutingEditorContent({
           {/* Operations */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold">Operations</h3>
+              <h3 className="text-lg font-semibold">
+                {t("manufacturing.routing.operationsTitle")}
+              </h3>
               <button
                 onClick={() => setShowAddOperation(true)}
                 className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
               >
-                + Add Operation
+                {t("manufacturing.routing.addOperation")}
               </button>
             </div>
 
             {operations.length === 0 ? (
               <div className="text-center py-8 text-gray-400">
-                No operations added yet. Click &quot;Add Operation&quot; to get
-                started.
+                {t("manufacturing.routing.emptyOperations")}
               </div>
             ) : (
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="bg-gray-800 border-b border-gray-700">
                     <th className="border border-gray-700 p-2 text-left text-gray-300">
-                      Seq
+                      {t("manufacturing.routing.col.seq")}
                     </th>
                     <th className="border border-gray-700 p-2 text-left text-gray-300">
-                      Operation
+                      {t("manufacturing.routing.col.operation")}
                     </th>
                     <th className="border border-gray-700 p-2 text-left text-gray-300">
-                      Work Center
+                      {t("manufacturing.routing.col.workCenter")}
                     </th>
                     <th className="border border-gray-700 p-2 text-right text-gray-300">
-                      Setup (min)
+                      {t("manufacturing.routing.col.setup")}
                     </th>
                     <th className="border border-gray-700 p-2 text-right text-gray-300">
-                      Run (min)
+                      {t("manufacturing.routing.col.run")}
                     </th>
                     <th className="border border-gray-700 p-2 text-right text-gray-300">
-                      Cost
+                      {t("manufacturing.routing.col.cost")}
                     </th>
                     <th className="border border-gray-700 p-2 text-center text-gray-300">
-                      Actions
+                      {t("manufacturing.routing.col.actions")}
                     </th>
                   </tr>
                 </thead>
@@ -821,13 +842,17 @@ export default function RoutingEditorContent({
                       colSpan="3"
                       className="border border-gray-700 p-2 text-right text-gray-300"
                     >
-                      Total:
+                      {t("manufacturing.routing.total")}
                     </td>
                     <td className="border border-gray-700 p-2 text-right text-white">
-                      {totalSetup.toFixed(1)} min
+                      {t("manufacturing.routing.totalMinutes", {
+                        value: totalSetup.toFixed(1),
+                      })}
                     </td>
                     <td className="border border-gray-700 p-2 text-right text-white">
-                      {totalRun.toFixed(1)} min
+                      {t("manufacturing.routing.totalMinutes", {
+                        value: totalRun.toFixed(1),
+                      })}
                     </td>
                     <td className="border border-gray-700 p-2 text-right text-white">
                       ${totalCost.toFixed(2)}
@@ -867,7 +892,7 @@ export default function RoutingEditorContent({
                 className="px-4 py-2 border rounded-md hover:bg-gray-50"
                 disabled={loading}
               >
-                Cancel
+                {t("manufacturing.routing.cancel")}
               </button>
             )}
             <button
@@ -876,10 +901,10 @@ export default function RoutingEditorContent({
               disabled={loading || operations.length === 0}
             >
               {loading
-                ? "Saving..."
+                ? t("manufacturing.routing.saving")
                 : routing
-                  ? "Update Routing"
-                  : "Create Routing"}
+                  ? t("manufacturing.routing.update")
+                  : t("manufacturing.routing.create")}
             </button>
           </div>
         </>
@@ -899,6 +924,6 @@ export default function RoutingEditorContent({
         material={selectedMaterial}
         onSave={handleMaterialSave}
       />
-    </>
+    </div>
   );
 }

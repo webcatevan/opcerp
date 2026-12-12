@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
+import { useI18n } from "../../hooks/useI18n";
 import { API_URL } from "../../config/api";
 
 // ---------------------------------------------------------------------------
@@ -45,10 +46,11 @@ function Spinner({ small = false }) {
 // ---------------------------------------------------------------------------
 
 function StatusBadge({ status, unmatchedCount }) {
+  const { t } = useI18n();
   if (status === "queued") {
     return (
       <span className="text-xs text-gray-400 bg-gray-700 px-2 py-0.5 rounded-full">
-        queued
+        {t("intake.batch.status.queued")}
       </span>
     );
   }
@@ -56,7 +58,7 @@ function StatusBadge({ status, unmatchedCount }) {
     return (
       <span className="flex items-center gap-1 text-xs text-blue-300">
         <Spinner small />
-        parsing…
+        {t("intake.batch.status.parsing")}
       </span>
     );
   }
@@ -64,28 +66,28 @@ function StatusBadge({ status, unmatchedCount }) {
     return (
       <span className="flex items-center gap-1 text-xs text-blue-300">
         <Spinner small />
-        matching…
+        {t("intake.batch.status.matching")}
       </span>
     );
   }
   if (status === "ready") {
     return (
       <span className="text-xs text-green-400 bg-green-500/10 border border-green-500/30 px-2 py-0.5 rounded-full">
-        ✓ ready
+        {t("intake.batch.status.ready")}
       </span>
     );
   }
   if (status === "needs-attention") {
     return (
       <span className="text-xs text-yellow-400 bg-yellow-500/10 border border-yellow-500/30 px-2 py-0.5 rounded-full">
-        {unmatchedCount} unmatched
+        {t("intake.batch.status.unmatched", { count: unmatchedCount })}
       </span>
     );
   }
   if (status === "error") {
     return (
       <span className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 px-2 py-0.5 rounded-full">
-        error
+        {t("intake.batch.status.error")}
       </span>
     );
   }
@@ -93,21 +95,21 @@ function StatusBadge({ status, unmatchedCount }) {
     return (
       <span className="flex items-center gap-1 text-xs text-blue-300">
         <Spinner small />
-        creating…
+        {t("intake.batch.status.creating")}
       </span>
     );
   }
   if (status === "created") {
     return (
       <span className="text-xs text-green-400 bg-green-500/10 border border-green-500/30 px-2 py-0.5 rounded-full">
-        ✓ created
+        {t("intake.batch.status.created")}
       </span>
     );
   }
   if (status === "create-failed") {
     return (
       <span className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 px-2 py-0.5 rounded-full">
-        ✗ failed
+        {t("intake.batch.status.createFailed")}
       </span>
     );
   }
@@ -119,6 +121,7 @@ function StatusBadge({ status, unmatchedCount }) {
 // ---------------------------------------------------------------------------
 
 function SlotResolutionPanel({ item, onResolveSlot }) {
+  const { t } = useI18n();
   const { matchResults, matchChoices } = item;
   if (!matchResults) return null;
 
@@ -142,7 +145,7 @@ function SlotResolutionPanel({ item, onResolveSlot }) {
               {r.color_hex ? ` · ${r.color_hex}` : ""}
             </span>
             {options.length === 0 ? (
-              <span className="text-xs text-red-400">No suggestions</span>
+              <span className="text-xs text-red-400">{t("intake.batch.noSuggestions")}</span>
             ) : (
               <select
                 className="flex-1 min-w-32 bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-xs focus:outline-none focus:border-blue-500"
@@ -183,6 +186,7 @@ function SlotResolutionPanel({ item, onResolveSlot }) {
 
 // Render per-slot match column cell
 function MatchCell({ item, onResolveSlot }) {
+  const { t } = useI18n();
   const { status, matchResults, matchChoices } = item;
 
   if (status === "queued" || status === "parsing" || status === "matching") {
@@ -228,6 +232,7 @@ function MatchCell({ item, onResolveSlot }) {
 // ---------------------------------------------------------------------------
 
 export default function AdminIntakeBatch() {
+  const { t } = useI18n();
   const toast = useToast();
   const api = useApi();
   const { isPro, loading: flagsLoading } = useFeatureFlags();
@@ -265,11 +270,11 @@ export default function AdminIntakeBatch() {
 
   if (!isPro) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" data-zh-skip>
         <div>
-          <h1 className="text-2xl font-bold text-white">Intake Batch</h1>
+          <h1 className="text-2xl font-bold text-white">{t("intake.batch.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Drop multiple sliced files and review them all at once
+            {t("intake.batch.subtitle")}
           </p>
         </div>
         <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-6 text-center">
@@ -286,17 +291,13 @@ export default function AdminIntakeBatch() {
               d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
             />
           </svg>
-          <h3 className="text-lg font-semibold text-white mb-2">PRO Feature</h3>
-          <p className="text-gray-400 mb-4">
-            Intake Batch lets you drop multiple sliced .gcode.3mf files at
-            once, auto-parse and match filament spools for each, and triage the
-            full set before committing any SKUs.
-          </p>
+          <h3 className="text-lg font-semibold text-white mb-2">{t("intake.studio.proFeature")}</h3>
+          <p className="text-gray-400 mb-4">{t("intake.batch.proBody")}</p>
           <a
             href="/pricing"
             className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition-colors"
           >
-            Upgrade to PRO
+            {t("intake.studio.upgrade")}
           </a>
         </div>
       </div>
@@ -376,7 +377,7 @@ export default function AdminIntakeBatch() {
       if (!res.ok) {
         updateItem(id, {
           status: "error",
-          error: data.detail || `Parse failed (${res.status})`,
+          error: data.detail || `{t("intake.batch.parseFailed")} (${res.status})`,
         });
         return;
       }
@@ -385,7 +386,7 @@ export default function AdminIntakeBatch() {
     } catch (err) {
       updateItem(id, {
         status: "error",
-        error: err.message || "Parse failed",
+        error: err.message || t("intake.batch.parseFailed"),
       });
       return;
     }
@@ -425,7 +426,7 @@ export default function AdminIntakeBatch() {
     } catch (err) {
       updateItem(id, {
         status: "error",
-        error: err.message || "Match failed",
+        error: err.message || t("intake.batch.matchFailed"),
       });
       return;
     }
@@ -534,7 +535,7 @@ export default function AdminIntakeBatch() {
 
   const handleFiles = async (rawFiles) => {
     if (processing) {
-      toast.error("A batch is already processing — wait for it to finish.");
+      toast.error(t("intake.batch.alreadyProcessing"));
       return;
     }
 
@@ -544,7 +545,7 @@ export default function AdminIntakeBatch() {
     });
 
     if (validFiles.length === 0) {
-      toast.error("Please select .3mf or .gcode.3mf files");
+      toast.error(t("intake.batch.selectFiles"));
       return;
     }
     if (validFiles.length < rawFiles.length) {
@@ -558,7 +559,7 @@ export default function AdminIntakeBatch() {
     try {
       ctx = await ensureContext();
     } catch (err) {
-      toast.error(err.message || "Failed to load context");
+      toast.error(err.message || t("intake.toast.loadContextFailed"));
       // Continue anyway — work center will just be null
     }
 
@@ -634,7 +635,7 @@ export default function AdminIntakeBatch() {
     const skippedCount = snapshot.filter((it) => !isCreatable(it.status)).length;
 
     if (readyItems.length === 0) {
-      toast.error("No ready items to create");
+      toast.error(t("intake.batch.noReady"));
       return;
     }
 
@@ -734,7 +735,7 @@ export default function AdminIntakeBatch() {
         });
         createdCount++;
       } catch (err) {
-        const errMsg = err.message || "SKU creation failed";
+        const errMsg = err.message || t("intake.toast.skuFailed");
         updateItem(item.id, {
           status: "create-failed",
           createError: errMsg,
@@ -755,9 +756,7 @@ export default function AdminIntakeBatch() {
     });
 
     if (failedCount === 0) {
-      toast.success(
-        `Created ${createdCount} SKU${createdCount !== 1 ? "s" : ""}`
-      );
+      toast.success(t("intake.batch.created", { count: createdCount }));
     } else {
       toast.warn(
         `Created ${createdCount}, failed ${failedCount}, skipped ${skippedCount}`
@@ -794,10 +793,10 @@ export default function AdminIntakeBatch() {
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Page header */}
       <div>
-        <h1 className="text-2xl font-bold text-white">Intake Batch</h1>
+        <h1 className="text-2xl font-bold text-white">{t("intake.batch.title")}</h1>
         <p className="text-gray-400 mt-1">
           Drop multiple sliced files to parse, match, and triage before
           creating SKUs
@@ -818,7 +817,7 @@ export default function AdminIntakeBatch() {
         onClick={() => document.getElementById("batch-file-input").click()}
         role="button"
         tabIndex={0}
-        aria-label="Upload sliced .gcode.3mf files"
+        aria-label={t("intake.batch.uploadAria")}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -848,7 +847,7 @@ export default function AdminIntakeBatch() {
           />
         </svg>
         <p className="text-gray-300 font-medium mb-1">
-          Drop .gcode.3mf files here
+          {t("intake.batch.dropHere")}
         </p>
         <p className="text-gray-500 text-sm">
           or click to select multiple files
@@ -875,7 +874,7 @@ export default function AdminIntakeBatch() {
             )}
             {!processing && !creating && processingCount === 0 && (
               <span className="text-gray-400 text-sm">
-                All files processed
+                {t("intake.batch.allProcessed")}
               </span>
             )}
             <div className="flex items-center gap-4 ml-auto flex-wrap">
@@ -884,8 +883,7 @@ export default function AdminIntakeBatch() {
                 <span className="text-white font-medium">{totalItems}</span>
               </span>
               {readyCount > 0 && (
-                <span className="text-green-400 text-sm">
-                  Ready:{" "}
+                <span className="text-green-400 text-sm">{t("intake.batch.readyLabel")}:{" "}
                   <span className="font-medium">{readyCount}</span>
                 </span>
               )}
@@ -983,7 +981,7 @@ export default function AdminIntakeBatch() {
           <button
             onClick={() => setCreateSummary(null)}
             className="ml-auto text-gray-500 hover:text-gray-300 transition-colors"
-            aria-label="Dismiss"
+            aria-label={t("intake.common.dismiss")}
           >
             ×
           </button>
@@ -1004,7 +1002,7 @@ export default function AdminIntakeBatch() {
                   onClick={() => setBatchCategoryId(null)}
                   className="ml-2 text-xs text-blue-400 hover:text-blue-300"
                 >
-                  Clear
+                  {t("intake.common.clear")}
                 </button>
               )}
             </label>
@@ -1015,7 +1013,7 @@ export default function AdminIntakeBatch() {
               }
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
             >
-              <option value="">No category</option>
+              <option value="">{t("intake.batch.noCategory")}</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={String(cat.id)}>
                   {cat.full_path || cat.name}
@@ -1024,7 +1022,7 @@ export default function AdminIntakeBatch() {
             </select>
             {!categoriesLoaded && (
               <p className="text-gray-600 text-xs mt-1">
-                Loading categories…
+                {t("intake.batch.loadingCategories")}
               </p>
             )}
           </div>
@@ -1062,29 +1060,29 @@ export default function AdminIntakeBatch() {
               <thead>
                 <tr className="border-b border-gray-800 text-gray-400 text-xs uppercase tracking-wider">
                   <th className="px-4 py-3 text-left font-medium">
-                    Filename
+                    {t("intake.batch.col.filename")}
                   </th>
                   <th className="px-4 py-3 text-right font-medium whitespace-nowrap">
-                    Weight
+                    {t("intake.batch.col.weight")}
                   </th>
                   <th className="px-4 py-3 text-right font-medium whitespace-nowrap">
-                    Print time
+                    {t("intake.batch.col.printTime")}
                   </th>
                   <th className="px-4 py-3 text-center font-medium">
-                    Slots
+                    {t("intake.batch.col.slots")}
                   </th>
-                  <th className="px-4 py-3 text-left font-medium">Match</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("intake.batch.colMatch")}</th>
                   <th className="px-4 py-3 text-left font-medium">
-                    Name
+                    {t("intake.part.name")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium whitespace-nowrap">
-                    Work Center
+                    {t("intake.field.workCenter")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium">
-                    Status
+                    {t("intake.batch.col.status")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium">
-                    Result
+                    {t("intake.batch.col.result")}
                   </th>
                 </tr>
               </thead>
@@ -1166,7 +1164,7 @@ export default function AdminIntakeBatch() {
                             handleNameChange(item.id, e.target.value)
                           }
                           className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm w-full min-w-32 focus:outline-none focus:border-blue-500"
-                          placeholder="Product name"
+                          placeholder={t("intake.field.productName")}
                         />
                       </td>
 
@@ -1195,7 +1193,7 @@ export default function AdminIntakeBatch() {
                                 href="/admin/items"
                                 className="text-blue-400 hover:text-blue-300 text-xs underline"
                               >
-                                View item →
+                                {t("intake.batch.viewItem")}
                               </a>
                             )}
                           </div>
@@ -1239,7 +1237,7 @@ export default function AdminIntakeBatch() {
             />
           </svg>
           <p className="text-sm">
-            Drop .gcode.3mf files above to start the review queue
+            {t("intake.batch.emptyQueue")}
           </p>
         </div>
       )}

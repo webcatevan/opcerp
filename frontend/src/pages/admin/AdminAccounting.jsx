@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
+import { useI18n } from "../../hooks/useI18n";
 import DashboardTab from "../../components/accounting/DashboardTab";
 import SalesJournalTab from "../../components/accounting/SalesJournalTab";
 import PaymentsTab from "../../components/accounting/PaymentsTab";
@@ -8,19 +9,20 @@ import TaxCenterTab from "../../components/accounting/TaxCenterTab";
 import GLReportsTab from "../../components/accounting/GLReportsTab";
 import PeriodsTab from "../../components/accounting/PeriodsTab";
 
+const TAB_DEFS = [
+  { id: "dashboard", labelKey: "accounting.tab.dashboard", icon: "chart-bar", tier: "community" },
+  { id: "sales", labelKey: "accounting.tab.sales", icon: "receipt", tier: "community" },
+  { id: "payments", labelKey: "accounting.tab.payments", icon: "credit-card", tier: "community" },
+  { id: "cogs", labelKey: "accounting.tab.cogs", icon: "cube", tier: "community" },
+  { id: "tax", labelKey: "accounting.tab.tax", icon: "calculator", tier: "community" },
+  { id: "glreports", labelKey: "accounting.tab.glreports", icon: "document-report", tier: "pro" },
+  { id: "periods", labelKey: "accounting.tab.periods", icon: "calendar", tier: "pro" },
+];
+
 export default function AdminAccounting() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const { hasFeature, isEnterprise } = useFeatureFlags();
-
-  const tabs = [
-    { id: "dashboard", label: "Dashboard", icon: "chart-bar", tier: "community" },
-    { id: "sales", label: "Sales Journal", icon: "receipt", tier: "community" },
-    { id: "payments", label: "Payments", icon: "credit-card", tier: "community" },
-    { id: "cogs", label: "COGS & Materials", icon: "cube", tier: "community" },
-    { id: "tax", label: "Tax Center", icon: "calculator", tier: "community" },
-    { id: "glreports", label: "GL Reports", icon: "document-report", tier: "pro" },
-    { id: "periods", label: "Periods", icon: "calendar", tier: "pro" },
-  ];
+  const { t } = useI18n();
 
   // Check if user can access a tab based on their tier. The GL/period tabs
   // back the PRO-gated accounting endpoints (require_feature("accounting")
@@ -153,25 +155,31 @@ export default function AdminAccounting() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-white">Accounting</h1>
-        <p className="text-gray-400 mt-1">
-          Financial overview, sales journal, and tax reports
-        </p>
+        <h1 className="text-2xl font-bold text-white">{t("accounting.title")}</h1>
+        <p className="text-gray-400 mt-1">{t("accounting.subtitle")}</p>
       </div>
 
       {/* Tab Navigation */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-1 flex flex-wrap gap-1">
-        {tabs.map((tab) => {
+        {TAB_DEFS.map((tab) => {
           const accessible = canAccessTab(tab.tier);
           return (
             <button
               key={tab.id}
               onClick={() => accessible && setActiveTab(tab.id)}
               disabled={!accessible}
-              title={!accessible ? `Requires ${tab.tier === "pro" ? "Pro" : "Enterprise"} tier` : ""}
+              title={
+                !accessible
+                  ? t(
+                      tab.tier === "pro"
+                        ? "accounting.requiresPro"
+                        : "accounting.requiresEnterprise",
+                    )
+                  : ""
+              }
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 activeTab === tab.id
                   ? "bg-blue-600 text-white"
@@ -181,7 +189,7 @@ export default function AdminAccounting() {
               }`}
             >
               {getTabIcon(tab.icon)}
-              {tab.label}
+              {t(tab.labelKey)}
               {!accessible && (
                 <svg className="w-3 h-3 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -207,13 +215,13 @@ export default function AdminAccounting() {
         (canAccessTab("pro") ? (
           <GLReportsTab />
         ) : (
-          <LockedAccountingPanel label="GL Reports" />
+          <LockedAccountingPanel label={t("accounting.locked.glLabel")} />
         ))}
       {activeTab === "periods" &&
         (canAccessTab("pro") ? (
           <PeriodsTab />
         ) : (
-          <LockedAccountingPanel label="Accounting Periods" />
+          <LockedAccountingPanel label={t("accounting.locked.periodsLabel")} />
         ))}
     </div>
   );
@@ -222,6 +230,7 @@ export default function AdminAccounting() {
 // Locked panel for PRO-gated accounting tabs (GL Reports / Periods). Mirrors
 // the AdminIntakeStudio PRO upsell shape.
 function LockedAccountingPanel({ label }) {
+  const { t } = useI18n();
   return (
     <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-6 text-center">
       <svg
@@ -237,17 +246,17 @@ function LockedAccountingPanel({ label }) {
           d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
         />
       </svg>
-      <h3 className="text-lg font-semibold text-white mb-2">PRO Feature</h3>
+      <h3 className="text-lg font-semibold text-white mb-2">
+        {t("accounting.locked.proFeature")}
+      </h3>
       <p className="text-gray-400 mb-4">
-        {label} is part of FilaOps PRO accounting — general-ledger reporting and
-        period close on top of your community sales journal, payments, and tax
-        center.
+        {t("accounting.locked.description", { label })}
       </p>
       <a
         href="/pricing"
         className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition-colors"
       >
-        Upgrade to PRO
+        {t("accounting.locked.upgrade")}
       </a>
     </div>
   );

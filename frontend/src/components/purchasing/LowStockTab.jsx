@@ -1,4 +1,5 @@
 import { statusColors } from "./constants";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function LowStockTab({
   lowStockItems,
@@ -13,8 +14,9 @@ export default function LowStockTab({
   onCreatePO,
   onCreatePOFromSelection,
 }) {
+  const { t } = useI18n();
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Enhanced Summary Cards */}
       {lowStockSummary && (
         <div className="grid grid-cols-4 gap-4">
@@ -22,25 +24,25 @@ export default function LowStockTab({
             <div className="text-3xl font-bold text-red-400">
               {lowStockSummary.critical_count || 0}
             </div>
-            <div className="text-sm text-gray-400">Critical (Out of Stock)</div>
+            <div className="text-sm text-gray-400">{t("purchasing.lowStock.critical")}</div>
           </div>
           <div className="bg-orange-500/10 border border-orange-500/30 rounded-xl p-4">
             <div className="text-3xl font-bold text-orange-400">
               {lowStockSummary.urgent_count || 0}
             </div>
-            <div className="text-sm text-gray-400">Urgent (&lt;50% Reorder)</div>
+            <div className="text-sm text-gray-400">{t("purchasing.lowStock.urgent")}</div>
           </div>
           <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4">
             <div className="text-3xl font-bold text-yellow-400">
               {lowStockSummary.low_count || 0}
             </div>
-            <div className="text-sm text-gray-400">Low Stock</div>
+            <div className="text-sm text-gray-400">{t("purchasing.lowStock.low")}</div>
           </div>
           <div className="bg-gray-700/30 border border-gray-600 rounded-xl p-4">
             <div className="text-3xl font-bold text-white">
               ${lowStockSummary.total_shortfall_value?.toFixed(0) || "0"}
             </div>
-            <div className="text-sm text-gray-400">Shortfall Value</div>
+            <div className="text-sm text-gray-400">{t("purchasing.lowStock.shortfallValue")}</div>
           </div>
         </div>
       )}
@@ -52,7 +54,7 @@ export default function LowStockTab({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <span className="text-blue-300 text-sm">
-            <strong>{lowStockSummary.mrp_shortage_count}</strong> items have MRP-driven shortages from active sales orders
+            {t("purchasing.lowStock.mrpAlert", { count: lowStockSummary.mrp_shortage_count })}
           </span>
         </div>
       )}
@@ -62,12 +64,12 @@ export default function LowStockTab({
         <div className="p-4 border-b border-gray-800 flex justify-between items-center">
           <div>
             <h3 className="text-lg font-semibold text-white">
-              Items Requiring Attention
+              {t("purchasing.lowStock.title")}
             </h3>
             <p className="text-sm text-gray-400 mt-0.5">
-              {lowStockItems.length} items below reorder point or with MRP shortages
+              {t("purchasing.lowStock.subtitle", { count: lowStockItems.length })}
               {selectedLowStockIds.size > 0 && (
-                <span className="ml-2 text-blue-400">({selectedLowStockIds.size} selected)</span>
+                <span className="ml-2 text-blue-400">{t("purchasing.lowStock.selected", { count: selectedLowStockIds.size })}</span>
               )}
             </p>
           </div>
@@ -79,7 +81,7 @@ export default function LowStockTab({
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                   </svg>
-                  Create PO ({selectedLowStockIds.size})
+                  {t("purchasing.lowStock.createPOCount", { count: selectedLowStockIds.size })}
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
@@ -96,7 +98,7 @@ export default function LowStockTab({
                     >
                       <div className="font-medium">{group.vendorName}</div>
                       <div className="text-xs text-gray-400">
-                        {group.items.length} items · ${group.totalValue.toFixed(2)}
+                        {t("purchasing.lowStock.groupItems", { count: group.items.length, value: group.totalValue.toFixed(2) })}
                       </div>
                     </button>
                   ))}
@@ -110,7 +112,7 @@ export default function LowStockTab({
                 onClick={clearLowStockSelection}
                 className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm text-gray-300"
               >
-                Clear
+                {t("purchasing.lowStock.clear")}
               </button>
             )}
 
@@ -122,7 +124,7 @@ export default function LowStockTab({
               <svg className={`w-4 h-4 ${lowStockLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              {lowStockLoading ? "Refreshing..." : "Refresh"}
+              {lowStockLoading ? t("purchasing.lowStock.refreshing") : t("purchasing.lowStock.refresh")}
             </button>
           </div>
         </div>
@@ -130,7 +132,7 @@ export default function LowStockTab({
         {lowStockLoading ? (
           <div className="p-8 text-center text-gray-400">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-3"></div>
-            Loading low stock items...
+            {t("purchasing.lowStock.loading")}
           </div>
         ) : lowStockItems.length === 0 ? (
           <div className="p-12 text-center">
@@ -138,10 +140,10 @@ export default function LowStockTab({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div className="text-green-400 text-lg font-medium mb-2">
-              All Stock Levels OK
+              {t("purchasing.lowStock.allOk")}
             </div>
             <p className="text-gray-400 text-sm">
-              No items are currently below their reorder point.
+              {t("purchasing.lowStock.allOkHint")}
             </p>
           </div>
         ) : (
@@ -157,25 +159,25 @@ export default function LowStockTab({
                   />
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Urgency
+                  {t("purchasing.lowStock.col.urgency")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Item
+                  {t("purchasing.lowStock.col.item")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Category
+                  {t("purchasing.lowStock.col.category")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Available
+                  {t("purchasing.lowStock.col.available")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Reorder Pt
+                  {t("purchasing.lowStock.col.reorderPt")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Shortfall
+                  {t("purchasing.lowStock.col.shortfall")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Actions
+                  {t("purchasing.lowStock.col.actions")}
                 </th>
               </tr>
             </thead>
@@ -204,22 +206,22 @@ export default function LowStockTab({
                       <div className="flex items-center gap-2">
                         {isCritical && (
                           <span className="px-2 py-0.5 bg-red-500/20 text-red-400 rounded text-xs font-medium">
-                            CRITICAL
+                            {t("purchasing.lowStock.badge.critical")}
                           </span>
                         )}
                         {isUrgent && (
                           <span className="px-2 py-0.5 bg-orange-500/20 text-orange-400 rounded text-xs font-medium">
-                            URGENT
+                            {t("purchasing.lowStock.badge.urgent")}
                           </span>
                         )}
                         {!isCritical && !isUrgent && (
                           <span className="px-2 py-0.5 bg-yellow-500/20 text-yellow-400 rounded text-xs font-medium">
-                            LOW
+                            {t("purchasing.lowStock.badge.low")}
                           </span>
                         )}
                         {hasMrpShortage && (
-                          <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 rounded text-xs" title="MRP shortage from active orders">
-                            MRP
+                          <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 rounded text-xs" title={t("purchasing.lowStock.mrpTitle")}>
+                            {t("purchasing.lowStock.badge.mrp")}
                           </span>
                         )}
                       </div>
@@ -255,12 +257,12 @@ export default function LowStockTab({
                       </span>
                       {item.mrp_shortage > 0 && item.shortage_source === "mrp" && (
                         <div className="text-xs text-blue-400 mt-1">
-                          (MRP: {item.mrp_shortage.toFixed(2)})
+                          {t("purchasing.lowStock.mrpOnly", { qty: item.mrp_shortage.toFixed(2) })}
                         </div>
                       )}
                       {item.mrp_shortage > 0 && item.shortage_source === "both" && (
                         <div className="text-xs text-purple-400 mt-1">
-                          +MRP: {item.mrp_shortage.toFixed(2)}
+                          {t("purchasing.lowStock.mrpExtra", { qty: item.mrp_shortage.toFixed(2) })}
                         </div>
                       )}
                     </td>
@@ -270,7 +272,7 @@ export default function LowStockTab({
                           onClick={() => onCreatePO(item)}
                           className="px-3 py-1 bg-blue-600 hover:bg-blue-700 rounded text-xs text-white"
                         >
-                          Create PO
+                          {t("purchasing.lowStock.createPO")}
                         </button>
                         <button
                           onClick={() =>
@@ -278,7 +280,7 @@ export default function LowStockTab({
                           }
                           className="px-3 py-1 bg-gray-700 hover:bg-gray-600 rounded text-xs text-gray-300"
                         >
-                          Edit Item
+                          {t("purchasing.lowStock.editItem")}
                         </button>
                       </div>
                     </td>

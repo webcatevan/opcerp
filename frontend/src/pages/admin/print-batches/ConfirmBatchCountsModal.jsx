@@ -2,28 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useApi } from "../../../hooks/useApi";
 import { useToast } from "../../../components/Toast";
 import Modal from "../../../components/Modal";
+import { useI18n } from "../../../hooks/useI18n";
 import { BATCH_API, partsOnPlate } from "./printBatchHelpers";
-
-// ---------------------------------------------------------------------------
-// Confirm a print batch's counts (FilaOps PRO, print batches S9).
-//
-// The plate is off the printer: the operator says, per part, how many came
-// out good and how many are scrap (prefilled with the plan). PRO's
-// POST /api/v1/pro/print-batches/{id}/complete then completes every member
-// order in one transaction: scrap lands on stock top-ups first, the run's
-// minutes are shared so the orders add up to the run, zero-good orders close
-// as scrapped and short ones are accepted short unless kept open.
-// "Preview" sends the same request with dry_run and changes nothing.
-// FilaFarm (S10) opens this same modal when the printer finishes.
-// ---------------------------------------------------------------------------
-
-const OUTCOME_LABELS = {
-  complete: "Order complete",
-  accept_short: "Accepted short",
-  stays_short: "Stays short",
-  close_scrapped: "Closed as scrapped",
-  continues: "Goes on to its next step",
-};
 
 /** Minutes since the plate started, as a suggestion for the run time. */
 function minutesSince(start) {
@@ -35,8 +15,8 @@ function minutesSince(start) {
 export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onCompleted }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const parts = useMemo(() => partsOnPlate(batch?.members), [batch]);
-  // Mounted when opened, so the counts start from the plan (every piece good).
   const [counts, setCounts] = useState(() =>
     Object.fromEntries(parts.map((p) => [p.product_id, { good: p.planned, scrapped: 0 }])),
   );
@@ -48,6 +28,12 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
   const [acceptShort, setAcceptShort] = useState(true);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  const outcomeLabel = (outcome) => {
+    const key = `printBatches.confirm.outcome.${outcome}`;
+    const translated = t(key);
+    return translated === key ? outcome : translated;
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -68,10 +54,14 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
       const c = counts[p.product_id];
       return !c || c.good + c.scrapped !== p.planned;
     })
-    .map((p) => `${p.name}: good + scrapped must be ${p.planned}`);
+    .map((p) =>
+      t("printBatches.confirm.problemSum", { name: p.name, planned: p.planned }),
+    );
   const anyScrap = parts.some((p) => (counts[p.product_id]?.scrapped || 0) > 0);
-  if (anyScrap && !reason) problems.push("choose why pieces were scrapped");
-  if (runMinutes === "" || Number(runMinutes) < 0) problems.push("enter the run time in minutes");
+  if (anyScrap && !reason) problems.push(t("printBatches.confirm.problemScrapReason"));
+  if (runMinutes === "" || Number(runMinutes) < 0) {
+    problems.push(t("printBatches.confirm.problemRunMinutes"));
+  }
 
   const request = (dryRun) => ({
     dry_run: dryRun,
@@ -89,12 +79,12 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
       if (dryRun) {
         setPreview(data);
       } else {
-        toast.success(`${batch.code} confirmed`);
+        toast.success(t("printBatches.confirm.toastConfirmed", { code: batch.code }));
         onCompleted?.(data);
         onClose();
       }
     } catch (err) {
-      toast.error(err?.message || "Could not confirm the counts");
+      toast.error(err?.message || t("printBatches.confirm.toastFailed"));
     } finally {
       setBusy(false);
     }
@@ -102,19 +92,21 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
 
   if (!batch) return null;
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Confirm counts: ${batch.code}`} className="w-full max-w-2xl">
-      <div className="p-6 space-y-4 text-sm">
-        <p className="text-gray-400">
-          Count every piece on the plate as good or scrap. Scrap is taken from stock top-ups before
-          orders for customers.
-        </p>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t("printBatches.confirm.title", { code: batch.code })}
+      className="w-full max-w-2xl"
+    >
+      <div className="p-6 space-y-4 text-sm" data-zh-skip>
+        <p className="text-gray-400">{t("printBatches.confirm.intro")}</p>
         <table className="w-full">
           <thead className="text-gray-400 text-left">
             <tr>
-              <th className="py-1">Part</th>
-              <th className="py-1 w-20">Planned</th>
-              <th className="py-1 w-24">Good</th>
-              <th className="py-1 w-24">Scrapped</th>
+              <th className="py-1">{t("printBatches.confirm.col.part")}</th>
+              <th className="py-1 w-20">{t("printBatches.confirm.col.planned")}</th>
+              <th className="py-1 w-24">{t("printBatches.confirm.col.good")}</th>
+              <th className="py-1 w-24">{t("printBatches.confirm.col.scrapped")}</th>
             </tr>
           </thead>
           <tbody>
@@ -140,47 +132,72 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
         </table>
         <div className="grid grid-cols-2 gap-4">
           <label className="block text-gray-300">
-            Run time (minutes)
+            {t("printBatches.confirm.runMinutes")}
             <input
               type="number"
               min="0"
               value={runMinutes}
-              onChange={(e) => { setRunMinutes(e.target.value); setPreview(null); }}
+              onChange={(e) => {
+                setRunMinutes(e.target.value);
+                setPreview(null);
+              }}
               className="mt-1 w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white"
             />
           </label>
           <label className="block text-gray-300">
-            Scrap reason
+            {t("printBatches.confirm.scrapReason")}
             <select
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               disabled={!anyScrap}
               className="mt-1 w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white disabled:opacity-50"
             >
-              <option value="">{anyScrap ? "Choose a reason" : "Nothing scrapped"}</option>
+              <option value="">
+                {anyScrap
+                  ? t("printBatches.confirm.chooseReason")
+                  : t("printBatches.confirm.nothingScrapped")}
+              </option>
               {reasons.map((r) => (
-                <option key={r.code} value={r.code}>{r.name || r.code}</option>
+                <option key={r.code} value={r.code}>
+                  {r.name || r.code}
+                </option>
               ))}
             </select>
           </label>
         </div>
         <label className="flex items-center gap-2 text-gray-300">
-          <input type="checkbox" checked={acceptShort} onChange={(e) => setAcceptShort(e.target.checked)} />
-          Accept short orders now, so their good pieces go on hand
+          <input
+            type="checkbox"
+            checked={acceptShort}
+            onChange={(e) => setAcceptShort(e.target.checked)}
+          />
+          {t("printBatches.confirm.acceptShort")}
         </label>
         {problems.length > 0 && (
           <ul className="text-amber-400 list-disc pl-5">
-            {problems.map((p) => <li key={p}>{p}</li>)}
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
           </ul>
         )}
         {preview && (
           <div className="bg-gray-800/60 rounded p-3">
-            <div className="text-gray-300 mb-1">If you confirm ({preview.run_minutes} min shared):</div>
+            <div className="text-gray-300 mb-1">
+              {t("printBatches.confirm.previewHeader", {
+                minutes: preview.run_minutes,
+              })}
+            </div>
             <ul className="space-y-1">
               {preview.members.map((row) => (
                 <li key={row.member_id} className="text-gray-300">
-                  Order {row.order_id} ({row.role}): {row.good} good, {row.scrapped} scrapped,{" "}
-                  {row.minutes} min — {OUTCOME_LABELS[row.order_outcome] || row.order_outcome}
+                  {t("printBatches.confirm.previewRow", {
+                    orderId: row.order_id,
+                    role: row.role,
+                    good: row.good,
+                    scrapped: row.scrapped,
+                    minutes: row.minutes,
+                    outcome: outcomeLabel(row.order_outcome),
+                  })}
                 </li>
               ))}
             </ul>
@@ -188,7 +205,7 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
         )}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-gray-300 hover:text-white">
-            Cancel
+            {t("printBatches.confirm.cancel")}
           </button>
           <button
             type="button"
@@ -196,7 +213,7 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
             onClick={() => submit(true)}
             className="px-4 py-2 rounded bg-gray-700 text-white disabled:opacity-50"
           >
-            Preview
+            {t("printBatches.confirm.preview")}
           </button>
           <button
             type="button"
@@ -204,7 +221,7 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
             onClick={() => submit(false)}
             className="px-4 py-2 rounded bg-blue-600 text-white disabled:opacity-50"
           >
-            Confirm counts
+            {t("printBatches.confirm.submit")}
           </button>
         </div>
       </div>

@@ -1,23 +1,25 @@
 import { Link } from "react-router-dom";
+import { useI18n } from "../../../hooks/useI18n";
 
 export function BambuddyAccessLock({ isPro }) {
+  const { t } = useI18n();
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-white">Bambuddy</h1>
+    <div className="space-y-4" data-zh-skip>
+      <h1 className="text-2xl font-bold text-white">{t("bambuddy.header.title")}</h1>
       <div className="bg-gray-800/40 border border-gray-700 rounded-lg p-6">
         <h2 className="text-lg font-semibold text-white">
-          {isPro ? "Bambuddy not enabled" : "PRO required"}
+          {isPro ? t("bambuddy.lock.notEnabled") : t("bambuddy.lock.proRequired")}
         </h2>
         <p className="text-sm text-gray-400 mt-2">
           {isPro
-            ? "This PRO license does not include the Bambu integration feature."
-            : "Bambuddy printer orchestration is available with FilaOps PRO."}
+            ? t("bambuddy.lock.notEnabledBody")
+            : t("bambuddy.lock.proRequiredBody")}
         </p>
         <Link
           to="/admin/license"
           className="inline-flex mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium"
         >
-          Open License
+          {t("bambuddy.lock.openLicense")}
         </Link>
       </div>
     </div>

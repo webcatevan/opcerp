@@ -1,13 +1,17 @@
 import { useState, useEffect } from "react";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
 import { useToast } from "../../components/Toast";
 import EmptyState from "../../components/EmptyState";
 import { SPOOL_COLORS as statusColors } from "../../lib/statusColors.js";
 import { normalizeList } from "../../lib/normalizeList";
 
+const SPOOL_STATUSES = ["active", "empty", "expired", "damaged"];
+
 export default function AdminSpools() {
   const toast = useToast();
   const api = useApi();
+  const { t } = useI18n();
   const [spools, setSpools] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -63,15 +67,21 @@ export default function AdminSpools() {
   };
 
   const handleDelete = async (spoolId) => {
-    if (!confirm("Are you sure you want to delete this spool?")) return;
+    if (!confirm(t("spools.confirm.delete"))) return;
 
     try {
       await api.del(`/api/v1/spools/${spoolId}`);
-      toast.success("Spool deleted");
+      toast.success(t("spools.toast.deleted"));
       fetchSpools();
     } catch (err) {
       toast.error(err.message);
     }
+  };
+
+  const statusLabel = (status) => {
+    const key = `spools.status.${status}`;
+    const translated = t(key);
+    return translated === key ? status || t("spools.status.active") : translated;
   };
 
   const filteredSpools = spools.filter((spool) => {
@@ -87,11 +97,11 @@ export default function AdminSpools() {
   });
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-6" data-zh-skip>
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Material Spools</h1>
-          <p className="text-gray-400 mt-1">Manage filament spools and material tracking</p>
+          <h1 className="text-2xl font-bold text-white">{t("spools.title")}</h1>
+          <p className="text-gray-400 mt-1">{t("spools.subtitle")}</p>
         </div>
         <button
           onClick={() => {
@@ -100,7 +110,7 @@ export default function AdminSpools() {
           }}
           className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
         >
-          + Add Spool
+          {t("spools.add")}
         </button>
       </div>
 
@@ -108,7 +118,7 @@ export default function AdminSpools() {
       <div className="flex flex-col sm:flex-row gap-4">
         <input
           type="text"
-          placeholder="Search spools..."
+          placeholder={t("spools.search.placeholder")}
           value={filters.search}
           onChange={(e) => setFilters({ ...filters, search: e.target.value })}
           className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
@@ -118,11 +128,12 @@ export default function AdminSpools() {
           onChange={(e) => setFilters({ ...filters, status: e.target.value })}
           className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
         >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="empty">Empty</option>
-          <option value="expired">Expired</option>
-          <option value="damaged">Damaged</option>
+          <option value="all">{t("spools.filter.allStatus")}</option>
+          {SPOOL_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {t(`spools.status.${status}`)}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -135,20 +146,20 @@ export default function AdminSpools() {
 
       {/* Table */}
       {loading ? (
-        <div className="text-center py-12 text-gray-400">Loading spools...</div>
+        <div className="text-center py-12 text-gray-400">{t("spools.loading")}</div>
       ) : filteredSpools.length === 0 ? (
         spools.length === 0 ? (
           <EmptyState
             icon="inventory"
-            title="No spools yet"
-            description="Add your first filament spool to start tracking material inventory."
-            actionLabel="Add Spool"
+            title={t("spools.empty.title")}
+            description={t("spools.empty.description")}
+            actionLabel={t("spools.addShort")}
             onAction={() => setShowAddModal(true)}
           />
         ) : (
           <EmptyState
             icon="filter"
-            title="No spools match your filters"
+            title={t("spools.empty.filteredTitle")}
             onClearFilters={() => setFilters({ status: "all", search: "" })}
           />
         )
@@ -159,22 +170,22 @@ export default function AdminSpools() {
             <thead className="bg-gray-900">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase">
-                  Spool Number
+                  {t("spools.col.spoolNumber")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase">
-                  Material
+                  {t("spools.col.material")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase">
-                  Weight
+                  {t("spools.col.weight")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase">
-                  Status
+                  {t("spools.col.status")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase">
-                  Location
+                  {t("spools.col.location")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase">
-                  Actions
+                  {t("spools.col.actions")}
                 </th>
               </tr>
             </thead>
@@ -195,7 +206,10 @@ export default function AdminSpools() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="text-white">
-                        {weightRemaining.toFixed(1)}g / {initialWeight.toFixed(1)}g
+                        {t("spools.weight.remaining", {
+                          current: weightRemaining.toFixed(1),
+                          initial: initialWeight.toFixed(1),
+                        })}
                       </div>
                       <div className="w-24 bg-gray-700 rounded-full h-1.5 mt-1">
                         <div
@@ -216,11 +230,11 @@ export default function AdminSpools() {
                           statusColors[spool.status] || statusColors.active
                         }`}
                       >
-                        {spool.status || "active"}
+                        {statusLabel(spool.status || "active")}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-gray-400 text-sm">
-                      {spool.location_name || "—"}
+                      {spool.location_name || t("spools.emDash")}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
@@ -231,13 +245,13 @@ export default function AdminSpools() {
                           }}
                           className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded"
                         >
-                          Edit
+                          {t("spools.action.edit")}
                         </button>
                         <button
                           onClick={() => handleDelete(spool.id)}
                           className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs rounded"
                         >
-                          Delete
+                          {t("spools.action.delete")}
                         </button>
                       </div>
                     </td>
@@ -274,6 +288,7 @@ export default function AdminSpools() {
 function SpoolModal({ spool, products, locations, onClose, onSave }) {
   const toast = useToast();
   const api = useApi();
+  const { t } = useI18n();
   const [form, setForm] = useState({
     spool_number: spool?.spool_number || "",
     product_id: spool?.product_id ?? null,
@@ -312,9 +327,7 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
         );
         const editedWeight = Number(form.current_weight_kg);
         if (editedWeight !== originalWeight) {
-          throw new Error(
-            "Weight updates require a reason and aren't supported from this modal yet. Use the inventory adjustment flow."
-          );
+          throw new Error(t("spools.modal.weightUpdateUnsupported"));
         }
 
         if (form.status) body.status = form.status;
@@ -340,7 +353,7 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
         await api.post("/api/v1/spools/", body);
       }
 
-      toast.success(spool ? "Spool updated" : "Spool created");
+      toast.success(spool ? t("spools.toast.updated") : t("spools.toast.created"));
       onSave();
     } catch (err) {
       toast.error(err.message);
@@ -351,14 +364,16 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
 
   return (
     <div className="fixed inset-0 z-50 overflow-auto bg-black/60 flex items-center justify-center p-4">
-      <div className="bg-gray-800 rounded-lg max-w-2xl w-full mx-4 p-6">
+      <div className="bg-gray-800 rounded-lg max-w-2xl w-full mx-4 p-6" data-zh-skip>
         <h2 className="text-xl font-bold text-white mb-4">
-          {spool ? "Edit Spool" : "Add Spool"}
+          {spool ? t("spools.modal.titleEdit") : t("spools.modal.titleAdd")}
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Spool Number *</label>
+            <label className="block text-sm text-gray-400 mb-1">
+              {t("spools.modal.spoolNumberRequired")}
+            </label>
             <input
               type="text"
               required
@@ -370,7 +385,9 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
           </div>
 
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Material *</label>
+            <label className="block text-sm text-gray-400 mb-1">
+              {t("spools.modal.materialRequired")}
+            </label>
             <select
               required
               value={form.product_id ?? ""}
@@ -383,7 +400,7 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
               disabled={!!spool}
               className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white disabled:opacity-50"
             >
-              <option value="">Select material...</option>
+              <option value="">{t("spools.modal.selectMaterial")}</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.sku} - {p.name}
@@ -394,7 +411,9 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Initial Weight (g) *</label>
+              <label className="block text-sm text-gray-400 mb-1">
+                {t("spools.modal.initialWeightRequired")}
+              </label>
               <input
                 type="number"
                 step="0.1"
@@ -406,7 +425,9 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Current Weight (g) *</label>
+              <label className="block text-sm text-gray-400 mb-1">
+                {t("spools.modal.currentWeightRequired")}
+              </label>
               <input
                 type="number"
                 step="0.1"
@@ -420,20 +441,25 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Status</label>
+              <label className="block text-sm text-gray-400 mb-1">
+                {t("spools.modal.status")}
+              </label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
                 className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white"
               >
-                <option value="active">Active</option>
-                <option value="empty">Empty</option>
-                <option value="expired">Expired</option>
-                <option value="damaged">Damaged</option>
+                {SPOOL_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {t(`spools.status.${status}`)}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Location</label>
+              <label className="block text-sm text-gray-400 mb-1">
+                {t("spools.modal.location")}
+              </label>
               <select
                 value={form.location_id ?? ""}
                 onChange={(e) =>
@@ -444,7 +470,7 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
                 }
                 className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white"
               >
-                <option value="">No location</option>
+                <option value="">{t("spools.modal.noLocation")}</option>
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.code} - {loc.name}
@@ -455,7 +481,9 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
           </div>
 
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Supplier Lot Number</label>
+            <label className="block text-sm text-gray-400 mb-1">
+              {t("spools.modal.supplierLot")}
+            </label>
             <input
               type="text"
               value={form.supplier_lot_number}
@@ -465,7 +493,9 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
           </div>
 
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Expiry Date</label>
+            <label className="block text-sm text-gray-400 mb-1">
+              {t("spools.modal.expiryDate")}
+            </label>
             <input
               type="date"
               value={form.expiry_date}
@@ -475,7 +505,9 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
           </div>
 
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Notes</label>
+            <label className="block text-sm text-gray-400 mb-1">
+              {t("spools.modal.notes")}
+            </label>
             <textarea
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -490,14 +522,18 @@ function SpoolModal({ spool, products, locations, onClose, onSave }) {
               disabled={saving}
               className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
             >
-              {saving ? "Saving..." : spool ? "Update" : "Create"}
+              {saving
+                ? t("spools.modal.saving")
+                : spool
+                  ? t("spools.modal.update")
+                  : t("spools.modal.create")}
             </button>
             <button
               type="button"
               onClick={onClose}
               className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg"
             >
-              Cancel
+              {t("spools.modal.cancel")}
             </button>
           </div>
         </form>

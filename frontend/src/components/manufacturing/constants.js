@@ -1,16 +1,16 @@
-// Work center type options
+// Work center type options (labels via manufacturing.centerType.*)
 export const CENTER_TYPES = [
-  { value: "machine", label: "Machine Pool", color: "blue" },
-  { value: "station", label: "Work Station", color: "purple" },
-  { value: "labor", label: "Labor Pool", color: "green" },
+  { value: "machine", labelKey: "manufacturing.centerType.machine", color: "blue" },
+  { value: "station", labelKey: "manufacturing.centerType.station", color: "purple" },
+  { value: "labor", labelKey: "manufacturing.centerType.labor", color: "green" },
 ];
 
-// Resource status options
+// Resource status options (labels via manufacturing.resourceStatus.*)
 export const RESOURCE_STATUSES = [
-  { value: "available", label: "Available", color: "green" },
-  { value: "busy", label: "Busy", color: "yellow" },
-  { value: "maintenance", label: "Maintenance", color: "orange" },
-  { value: "offline", label: "Offline", color: "red" },
+  { value: "available", labelKey: "manufacturing.resourceStatus.available", color: "green" },
+  { value: "busy", labelKey: "manufacturing.resourceStatus.busy", color: "yellow" },
+  { value: "maintenance", labelKey: "manufacturing.resourceStatus.maintenance", color: "orange" },
+  { value: "offline", labelKey: "manufacturing.resourceStatus.offline", color: "red" },
 ];
 
 export const getTypeColor = (type) => {

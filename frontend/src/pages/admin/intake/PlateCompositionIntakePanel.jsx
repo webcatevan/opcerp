@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApi } from "../../../hooks/useApi";
 import { useToast } from "../../../components/Toast";
+import { useI18n } from "../../../hooks/useI18n";
 import PartRow from "./PartRow";
 import PlateCompositionResult from "./PlateCompositionResult";
 import PlateManifestCards from "./PlateManifestCards";
@@ -64,6 +65,7 @@ const fileForm = (file, plan) => {
 export default function PlateCompositionIntakePanel({ file, onStartOver }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
 
   // The preview of the file, and the work centres and spools to pick from.
   const [preview, setPreview] = useState({ status: "loading", data: null, error: null });
@@ -86,7 +88,7 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
       .post(COMPOSITIONS_URL, undefined, { body: fileForm(file), retry: 0 })
       .then((data) => {
         if (!current) return;
-        if (data?.mode !== "preview") throw new Error("The server sent no preview of this file.");
+        if (data?.mode !== "preview") throw new Error(t("intake.plateLayouts.noPreview"));
         setPreview({ status: "ready", data, error: null });
       })
       .catch((err) => {
@@ -144,9 +146,9 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
         body: fileForm(file, buildPlan(form)),
         retry: 0,
       });
-      if (answer?.mode !== "committed") throw new Error("The server did not confirm the save.");
+      if (answer?.mode !== "committed") throw new Error(t("intake.plateLayouts.noConfirm"));
       setResult(answer);
-      toast.success(`Saved ${answer.compositions?.length ?? 0} plate layouts`);
+      toast.success(t("intake.plateLayouts.saved", { count: answer.compositions?.length ?? 0 }));
     } catch (err) {
       setSaving({ busy: false, error: describeIntakeError(err) });
       return;
@@ -157,22 +159,22 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
   if (!file) {
     return (
       <div className="space-y-4">
-        <ErrorBanner title="The file is no longer held" error={{ message: "Choose it again to continue." }} />
+        <ErrorBanner title={t("intake.plateLayouts.fileGone")} error={{ message: t("intake.plateLayouts.chooseAgain") }} />
         <button type="button" onClick={onStartOver} className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-4 py-2 rounded-lg">
-          Choose a different file
+          {t("intake.common.chooseDifferentFile")}
         </button>
       </div>
     );
   }
 
   if (preview.status === "loading") {
-    return <p className="text-gray-400 py-10 text-center">Reading the plates…</p>;
+    return <p className="text-gray-400 py-10 text-center">{t("intake.plateLayouts.reading")}</p>;
   }
 
   if (preview.status === "error") {
     return (
       <div className="space-y-4">
-        <ErrorBanner title="Couldn't read this file" error={preview.error} />
+        <ErrorBanner title={t("intake.plateLayouts.readFailed")} error={preview.error} />
         <div className="flex gap-3">
           <button
             type="button"
@@ -182,10 +184,10 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
             }}
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
           >
-            Try again
+            {t("intake.common.tryAgain")}
           </button>
           <button type="button" onClick={onStartOver} className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-4 py-2 rounded-lg transition-colors">
-            Choose a different file
+            {t("intake.common.chooseDifferentFile")}
           </button>
         </div>
       </div>
@@ -197,19 +199,19 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
   }
 
   const printer = data.printer ?? {};
-  const printerText = [printer.name || printer.model, printer.nozzle && `${printer.nozzle} mm nozzle`]
+  const printerText = [printer.name || printer.model, printer.nozzle && t("intake.plateLayouts.nozzle", { n: printer.nozzle })]
     .filter(Boolean)
     .join(", ");
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-zh-skip>
       <div>
-        <h2 className="text-lg font-semibold text-white">Parts and plate layouts</h2>
+        <h2 className="text-lg font-semibold text-white">{t("intake.plateLayouts.title")}</h2>
         <p className="text-sm text-gray-400 mt-1">
-          {`${data.filename} · ${data.plates.length} plates${printerText ? ` · ${printerText}` : ""}`}
+          {t("intake.plateLayouts.fileMeta", { file: data.filename, plates: data.plates.length, printer: printerText ? ` · ${printerText}` : "" })}
         </p>
         <p className="text-sm text-gray-500 mt-1">
-          Each kind of object becomes a part, and each plate is saved as a plate layout with its sliced file.
+          {t("intake.plateLayouts.subtitle")}
         </p>
         {data.warnings?.map((warning) => (
           <p key={warning} className="text-yellow-400 text-sm mt-1">{warning}</p>
@@ -219,7 +221,7 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
       <PlateManifestCards plates={data.plates} />
 
       <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">Parts</h3>
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">{t("intake.plateLayouts.parts")}</h3>
         {rows.map((row, index) => (
           <PartRow
             key={row.key}
@@ -232,10 +234,10 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
       </div>
 
       <div className={sectionClass}>
-        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">Where it prints</h3>
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">{t("intake.plateLayouts.wherePrints")}</h3>
         {support.status === "error" && (
           <div className="flex items-center justify-between gap-3 text-sm text-red-400">
-            <span>{`Couldn't load work centres and spools: ${support.error.message}`}</span>
+            <span>{t("intake.plateLayouts.supportFailed", { error: support.error.message })}</span>
             <button
               type="button"
               onClick={() => {
@@ -244,13 +246,13 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
               }}
               className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-3 py-1 rounded-lg"
             >
-              Reload
+              {t("intake.common.reload")}
             </button>
           </div>
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="plate-layouts-name" className={labelClass}>Model name</label>
+            <label htmlFor="plate-layouts-name" className={labelClass}>{t("intake.plateLayouts.modelName")}</label>
             <input
               id="plate-layouts-name"
               value={planName}
@@ -259,14 +261,14 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
             />
           </div>
           <div>
-            <label htmlFor="plate-layouts-print-wc" className={labelClass}>Print work centre</label>
+            <label htmlFor="plate-layouts-print-wc" className={labelClass}>{t("intake.plateLayouts.printWc")}</label>
             <select
               id="plate-layouts-print-wc"
               value={printWorkCenterId}
               onChange={(e) => editSettings({ workCenterId: e.target.value })}
               className={inputClass}
             >
-              <option value="">Choose…</option>
+              <option value="">{t("intake.common.choose")}</option>
               {workCenters.map((wc) => (
                 <option key={wc.id} value={String(wc.id)}>{wc.name || wc.code}</option>
               ))}
@@ -277,7 +279,7 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
             return (
               <div key={slot}>
                 <label htmlFor={`plate-layouts-spool-${slot}`} className={labelClass}>
-                  {`Spool for slot ${slot + 1}${what ? ` (${what})` : ""}`}
+                  {t("intake.plateLayouts.spoolFor", { n: slot + 1, what: what ? ` (${what})` : "" })}
                 </label>
                 <select
                   id={`plate-layouts-spool-${slot}`}
@@ -287,7 +289,7 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
                   }
                   className={inputClass}
                 >
-                  <option value="">Choose…</option>
+                  <option value="">{t("intake.common.choose")}</option>
                   {support.materials.map((item) => (
                     <option key={item.id} value={String(item.id)}>{`${item.sku} — ${item.name}`}</option>
                   ))}
@@ -301,22 +303,22 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
       <div className={sectionClass}>
         <label className="flex items-center gap-2 text-sm text-gray-200">
           <input type="checkbox" checked={parentOn} onChange={(e) => setParentOn(e.target.checked)} />
-          Also create an assembly parent that uses these parts
+          {t("intake.plateLayouts.createParent")}
         </label>
         {parent && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="plate-layouts-parent-name" className={labelClass}>Parent name</label>
+              <label htmlFor="plate-layouts-parent-name" className={labelClass}>{t("intake.plateLayouts.parentName")}</label>
               <input id="plate-layouts-parent-name" value={parent.name} onChange={(e) => editParent({ name: e.target.value })} className={inputClass} />
             </div>
             <div>
-              <label htmlFor="plate-layouts-parent-sku" className={labelClass}>Parent SKU (optional)</label>
+              <label htmlFor="plate-layouts-parent-sku" className={labelClass}>{t("intake.plateLayouts.parentSku")}</label>
               <input id="plate-layouts-parent-sku" value={parent.sku} onChange={(e) => editParent({ sku: e.target.value })} className={`${inputClass} font-mono`} />
             </div>
             <div>
-              <label htmlFor="plate-layouts-parent-wc" className={labelClass}>Assembly work centre</label>
+              <label htmlFor="plate-layouts-parent-wc" className={labelClass}>{t("intake.plateLayouts.assemblyWc")}</label>
               <select id="plate-layouts-parent-wc" value={parent.workCenterId} onChange={(e) => editParent({ workCenterId: e.target.value })} className={inputClass}>
-                <option value="">Choose…</option>
+                <option value="">{t("intake.common.choose")}</option>
                 {workCenters.map((wc) => (
                   <option key={wc.id} value={String(wc.id)}>{wc.name || wc.code}</option>
                 ))}
@@ -324,11 +326,11 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="plate-layouts-parent-run" className={labelClass}>Run minutes</label>
+                <label htmlFor="plate-layouts-parent-run" className={labelClass}>{t("intake.plateLayouts.runMinutes")}</label>
                 <input id="plate-layouts-parent-run" type="number" min="0" step="any" value={parent.runMinutes} onChange={(e) => editParent({ runMinutes: e.target.value })} className={inputClass} />
               </div>
               <div>
-                <label htmlFor="plate-layouts-parent-setup" className={labelClass}>Setup minutes</label>
+                <label htmlFor="plate-layouts-parent-setup" className={labelClass}>{t("intake.plateLayouts.setupMinutes")}</label>
                 <input id="plate-layouts-parent-setup" type="number" min="0" step="any" value={parent.setupMinutes} onChange={(e) => editParent({ setupMinutes: e.target.value })} className={inputClass} />
               </div>
             </div>
@@ -336,7 +338,7 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
         )}
       </div>
 
-      {saving.error && <ErrorBanner title="Couldn't save" error={saving.error} />}
+      {saving.error && <ErrorBanner title={t("intake.plateLayouts.saveFailed")} error={saving.error} />}
       {support.status === "ready" && !saving.busy && problems.length > 0 && (
         <ul className="text-sm text-gray-400 space-y-0.5">
           {problems.map((problem) => (
@@ -352,11 +354,11 @@ export default function PlateCompositionIntakePanel({ file, onStartOver }) {
           disabled={!canSave}
           className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2 rounded-lg font-medium transition-colors"
         >
-          Create parts and plate layouts
+          {t("intake.plateLayouts.create")}
         </button>
-        {saving.busy && <span className="text-sm text-gray-400">Saving…</span>}
+        {saving.busy && <span className="text-sm text-gray-400">{t("intake.common.saving")}</span>}
         <button type="button" onClick={onStartOver} className="border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-gray-300 px-4 py-2 rounded-lg transition-colors">
-          Choose a different file
+          {t("intake.common.chooseDifferentFile")}
         </button>
       </div>
     </div>

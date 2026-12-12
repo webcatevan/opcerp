@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "../../components/Toast";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
 import {
   BambuddyAccessLock,
   BambuddyConnectionForm,
@@ -16,6 +17,7 @@ import { DEFAULT_BAMBUDDY_URL, getSyncMessage } from "./bambuddy/utils";
 export default function AdminBambuddy() {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const { isPro, hasFeature, loading: featuresLoading } = useFeatureFlags();
   const bambuddyAvailable = isPro && hasFeature("bambu_integration");
   const apiKeyInputRef = useRef(null);
@@ -105,7 +107,7 @@ export default function AdminBambuddy() {
       if (data?.base_url) {
         setForm((prev) => ({ ...prev, base_url: data.base_url }));
       }
-      toast.success("Bambuddy connected");
+      toast.success(t("bambuddy.toast.connected"));
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -122,7 +124,7 @@ export default function AdminBambuddy() {
       const result = await api.post("/api/v1/pro/integrations/bambuddy/sync", {});
       await loadStatus();
       await loadMachines();
-      toast.success(getSyncMessage(result));
+      toast.success(getSyncMessage(result, t));
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -155,7 +157,7 @@ export default function AdminBambuddy() {
       await loadMachines();
       setSelectedMachine(null);
       setSelectedPrinterId("");
-      toast.success("Bambuddy machine linked");
+      toast.success(t("bambuddy.toast.linked"));
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -172,7 +174,7 @@ export default function AdminBambuddy() {
         )}/link`,
       );
       await loadMachines();
-      toast.success("Bambuddy machine unlinked");
+      toast.success(t("bambuddy.toast.unlinked"));
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -193,7 +195,7 @@ export default function AdminBambuddy() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       <BambuddyHeader openUrl={openUrl} onRefresh={loadStatus} />
 
       <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">

@@ -7,11 +7,13 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { API_URL } from "../../config/api";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ResetPassword() {
   const { token } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,7 +29,7 @@ export default function ResetPassword() {
   const checkTokenStatus = async () => {
     if (!token) {
       setCanReset(false);
-      setStatusMessage("Invalid reset token");
+      setStatusMessage(t("resetPassword.status.invalidToken"));
       setChecking(false);
       return;
     }
@@ -40,14 +42,14 @@ export default function ResetPassword() {
 
       if (res.ok && data.can_reset) {
         setCanReset(true);
-        setStatusMessage(data.message || "You can now reset your password");
+        setStatusMessage(data.message || t("resetPassword.status.canReset"));
       } else {
         setCanReset(false);
-        setStatusMessage(data.message || "Invalid or expired reset token");
+        setStatusMessage(data.message || t("resetPassword.status.invalidOrExpired"));
       }
     } catch {
       setCanReset(false);
-      setStatusMessage("Failed to verify reset token");
+      setStatusMessage(t("resetPassword.status.verifyFailed"));
     } finally {
       setChecking(false);
     }
@@ -57,12 +59,12 @@ export default function ResetPassword() {
     e.preventDefault();
 
     if (!password || password.length < 8) {
-      toast.error("Password must be at least 8 characters");
+      toast.error(t("resetPassword.toast.minLength"));
       return;
     }
 
     if (password !== confirmPassword) {
-      toast.error("Passwords do not match");
+      toast.error(t("resetPassword.toast.mismatch"));
       return;
     }
 
@@ -85,16 +87,16 @@ export default function ResetPassword() {
       const data = await res.json();
 
       if (res.ok) {
-        toast.success(data.message || "Password reset successfully");
+        toast.success(data.message || t("resetPassword.toast.success"));
         // Redirect to login after a short delay
         setTimeout(() => {
           navigate("/admin/login");
         }, 2000);
       } else {
-        toast.error(data.detail || "Failed to reset password");
+        toast.error(data.detail || t("resetPassword.toast.failed"));
       }
     } catch {
-      toast.error("Network error. Please check your connection and try again.");
+      toast.error(t("resetPassword.toast.network"));
     } finally {
       setLoading(false);
     }
@@ -102,12 +104,12 @@ export default function ResetPassword() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+      <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }} data-zh-skip>
         <div className="w-full max-w-md">
           <div className="rounded-xl p-6" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 mx-auto mb-4" style={{ borderBottom: '2px solid var(--primary)' }}></div>
-              <p style={{ color: 'var(--text-secondary)' }}>Verifying reset token...</p>
+              <p style={{ color: 'var(--text-secondary)' }}>{t("resetPassword.verifying")}</p>
             </div>
           </div>
         </div>
@@ -117,7 +119,7 @@ export default function ResetPassword() {
 
   if (!canReset) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+      <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }} data-zh-skip>
         <div className="w-full max-w-md">
           {/* Logo */}
           <div className="text-center mb-8">
@@ -148,7 +150,7 @@ export default function ResetPassword() {
                 </svg>
               </div>
               <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
-                Cannot Reset Password
+                {t("resetPassword.cannot.title")}
               </h2>
               <p className="mb-6" style={{ color: 'var(--text-secondary)' }}>{statusMessage}</p>
               <Link
@@ -156,7 +158,7 @@ export default function ResetPassword() {
                 className="inline-block px-6 py-2 rounded-lg transition-all"
                 style={{ background: 'linear-gradient(90deg, var(--primary), var(--primary-light))', color: 'white' }}
               >
-                Request New Reset Link
+                {t("resetPassword.cannot.requestNew")}
               </Link>
             </div>
           </div>
@@ -166,7 +168,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+    <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }} data-zh-skip>
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -176,8 +178,8 @@ export default function ResetPassword() {
           >
             FilaOps
           </Link>
-          <h1 className="text-xl mt-4" style={{ color: 'var(--text-primary)' }}>Reset Password</h1>
-          <p className="mt-2" style={{ color: 'var(--text-secondary)' }}>Enter your new password</p>
+          <h1 className="text-xl mt-4" style={{ color: 'var(--text-primary)' }}>{t("resetPassword.title")}</h1>
+          <p className="mt-2" style={{ color: 'var(--text-secondary)' }}>{t("resetPassword.subtitle")}</p>
         </div>
 
         {/* Form */}
@@ -189,7 +191,7 @@ export default function ResetPassword() {
                 className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                New Password
+                {t("resetPassword.newPassword")}
               </label>
               <input
                 id="password"
@@ -206,7 +208,7 @@ export default function ResetPassword() {
                   color: 'var(--text-primary)',
                   '--tw-ring-color': 'var(--primary)'
                 }}
-                placeholder="Minimum 8 characters"
+                placeholder={t("resetPassword.placeholder.min")}
               />
             </div>
 
@@ -216,7 +218,7 @@ export default function ResetPassword() {
                 className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                Confirm Password
+                {t("resetPassword.confirmPassword")}
               </label>
               <input
                 id="confirmPassword"
@@ -233,7 +235,7 @@ export default function ResetPassword() {
                   color: 'var(--text-primary)',
                   '--tw-ring-color': 'var(--primary)'
                 }}
-                placeholder="Re-enter your password"
+                placeholder={t("resetPassword.placeholder.reenter")}
               />
             </div>
 
@@ -267,10 +269,10 @@ export default function ResetPassword() {
                       d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                     />
                   </svg>
-                  Resetting...
+                  {t("resetPassword.resetting")}
                 </span>
               ) : (
-                "Reset Password"
+                t("resetPassword.submit")
               )}
             </button>
 
@@ -280,7 +282,7 @@ export default function ResetPassword() {
                 className="text-sm transition-colors"
                 style={{ color: 'var(--primary)' }}
               >
-                Back to Login
+                {t("resetPassword.backToLogin")}
               </Link>
             </div>
           </form>

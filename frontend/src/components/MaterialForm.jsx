@@ -8,8 +8,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { API_URL } from "../config/api";
 import Modal from "./Modal";
+import { useI18n } from "../hooks/useI18n";
 
 export default function MaterialForm({ isOpen, onClose, onSuccess }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -96,7 +98,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
 
   const handleCreateColor = async () => {
     if (!newColorName.trim()) {
-      setError("Color name is required");
+      setError(t("items.material.colorNameRequired"));
       return;
     }
 
@@ -121,7 +123,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
 
       if (!res.ok) {
         const errorData = await res.json();
-        throw new Error(errorData.detail || "Failed to create color");
+        throw new Error(errorData.detail || t("items.material.createColorFailed"));
       }
 
       const data = await res.json();
@@ -168,7 +170,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
 
       if (!res.ok) {
         const errorData = await res.json();
-        throw new Error(errorData.detail || "Failed to create material");
+        throw new Error(errorData.detail || t("items.material.createFailed"));
       }
 
       const data = await res.json();
@@ -186,11 +188,11 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
   );
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Create New Material" disableClose={loading}>
-      <div className="p-6">
+    <Modal isOpen={isOpen} onClose={onClose} title={t("items.material.title")} disableClose={loading}>
+      <div className="p-6" data-zh-skip>
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-bold text-white">
-              Create New Material
+              {t("items.material.title")}
             </h2>
             <button
               onClick={onClose}
@@ -210,7 +212,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
             {/* Material Type */}
             <div>
               <label htmlFor="material-type" className="block text-sm font-medium text-gray-300 mb-1">
-                Material Type <span className="text-red-400">*</span>
+                {t("items.material.type")} <span className="text-red-400">*</span>
               </label>
               <select
                 id="material-type"
@@ -226,7 +228,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
                 }}
                 className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
               >
-                <option value="">Select material type...</option>
+                <option value="">{t("items.material.selectType")}</option>
                 {materialTypes.map((mt) => (
                   <option key={mt.code} value={mt.code}>
                     {mt.name} ({mt.base_material})
@@ -243,7 +245,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
             {/* Color */}
             <div>
               <label htmlFor="material-color" className="block text-sm font-medium text-gray-300 mb-1">
-                Color <span className="text-red-400">*</span>
+                {t("items.material.color")} <span className="text-red-400">*</span>
               </label>
 
               {!showColorForm ? (
@@ -261,9 +263,9 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
                     <option value="">
                       {formData.material_type_code
                         ? colors.length === 0
-                          ? "No colors available - create one below"
-                          : "Select color..."
-                        : "Select material type first"}
+                          ? t("items.material.noColors")
+                          : t("items.material.selectColor")
+                        : t("items.material.selectTypeFirst")}
                     </option>
                     {colors.map((color) => (
                       <option key={color.code} value={color.code}>
@@ -278,7 +280,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
                       onClick={() => setShowColorForm(true)}
                       className="mt-2 text-sm text-blue-400 hover:text-blue-300 flex items-center gap-1"
                     >
-                      <span>+</span> Create new color for this material
+                      {t("items.material.createColorLink")}
                     </button>
                   )}
                 </>
@@ -286,7 +288,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
                 <div className="border border-gray-700 rounded-xl p-3 bg-gray-800 space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-sm font-medium text-gray-300">
-                      New Color
+                      {t("items.material.newColor")}
                     </span>
                     <button
                       type="button"
@@ -297,34 +299,34 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
                       }}
                       className="text-gray-400 hover:text-white text-sm"
                     >
-                      Cancel
+                      {t("items.material.cancel")}
                     </button>
                   </div>
 
                   <div>
                     <label htmlFor="material-new-color-name" className="block text-xs text-gray-400 mb-1">
-                      Color Name *
+                      {t("items.material.colorName")}
                     </label>
                     <input
                       id="material-new-color-name"
                       type="text"
                       value={newColorName}
                       onChange={(e) => setNewColorName(e.target.value)}
-                      placeholder="e.g., Mystic Blue"
+                      placeholder={t("items.material.colorNamePlaceholder")}
                       className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 text-sm focus:border-blue-500 focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label htmlFor="material-new-color-hex" className="block text-xs text-gray-400 mb-1">
-                      Hex Color (optional)
+                      {t("items.material.hexOptional")}
                     </label>
                     <div className="flex gap-2 items-center">
                       <input
                         type="color"
                         value={newColorHex}
                         onChange={(e) => setNewColorHex(e.target.value)}
-                        aria-label="Color picker"
+                        aria-label={t("items.material.colorPickerAria")}
                         className="w-10 h-10 border border-gray-600 rounded cursor-pointer bg-gray-700"
                       />
                       <input
@@ -344,7 +346,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
                     disabled={creatingColor || !newColorName.trim()}
                     className="w-full px-3 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 disabled:opacity-50 text-sm"
                   >
-                    {creatingColor ? "Creating..." : "Create Color"}
+                    {creatingColor ? t("items.material.creatingColor") : t("items.material.createColor")}
                   </button>
                 </div>
               )}
@@ -353,7 +355,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
             {/* Initial Quantity */}
             <div>
               <label htmlFor="material-initial-qty" className="block text-sm font-medium text-gray-300 mb-1">
-                Initial Quantity (kg)
+                {t("items.material.initialQty")}
               </label>
               <input
                 id="material-initial-qty"
@@ -373,7 +375,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="material-cost-per-kg" className="block text-sm font-medium text-gray-300 mb-1">
-                  Cost per kg
+                  {t("items.material.costPerKg")}
                 </label>
                 <input
                   id="material-cost-per-kg"
@@ -391,7 +393,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
 
               <div>
                 <label htmlFor="material-selling-price" className="block text-sm font-medium text-gray-300 mb-1">
-                  Selling Price per kg
+                  {t("items.material.sellingPerKg")}
                 </label>
                 <input
                   id="material-selling-price"
@@ -416,7 +418,7 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
                 className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-300 hover:bg-gray-700"
                 disabled={loading}
               >
-                Cancel
+                {t("items.material.cancel")}
               </button>
               <button
                 type="submit"
@@ -427,15 +429,16 @@ export default function MaterialForm({ isOpen, onClose, onSuccess }) {
                   !formData.color_code
                 }
               >
-                {loading ? "Creating..." : "Create Material"}
+                {loading ? t("items.material.creating") : t("items.material.create")}
               </button>
             </div>
           </form>
 
           <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-xl text-sm text-blue-300">
-            <strong>Note:</strong> This will create a Product with SKU format:
-            MAT-{formData.material_type_code || "TYPE"}-
-            {formData.color_code || "COLOR"}
+            {t("items.material.note", {
+              type: formData.material_type_code || "TYPE",
+              color: formData.color_code || "COLOR",
+            })}
           </div>
         </div>
     </Modal>

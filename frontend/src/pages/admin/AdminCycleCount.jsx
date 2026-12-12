@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 // ---------------------------------------------------------------------------
 // Variance review modal — shown BEFORE any writes
 // ---------------------------------------------------------------------------
 function VarianceReviewModal({ reviewItems, noVarianceCount, countReference, submitting, onConfirm, onBack }) {
+  const { t } = useI18n();
   const totalAdjustments = reviewItems.filter((r) => r.variance !== 0).length;
   const totalVarianceValue = reviewItems.reduce((acc, r) => acc + r.varianceValue, 0);
   const upValue = reviewItems.filter((r) => r.variance > 0).reduce((acc, r) => acc + r.varianceValue, 0);
@@ -19,17 +21,17 @@ function VarianceReviewModal({ reviewItems, noVarianceCount, countReference, sub
       : "—";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" data-zh-skip>
       <div
         role="dialog"
-        aria-label="Review Variance Before Posting"
+        aria-label={t("cycleCount.review.title")}
         className="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col"
       >
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-800 flex-shrink-0">
-          <h2 className="text-xl font-bold text-white">Review Variance Before Posting</h2>
+          <h2 className="text-xl font-bold text-white">{t("cycleCount.review.title")}</h2>
           <p className="text-sm text-gray-400 mt-1">
-            Review every adjustment below. Once you confirm, inventory and GL entries will be written immediately.
+            {t("cycleCount.review.subtitle")}
           </p>
         </div>
 
@@ -37,27 +39,31 @@ function VarianceReviewModal({ reviewItems, noVarianceCount, countReference, sub
         <div className="px-6 py-3 bg-gray-800/50 border-b border-gray-800 flex-shrink-0">
           <div className="flex flex-wrap gap-6 text-sm">
             <span className="text-gray-300">
-              <span className="font-semibold text-white">{totalAdjustments}</span> adjustment{totalAdjustments !== 1 ? "s" : ""}
+              {totalAdjustments !== 1
+                ? t("cycleCount.review.adjustmentsPlural", { count: totalAdjustments })
+                : t("cycleCount.review.adjustments", { count: totalAdjustments })}
             </span>
             <span className="text-gray-300">
-              Total variance value:{" "}
+              {t("cycleCount.review.totalValue")}{" "}
               <span className={`font-semibold ${totalVarianceValue > 0 ? "text-green-400" : totalVarianceValue < 0 ? "text-red-400" : "text-white"}`}>
                 {totalVarianceValue >= 0 ? "+" : "−"}{fmtCurrency(totalVarianceValue)}
               </span>
             </span>
             {upValue > 0 && (
               <span className="text-green-400 text-xs">
-                ▲ {fmtCurrency(upValue)} up
+                ▲ {t("cycleCount.review.up", { amount: fmtCurrency(upValue) })}
               </span>
             )}
             {downValue > 0 && (
               <span className="text-red-400 text-xs">
-                ▼ {fmtCurrency(downValue)} down
+                ▼ {t("cycleCount.review.down", { amount: fmtCurrency(downValue) })}
               </span>
             )}
             {noVarianceCount > 0 && (
               <span className="text-gray-500 text-xs">
-                {noVarianceCount} item{noVarianceCount !== 1 ? "s" : ""} counted at system qty — no adjustment
+                {noVarianceCount !== 1
+                  ? t("cycleCount.review.noAdjPlural", { count: noVarianceCount })
+                  : t("cycleCount.review.noAdj", { count: noVarianceCount })}
               </span>
             )}
           </div>
@@ -68,14 +74,14 @@ function VarianceReviewModal({ reviewItems, noVarianceCount, countReference, sub
           <table className="w-full text-sm">
             <thead className="bg-gray-800/80 sticky top-0">
               <tr>
-                <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">SKU</th>
-                <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase hidden sm:table-cell">Name</th>
-                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">System Qty</th>
-                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Counted Qty</th>
-                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Variance</th>
-                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Unit Cost</th>
-                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Variance Value</th>
-                <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase hidden md:table-cell">Reason</th>
+                <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("cycleCount.review.col.sku")}</th>
+                <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase hidden sm:table-cell">{t("cycleCount.review.col.name")}</th>
+                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("cycleCount.review.col.system")}</th>
+                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("cycleCount.review.col.counted")}</th>
+                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("cycleCount.review.col.variance")}</th>
+                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("cycleCount.review.col.unitCost")}</th>
+                <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("cycleCount.review.col.varValue")}</th>
+                <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase hidden md:table-cell">{t("cycleCount.review.col.reason")}</th>
               </tr>
             </thead>
             <tbody>
@@ -123,14 +129,18 @@ function VarianceReviewModal({ reviewItems, noVarianceCount, countReference, sub
             disabled={submitting}
             className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 disabled:opacity-50"
           >
-            Go Back
+            {t("cycleCount.review.back")}
           </button>
           <button
             onClick={onConfirm}
             disabled={submitting}
             className="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold disabled:opacity-50"
           >
-            {submitting ? "Posting…" : `Confirm & Post ${totalAdjustments} Adjustment${totalAdjustments !== 1 ? "s" : ""}`}
+            {submitting
+              ? t("cycleCount.review.posting")
+              : totalAdjustments !== 1
+                ? t("cycleCount.review.confirmPlural", { count: totalAdjustments })
+                : t("cycleCount.review.confirm", { count: totalAdjustments })}
           </button>
         </div>
       </div>
@@ -143,6 +153,7 @@ function VarianceReviewModal({ reviewItems, noVarianceCount, countReference, sub
 // ---------------------------------------------------------------------------
 export default function AdminCycleCount() {
   const api = useApi();
+  const { t } = useI18n();
   const [inventoryItems, setInventoryItems] = useState([]);
   const [countEntries, setCountEntries] = useState({});
   const [reasonEntries, setReasonEntries] = useState({}); // Per-item reason overrides
@@ -159,7 +170,7 @@ export default function AdminCycleCount() {
     show_zero: false,
   });
   const [countReference, setCountReference] = useState(
-    `Cycle Count ${new Date().toISOString().split("T")[0]}`
+    () => t("cycleCount.defaultRef", { date: new Date().toISOString().split("T")[0] })
   );
   // Review modal state: null = hidden, array of review rows = visible
   const [reviewRows, setReviewRows] = useState(null);
@@ -167,15 +178,15 @@ export default function AdminCycleCount() {
 
   // Common cycle count adjustment reasons (required for accounting audit trail)
   const REASON_OPTIONS = [
-    "Physical count variance",
-    "Damaged/defective - scrapped",
-    "Found in alternate location",
-    "Data entry error correction",
-    "Theft/loss suspected",
-    "Received but not recorded",
-    "Shipped but not recorded",
-    "Sample/testing usage",
-    "Other - see notes",
+    { value: "Physical count variance", key: "cycleCount.reason.physical" },
+    { value: "Damaged/defective - scrapped", key: "cycleCount.reason.damaged" },
+    { value: "Found in alternate location", key: "cycleCount.reason.alternate" },
+    { value: "Data entry error correction", key: "cycleCount.reason.dataEntry" },
+    { value: "Theft/loss suspected", key: "cycleCount.reason.theft" },
+    { value: "Received but not recorded", key: "cycleCount.reason.received" },
+    { value: "Shipped but not recorded", key: "cycleCount.reason.shipped" },
+    { value: "Sample/testing usage", key: "cycleCount.reason.sample" },
+    { value: "Other - see notes", key: "cycleCount.reason.other" },
   ];
 
   useEffect(() => {
@@ -313,7 +324,7 @@ export default function AdminCycleCount() {
     }
 
     if (items.length === 0) {
-      toast.warning("No changes to submit");
+      toast.warning(t("cycleCount.toast.noChanges"));
       return;
     }
 
@@ -323,7 +334,7 @@ export default function AdminCycleCount() {
       return !reason || reason.trim() === "";
     });
     if (missingReason) {
-      toast.error("All items must have a reason for accounting compliance");
+      toast.error(t("cycleCount.toast.reasonRequired"));
       return;
     }
 
@@ -350,7 +361,7 @@ export default function AdminCycleCount() {
 
     if (items.length === 0) {
       setReviewRows(null);
-      toast.warning("No changes to submit");
+      toast.warning(t("cycleCount.toast.noChanges"));
       return;
     }
 
@@ -369,7 +380,7 @@ export default function AdminCycleCount() {
 
       setReviewRows(null);
       setResults(data);
-      const message = `Cycle count complete: ${data.successful} items updated, ${data.failed} failed`;
+      const message = t("cycleCount.toast.complete", { ok: data.successful, failed: data.failed });
       if (data.failed > 0) {
         toast.warning(message);
       } else {
@@ -410,7 +421,7 @@ export default function AdminCycleCount() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Variance review modal — blocks any write until confirmed */}
       {reviewRows && (
         <VarianceReviewModal
@@ -426,9 +437,9 @@ export default function AdminCycleCount() {
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Cycle Count</h1>
+          <h1 className="text-2xl font-bold text-white">{t("cycleCount.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Batch update inventory quantities from physical counts
+            {t("cycleCount.subtitle")}
           </p>
         </div>
         <div className="flex gap-3">
@@ -436,7 +447,7 @@ export default function AdminCycleCount() {
             onClick={clearAllEntries}
             className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
           >
-            Clear All
+            {t("cycleCount.clearAll")}
           </button>
           <button
             onClick={handleOpenReview}
@@ -447,7 +458,7 @@ export default function AdminCycleCount() {
                 : "bg-gray-700 text-gray-400 cursor-not-allowed"
             }`}
           >
-            Submit Count
+            {t("cycleCount.submit")}
           </button>
         </div>
       </div>
@@ -457,19 +468,19 @@ export default function AdminCycleCount() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="flex items-center gap-4">
             <label className="text-sm font-medium text-gray-400 whitespace-nowrap">
-              Count Reference:
+              {t("cycleCount.countReference")}
             </label>
             <input
               type="text"
               value={countReference}
               onChange={(e) => setCountReference(e.target.value)}
               className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
-              placeholder="e.g., Cycle Count 2025-01-20"
+              placeholder={t("cycleCount.countReferencePlaceholder")}
             />
           </div>
           <div className="flex items-center gap-4">
             <label className="text-sm font-medium text-gray-400 whitespace-nowrap">
-              Default Reason:
+              {t("cycleCount.defaultReason")}
               <span className="text-red-400 ml-1">*</span>
             </label>
             <select
@@ -478,8 +489,8 @@ export default function AdminCycleCount() {
               className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
             >
               {REASON_OPTIONS.map((reason) => (
-                <option key={reason} value={reason}>
-                  {reason}
+                <option key={reason.value} value={reason.value}>
+                  {t(reason.key)}
                 </option>
               ))}
             </select>
@@ -489,17 +500,17 @@ export default function AdminCycleCount() {
             <button
               onClick={setAllToCurrentQuantity}
               className="px-4 py-2 bg-gray-700 text-gray-300 rounded-lg hover:bg-gray-600 text-sm border border-gray-600"
-              title="Pre-fill every row with the current system quantity — only change items that differ"
+              title={t("cycleCount.fillCurrentTitle")}
             >
-              Fill Current Qty
+              {t("cycleCount.fillCurrent")}
             </button>
             <span className="ml-2 text-xs text-gray-500">
-              Pre-fills all rows; only change items that differ
+              {t("cycleCount.fillCurrentHint")}
             </span>
           </div>
         </div>
         <p className="text-xs text-gray-500 mt-2">
-          * Reason is required for all adjustments (accounting audit trail). Override per-item in the table if needed.
+          {t("cycleCount.reasonRequiredNote")}
         </p>
       </div>
 
@@ -508,7 +519,7 @@ export default function AdminCycleCount() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Location
+              {t("cycleCount.filter.location")}
             </label>
             <select
               value={filters.location_id}
@@ -517,7 +528,7 @@ export default function AdminCycleCount() {
               }
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
             >
-              <option value="">All Locations</option>
+              <option value="">{t("cycleCount.filter.allLocations")}</option>
               {locations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.name}
@@ -528,7 +539,7 @@ export default function AdminCycleCount() {
 
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Category
+              {t("cycleCount.filter.category")}
             </label>
             <select
               value={filters.category_id}
@@ -537,7 +548,7 @@ export default function AdminCycleCount() {
               }
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
             >
-              <option value="">All Categories</option>
+              <option value="">{t("cycleCount.filter.allCategories")}</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.name}
@@ -548,7 +559,7 @@ export default function AdminCycleCount() {
 
           <div className="relative z-10">
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Search
+              {t("cycleCount.filter.search")}
             </label>
             <div className="flex gap-2">
               <input
@@ -558,14 +569,14 @@ export default function AdminCycleCount() {
                   setFilters({ ...filters, search: e.target.value })
                 }
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                placeholder="SKU or Name"
+                placeholder={t("cycleCount.filter.searchPlaceholder")}
                 className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
               />
               <button
                 onClick={handleSearch}
                 className="px-3 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 relative z-10"
               >
-                Search
+                {t("cycleCount.filter.search")}
               </button>
             </div>
           </div>
@@ -580,7 +591,7 @@ export default function AdminCycleCount() {
                 }
                 className="rounded bg-gray-800 border-gray-700 text-blue-600 focus:ring-blue-500"
               />
-              Show zero quantity items
+              {t("cycleCount.filter.showZero")}
             </label>
           </div>
         </div>
@@ -590,26 +601,26 @@ export default function AdminCycleCount() {
       {results && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
           <h3 className="text-lg font-semibold text-white mb-3">
-            Last Count Results: {results.count_reference}
+            {t("cycleCount.results.title", { ref: results.count_reference })}
           </h3>
           <div className="grid grid-cols-3 gap-4 mb-4">
             <div className="bg-gray-800 rounded-lg p-3">
               <div className="text-2xl font-bold text-white">
                 {results.total_items}
               </div>
-              <div className="text-sm text-gray-400">Total Items</div>
+              <div className="text-sm text-gray-400">{t("cycleCount.results.total")}</div>
             </div>
             <div className="bg-green-900/30 rounded-lg p-3">
               <div className="text-2xl font-bold text-green-400">
                 {results.successful}
               </div>
-              <div className="text-sm text-gray-400">Successful</div>
+              <div className="text-sm text-gray-400">{t("cycleCount.results.successful")}</div>
             </div>
             <div className="bg-red-900/30 rounded-lg p-3">
               <div className="text-2xl font-bold text-red-400">
                 {results.failed}
               </div>
-              <div className="text-sm text-gray-400">Failed</div>
+              <div className="text-sm text-gray-400">{t("cycleCount.results.failed")}</div>
             </div>
           </div>
 
@@ -618,19 +629,19 @@ export default function AdminCycleCount() {
             <table className="w-full text-sm">
               <thead className="bg-gray-800/50">
                 <tr>
-                  <th className="text-left py-2 px-3 text-gray-400">SKU</th>
-                  <th className="text-left py-2 px-3 text-gray-400">Name</th>
+                  <th className="text-left py-2 px-3 text-gray-400">{t("cycleCount.results.col.sku")}</th>
+                  <th className="text-left py-2 px-3 text-gray-400">{t("cycleCount.results.col.name")}</th>
                   <th className="text-right py-2 px-3 text-gray-400">
-                    Previous
+                    {t("cycleCount.results.col.previous")}
                   </th>
                   <th className="text-right py-2 px-3 text-gray-400">
-                    Counted
+                    {t("cycleCount.results.col.counted")}
                   </th>
                   <th className="text-right py-2 px-3 text-gray-400">
-                    Variance
+                    {t("cycleCount.results.col.variance")}
                   </th>
                   <th className="text-center py-2 px-3 text-gray-400">
-                    Status
+                    {t("cycleCount.results.col.status")}
                   </th>
                 </tr>
               </thead>
@@ -663,10 +674,10 @@ export default function AdminCycleCount() {
                       </td>
                       <td className="py-2 px-3 text-center">
                         {r.success ? (
-                          <span className="text-green-400">OK</span>
+                          <span className="text-green-400">{t("cycleCount.results.ok")}</span>
                         ) : (
                           <span className="text-red-400" title={r.error}>
-                            FAILED
+                            {t("cycleCount.results.failedLabel")}
                           </span>
                         )}
                       </td>
@@ -682,10 +693,10 @@ export default function AdminCycleCount() {
       <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-800 flex justify-between items-center">
           <h3 className="text-lg font-semibold text-white">
-            Inventory Items ({filteredItems.length})
+            {t("cycleCount.table.title", { count: filteredItems.length })}
           </h3>
           <div className="text-sm text-gray-400">
-            {Object.keys(countEntries).length} items with entries
+            {t("cycleCount.table.withEntries", { count: Object.keys(countEntries).length })}
           </div>
         </div>
 
@@ -699,22 +710,22 @@ export default function AdminCycleCount() {
               <thead className="bg-gray-800/50">
                 <tr>
                   <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                    SKU
+                    {t("cycleCount.table.sku")}
                   </th>
                   <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Product Name
+                    {t("cycleCount.table.productName")}
                   </th>
                   <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                    System Qty
+                    {t("cycleCount.table.systemQty")}
                   </th>
                   <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase w-32">
-                    Counted Qty
+                    {t("cycleCount.table.countedQty")}
                   </th>
                   <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Variance
+                    {t("cycleCount.table.variance")}
                   </th>
                   <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase w-44">
-                    Reason
+                    {t("cycleCount.table.reason")}
                   </th>
                 </tr>
               </thead>
@@ -738,7 +749,7 @@ export default function AdminCycleCount() {
                       <td className="py-3 px-4">
                         <div className="text-gray-300 text-sm">{item.product_name}</div>
                         <div className="text-gray-500 text-xs">
-                          {item.category_name || "No category"} · {item.unit}
+                          {item.category_name || t("cycleCount.table.noCategory")} · {item.unit}
                         </div>
                       </td>
                       <td className="py-3 px-4 text-right text-white">
@@ -792,10 +803,10 @@ export default function AdminCycleCount() {
                             }
                             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-white text-xs"
                           >
-                            <option value="">Use default</option>
+                            <option value="">{t("cycleCount.table.useDefault")}</option>
                             {REASON_OPTIONS.map((reason) => (
-                              <option key={reason} value={reason}>
-                                {reason}
+                              <option key={reason.value} value={reason.value}>
+                                {t(reason.key)}
                               </option>
                             ))}
                           </select>
@@ -809,7 +820,7 @@ export default function AdminCycleCount() {
                 {filteredItems.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-8 text-center text-gray-500">
-                      No inventory items found
+                      {t("cycleCount.table.empty")}
                     </td>
                   </tr>
                 )}
@@ -822,19 +833,19 @@ export default function AdminCycleCount() {
       {/* Help Text */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
         <h4 className="text-sm font-medium text-gray-300 mb-2">
-          How to use Cycle Count:
+          {t("cycleCount.help.title")}
         </h4>
         <ol className="text-sm text-gray-400 space-y-1 list-decimal list-inside">
-          <li>Filter items by location or category to focus your count</li>
-          <li>Set a default reason (required for accounting audit trail)</li>
-          <li>Optionally click "Fill Current Qty" to pre-fill all rows, then change only items that differ</li>
-          <li>Enter the physical count quantity for each item</li>
-          <li>Items with variances will be highlighted — override reason per item if needed</li>
-          <li>Click "Submit Count" to open a variance review showing every adjustment and total dollar impact</li>
-          <li>Review the list, then click "Confirm &amp; Post" — adjustments and GL journal entries are written at that point</li>
+          <li>{t("cycleCount.help.1")}</li>
+          <li>{t("cycleCount.help.2")}</li>
+          <li>{t("cycleCount.help.3")}</li>
+          <li>{t("cycleCount.help.4")}</li>
+          <li>{t("cycleCount.help.5")}</li>
+          <li>{t("cycleCount.help.6")}</li>
+          <li>{t("cycleCount.help.7")}</li>
         </ol>
         <p className="text-xs text-gray-500 mt-3">
-          Note: All adjustments create GL journal entries (DR/CR Inventory Adjustment expense account 5030).
+          {t("cycleCount.help.note")}
         </p>
       </div>
     </div>

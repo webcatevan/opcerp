@@ -1,0 +1,26 @@
+---
+description: 后端改动后的测试与覆盖率约定（来自 .claude/skills/testing.md，路径已适配本机）
+globs: backend/**/*.py
+alwaysApply: false
+---
+
+# 后端测试
+
+## 何时跑
+- 改了 `backend/app/` 业务逻辑、服务或 API 后，应跑相关 pytest（先征得用户同意再动共享库 / `filaops_test`）。
+
+## 命令（本机）
+```bash
+cd backend
+/Library/Frameworks/Python.framework/Versions/3.11/bin/python3 -m pytest tests/ -v --tb=short -x
+# 针对某服务：
+/Library/Frameworks/Python.framework/Versions/3.11/bin/python3 -m pytest tests/ -v --tb=short --cov=app.services.<module> --cov-report=term-missing
+```
+
+## 报告要点
+- 通过/失败数量
+- 改动文件的覆盖缺口（尤其成本、库存移动、财务分录、状态机）
+- 覆盖明显不足时，指出最该补的 2～3 个用例
+
+## 前端
+- Node 24 下 vitest/jsdom 可能有问题；前端改动至少用 `npx vite build` 验证能编译。

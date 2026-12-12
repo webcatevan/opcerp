@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { API_URL } from "../../config/api";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * Work Order Request Modal content - Creates a production/work order for make items.
  * Used when a component has its own BOM (sub-assembly).
  */
 export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
+  const { t } = useI18n();
   const [quantity, setQuantity] = useState(line?.shortage || 1);
   const [priority, setPriority] = useState(3);
   const [dueDate, setDueDate] = useState("");
@@ -16,7 +18,7 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
 
   const handleSubmit = async () => {
     if (quantity <= 0) {
-      setError("Quantity must be greater than 0");
+      setError(t("bom.detail.workOrder.errQty"));
       return;
     }
 
@@ -40,7 +42,7 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
 
       if (!res.ok) {
         const errData = await res.json();
-        throw new Error(errData.detail || "Failed to create Work Order");
+        throw new Error(errData.detail || t("bom.detail.workOrder.errCreate"));
       }
 
       const wo = await res.json();
@@ -56,7 +58,7 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
   // Success state - show created WO
   if (createdWO) {
     return (
-      <div className="text-center py-4">
+      <div className="text-center py-4" data-zh-skip>
         <div className="w-12 h-12 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
           <svg
             className="w-6 h-6 text-green-400"
@@ -72,26 +74,35 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
             />
           </svg>
         </div>
-        <h4 className="text-white font-medium mb-2">Work Order Created</h4>
+        <h4 className="text-white font-medium mb-2">
+          {t("bom.detail.workOrder.createdTitle")}
+        </h4>
         <p className="text-gray-400 text-sm mb-2">
-          {createdWO.code} for {quantity} {line.component_unit || "EA"} of{" "}
-          {line.component_name}
+          {t("bom.detail.workOrder.createdSummary", {
+            code: createdWO.code,
+            qty: quantity,
+            unit: line.component_unit || "EA",
+            name: line.component_name,
+          })}
         </p>
         <p className="text-gray-500 text-xs mb-4">
-          Status: {createdWO.status} • Priority: {priority}
+          {t("bom.detail.workOrder.createdMeta", {
+            status: createdWO.status,
+            priority,
+          })}
         </p>
         <div className="flex gap-2 justify-center">
           <button
             onClick={() => (window.location.href = "/admin/manufacturing")}
             className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
           >
-            View in Manufacturing
+            {t("bom.detail.workOrder.viewInManufacturing")}
           </button>
           <button
             onClick={onClose}
             className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
           >
-            Close
+            {t("bom.action.close")}
           </button>
         </div>
       </div>
@@ -99,7 +110,7 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {error && (
         <div className="bg-red-500/20 border border-red-500 text-red-400 px-4 py-2 rounded-lg text-sm">
           {error}
@@ -122,24 +133,30 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
             />
           </svg>
           <span className="text-purple-300 font-medium">
-            Make Item (Has BOM)
+            {t("bom.detail.workOrder.makeItem")}
           </span>
         </div>
-        <div className="text-sm text-gray-400 mb-1">Component</div>
+        <div className="text-sm text-gray-400 mb-1">
+          {t("bom.detail.workOrder.component")}
+        </div>
         <div className="text-white font-medium">{line.component_name}</div>
         <div className="text-gray-500 text-xs">{line.component_sku}</div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 text-sm">
         <div>
-          <span className="text-gray-400">Current Stock:</span>
+          <span className="text-gray-400">
+            {t("bom.detail.workOrder.currentStock")}
+          </span>
           <span className="text-white ml-2">
             {(line.inventory_available || 0).toFixed(2)}{" "}
             {line.component_unit || "EA"}
           </span>
         </div>
         <div>
-          <span className="text-gray-400">Shortage:</span>
+          <span className="text-gray-400">
+            {t("bom.detail.workOrder.shortage")}
+          </span>
           <span className="text-red-400 ml-2">
             {(line.shortage || 0).toFixed(2)} {line.component_unit || "EA"}
           </span>
@@ -149,7 +166,7 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Quantity to Make *
+            {t("bom.detail.workOrder.qtyToMake")}
           </label>
           <input
             type="number"
@@ -161,24 +178,28 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-400 mb-1">Priority</label>
+          <label className="block text-sm text-gray-400 mb-1">
+            {t("bom.detail.workOrder.priority")}
+          </label>
           <select
             value={priority}
             onChange={(e) => setPriority(parseInt(e.target.value))}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
           >
-            <option value={1}>1 - Urgent</option>
-            <option value={2}>2 - High</option>
-            <option value={3}>3 - Normal</option>
-            <option value={4}>4 - Low</option>
-            <option value={5}>5 - Lowest</option>
+            <option value={1}>{t("bom.detail.workOrder.priorityUrgent")}</option>
+            <option value={2}>{t("bom.detail.workOrder.priorityHigh")}</option>
+            <option value={3}>{t("bom.detail.workOrder.priorityNormal")}</option>
+            <option value={4}>{t("bom.detail.workOrder.priorityLow")}</option>
+            <option value={5}>
+              {t("bom.detail.workOrder.priorityLowest")}
+            </option>
           </select>
         </div>
       </div>
 
       <div>
         <label className="block text-sm text-gray-400 mb-1">
-          Due Date (optional)
+          {t("bom.detail.workOrder.dueDate")}
         </label>
         <input
           type="date"
@@ -192,14 +213,14 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
 
       <div>
         <label className="block text-sm text-gray-400 mb-1">
-          Notes (optional)
+          {t("bom.detail.workOrder.notes")}
         </label>
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
           className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
-          placeholder="Additional notes for the work order..."
+          placeholder={t("bom.detail.workOrder.notesPlaceholder")}
         />
       </div>
 
@@ -218,10 +239,7 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
               d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
             />
           </svg>
-          <span>
-            This will create a Work Order. Check the WO's BOM for material
-            requirements.
-          </span>
+          <span>{t("bom.detail.workOrder.hint")}</span>
         </div>
       </div>
 
@@ -231,13 +249,15 @@ export default function WorkOrderRequestModal({ line, onClose, onSuccess }) {
           disabled={loading || quantity <= 0}
           className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
         >
-          {loading ? "Creating..." : "Create Work Order"}
+          {loading
+            ? t("bom.action.creating")
+            : t("bom.detail.workOrder.create")}
         </button>
         <button
           onClick={onClose}
           className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
         >
-          Cancel
+          {t("bom.action.cancel")}
         </button>
       </div>
     </div>

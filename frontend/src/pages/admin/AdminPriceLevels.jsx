@@ -3,10 +3,12 @@ import { useApi } from "../../hooks/useApi";
 import { useCRUD } from "../../hooks/useCRUD";
 import { useToast } from "../../components/Toast";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function AdminPriceLevels() {
   const toast = useToast();
   const api = useApi();
+  const { t } = useI18n();
   const { isPro } = useFeatureFlags();
 
   const {
@@ -27,7 +29,7 @@ export default function AdminPriceLevels() {
   // -- Loading / Error states --
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center h-64" data-zh-skip>
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
       </div>
     );
@@ -35,9 +37,9 @@ export default function AdminPriceLevels() {
 
   if (error) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" data-zh-skip>
         <div>
-          <h1 className="text-2xl font-bold text-white">Price Levels</h1>
+          <h1 className="text-2xl font-bold text-white">{t("priceLevels.title")}</h1>
         </div>
         <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400">
           {error}
@@ -51,10 +53,10 @@ export default function AdminPriceLevels() {
     try {
       if (editingLevel) {
         await api.patch(`/api/v1/price-levels/${editingLevel.id}`, formData);
-        toast.success("Price level updated");
+        toast.success(t("priceLevels.toast.updated"));
       } else {
         await api.post("/api/v1/price-levels", formData);
-        toast.success("Price level created");
+        toast.success(t("priceLevels.toast.created"));
       }
       setShowModal(false);
       setEditingLevel(null);
@@ -72,7 +74,7 @@ export default function AdminPriceLevels() {
         `/api/v1/pro/catalogs/price-levels/${assigningLevel.id}/assign`,
         { customer_id: customerId }
       );
-      toast.success("Customer assigned to price level");
+      toast.success(t("priceLevels.toast.customerAssigned"));
       const data = await refresh();
       if (assigningLevel && Array.isArray(data)) {
         const fresh = data.find((l) => l.id === assigningLevel.id);
@@ -88,7 +90,7 @@ export default function AdminPriceLevels() {
       await api.del(
         `/api/v1/pro/catalogs/price-levels/${levelId}/customers/${customerId}`
       );
-      toast.success("Customer removed from price level");
+      toast.success(t("priceLevels.toast.customerRemoved"));
       const data = await refresh();
       if (assigningLevel && Array.isArray(data)) {
         const fresh = data.find((l) => l.id === assigningLevel.id);
@@ -100,13 +102,13 @@ export default function AdminPriceLevels() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Price Levels</h1>
+          <h1 className="text-2xl font-bold text-white">{t("priceLevels.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Wholesale pricing tiers for your customers
+            {t("priceLevels.subtitle")}
           </p>
         </div>
         <button
@@ -119,7 +121,7 @@ export default function AdminPriceLevels() {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          Add Price Level
+          {t("priceLevels.add")}
         </button>
       </div>
 
@@ -130,10 +132,7 @@ export default function AdminPriceLevels() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <p className="text-blue-400 text-sm">
-            Price levels define discount tiers for your customers.
-            {isPro
-              ? " Assign customers to a level and they'll automatically see discounted prices on the B2B portal."
-              : " Customer assignment to price levels is available with FilaOps PRO."}
+            {isPro ? t("priceLevels.infoPro") : t("priceLevels.infoFree")}
           </p>
         </div>
       </div>
@@ -145,21 +144,21 @@ export default function AdminPriceLevels() {
             <thead className="bg-gray-800/50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                  Name
+                  {t("priceLevels.col.name")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                  Discount
+                  {t("priceLevels.col.discount")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                  Status
+                  {t("priceLevels.col.status")}
                 </th>
                 {isPro && (
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                    Customers
+                    {t("priceLevels.col.customers")}
                   </th>
                 )}
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">
-                  Actions
+                  {t("priceLevels.col.actions")}
                 </th>
               </tr>
             </thead>
@@ -167,7 +166,7 @@ export default function AdminPriceLevels() {
               {!priceLevels || priceLevels.length === 0 ? (
                 <tr>
                   <td colSpan={isPro ? 5 : 4} className="px-4 py-8 text-center text-gray-500">
-                    No price levels yet. Click "Add Price Level" to create your first tier.
+                    {t("priceLevels.empty")}
                   </td>
                 </tr>
               ) : (
@@ -179,7 +178,7 @@ export default function AdminPriceLevels() {
                     <td className="px-4 py-3 text-white">{level.name}</td>
                     <td className="px-4 py-3">
                       <span className="text-green-400 font-medium">
-                        {level.discount_percent}% off
+                        {t("priceLevels.discountOff", { percent: level.discount_percent })}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -190,7 +189,9 @@ export default function AdminPriceLevels() {
                             : "bg-gray-500/20 text-gray-400"
                         }`}
                       >
-                        {level.is_active ? "Active" : "Inactive"}
+                        {level.is_active
+                          ? t("priceLevels.status.active")
+                          : t("priceLevels.status.inactive")}
                       </span>
                     </td>
                     {isPro && (
@@ -202,7 +203,9 @@ export default function AdminPriceLevels() {
                           }}
                           className="text-blue-400 hover:text-blue-300 text-sm underline"
                         >
-                          {level.customers?.length || 0} customers
+                          {t("priceLevels.customersCount", {
+                            count: level.customers?.length || 0,
+                          })}
                         </button>
                       </td>
                     )}
@@ -214,7 +217,7 @@ export default function AdminPriceLevels() {
                             setShowModal(true);
                           }}
                           className="text-gray-400 hover:text-white p-1"
-                          title="Edit"
+                          title={t("priceLevels.action.edit")}
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -227,7 +230,7 @@ export default function AdminPriceLevels() {
                               setShowAssignModal(true);
                             }}
                             className="text-gray-400 hover:text-blue-400 p-1"
-                            title="Manage customers"
+                            title={t("priceLevels.action.manageCustomers")}
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -277,6 +280,7 @@ export default function AdminPriceLevels() {
 // -- Price Level Create/Edit Modal --
 
 function PriceLevelModal({ level, onSave, onClose }) {
+  const { t } = useI18n();
   const firstInputRef = useRef(null);
   const [formData, setFormData] = useState({
     name: level?.name || "",
@@ -299,10 +303,10 @@ function PriceLevelModal({ level, onSave, onClose }) {
 
   const validate = () => {
     const newErrors = {};
-    if (!formData.name.trim()) newErrors.name = "Name is required";
+    if (!formData.name.trim()) newErrors.name = t("priceLevels.modal.nameRequired");
     const discount = Number(formData.discount_percent);
     if (formData.discount_percent === "" || !Number.isFinite(discount) || discount < 0 || discount > 100)
-      newErrors.discount_percent = "Must be 0–100";
+      newErrors.discount_percent = t("priceLevels.modal.discountRange");
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -329,6 +333,7 @@ function PriceLevelModal({ level, onSave, onClose }) {
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
       onClick={(e) => e.target === e.currentTarget && onClose()}
+      data-zh-skip
     >
       <div
         className="bg-gray-900 rounded-lg border border-gray-800 w-full max-w-md mx-4 p-6"
@@ -337,11 +342,11 @@ function PriceLevelModal({ level, onSave, onClose }) {
         aria-modal="true"
       >
         <h2 className="text-xl font-bold text-white mb-4">
-          {level ? "Edit Price Level" : "Create Price Level"}
+          {level ? t("priceLevels.modal.editTitle") : t("priceLevels.modal.createTitle")}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-400 mb-1">Name *</label>
+            <label className="block text-sm font-medium text-gray-400 mb-1">{t("priceLevels.modal.name")}</label>
             <input
               ref={firstInputRef}
               type="text"
@@ -353,7 +358,7 @@ function PriceLevelModal({ level, onSave, onClose }) {
               className={`w-full bg-gray-800 border rounded-lg px-3 py-2 text-white focus:outline-none ${
                 errors.name ? "border-red-500" : "border-gray-700 focus:border-blue-500"
               }`}
-              placeholder="e.g., Tier A, Wholesale, VIP"
+              placeholder={t("priceLevels.modal.namePlaceholder")}
               maxLength={100}
               disabled={isSubmitting}
             />
@@ -361,7 +366,7 @@ function PriceLevelModal({ level, onSave, onClose }) {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-400 mb-1">Discount Percent *</label>
+            <label className="block text-sm font-medium text-gray-400 mb-1">{t("priceLevels.modal.discount")}</label>
             <div className="relative">
               <input
                 type="number"
@@ -382,18 +387,18 @@ function PriceLevelModal({ level, onSave, onClose }) {
             </div>
             {errors.discount_percent && <p className="text-red-400 text-sm mt-1">{errors.discount_percent}</p>}
             <p className="text-gray-500 text-xs mt-1">
-              Applied to base product prices (e.g., 25 = 25% off)
+              {t("priceLevels.modal.discountHint")}
             </p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-400 mb-1">Description</label>
+            <label className="block text-sm font-medium text-gray-400 mb-1">{t("priceLevels.modal.description")}</label>
             <textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 h-20 resize-none"
               disabled={isSubmitting}
-              placeholder="Internal notes about this pricing tier"
+              placeholder={t("priceLevels.modal.descriptionPlaceholder")}
             />
           </div>
 
@@ -407,7 +412,7 @@ function PriceLevelModal({ level, onSave, onClose }) {
                 className="rounded border-gray-700 bg-gray-800 text-blue-600 focus:ring-blue-500"
                 disabled={isSubmitting}
               />
-              <label htmlFor="is_active" className="text-sm text-gray-400">Active</label>
+              <label htmlFor="is_active" className="text-sm text-gray-400">{t("priceLevels.modal.active")}</label>
             </div>
           )}
 
@@ -418,14 +423,18 @@ function PriceLevelModal({ level, onSave, onClose }) {
               className="px-4 py-2 text-gray-400 hover:text-white transition-colors"
               disabled={isSubmitting}
             >
-              Cancel
+              {t("priceLevels.modal.cancel")}
             </button>
             <button
               type="submit"
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-50"
               disabled={isSubmitting}
             >
-              {isSubmitting ? "Saving..." : level ? "Save Changes" : "Create Level"}
+              {isSubmitting
+                ? t("priceLevels.modal.saving")
+                : level
+                  ? t("priceLevels.modal.saveChanges")
+                  : t("priceLevels.modal.create")}
             </button>
           </div>
         </form>
@@ -439,6 +448,7 @@ function PriceLevelModal({ level, onSave, onClose }) {
 
 function AssignCustomersModal({ level, allLevels = [], onAssign, onUnassign, onClose }) {
   const api = useApi();
+  const { t } = useI18n();
   const [availableCustomers, setAvailableCustomers] = useState([]);
   const [loadingCustomers, setLoadingCustomers] = useState(true);
   const [search, setSearch] = useState("");
@@ -493,6 +503,7 @@ function AssignCustomersModal({ level, allLevels = [], onAssign, onUnassign, onC
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
       onClick={(e) => e.target === e.currentTarget && onClose()}
+      data-zh-skip
     >
       <div
         className="bg-gray-900 rounded-lg border border-gray-800 w-full max-w-lg mx-4 p-6 max-h-[80vh] flex flex-col"
@@ -503,7 +514,9 @@ function AssignCustomersModal({ level, allLevels = [], onAssign, onUnassign, onC
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-xl font-bold text-white">{level.name}</h2>
-            <p className="text-gray-400 text-sm">{level.discount_percent}% discount</p>
+            <p className="text-gray-400 text-sm">
+              {t("priceLevels.assign.discount", { percent: level.discount_percent })}
+            </p>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-white p-1">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -515,7 +528,7 @@ function AssignCustomersModal({ level, allLevels = [], onAssign, onUnassign, onC
         {level.customers?.length > 0 && (
           <div className="mb-4">
             <h3 className="text-sm font-medium text-gray-400 mb-2">
-              Assigned Customers ({level.customers.length})
+              {t("priceLevels.assign.assignedTitle", { count: level.customers.length })}
             </h3>
             <div className="space-y-1 max-h-32 overflow-y-auto">
               {level.customers.map((c) => (
@@ -527,7 +540,7 @@ function AssignCustomersModal({ level, allLevels = [], onAssign, onUnassign, onC
                   <button
                     onClick={() => onUnassign(level.id, c.customer_id)}
                     className="text-gray-500 hover:text-red-400 p-1"
-                    title="Remove"
+                    title={t("priceLevels.assign.remove")}
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -540,12 +553,12 @@ function AssignCustomersModal({ level, allLevels = [], onAssign, onUnassign, onC
         )}
 
         <div className="flex-1 min-h-0">
-          <h3 className="text-sm font-medium text-gray-400 mb-2">Add Customer</h3>
+          <h3 className="text-sm font-medium text-gray-400 mb-2">{t("priceLevels.assign.addCustomer")}</h3>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search customers..."
+            placeholder={t("priceLevels.assign.searchPlaceholder")}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500 mb-2"
           />
           {loadingCustomers ? (
@@ -556,7 +569,9 @@ function AssignCustomersModal({ level, allLevels = [], onAssign, onUnassign, onC
             <div className="space-y-1 max-h-48 overflow-y-auto">
               {unassigned.length === 0 ? (
                 <p className="text-gray-500 text-sm text-center py-3">
-                  {search ? "No matching customers" : "All customers are assigned"}
+                  {search
+                    ? t("priceLevels.assign.noMatching")
+                    : t("priceLevels.assign.allAssigned")}
                 </p>
               ) : (
                 unassigned.map((c) => {
@@ -579,7 +594,9 @@ function AssignCustomersModal({ level, allLevels = [], onAssign, onUnassign, onC
                         )}
                       </div>
                       <span className="text-gray-500 text-xs whitespace-nowrap ml-2">
-                        {currentTier ? "Move" : "Add"}
+                        {currentTier
+                          ? t("priceLevels.assign.move")
+                          : t("priceLevels.assign.add")}
                       </span>
                     </button>
                   );

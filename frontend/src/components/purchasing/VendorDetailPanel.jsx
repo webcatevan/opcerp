@@ -13,6 +13,7 @@ import { API_URL } from "../../config/api";
 import { statusColors } from "./constants";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
 import { useLocale } from "../../contexts/LocaleContext";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function VendorDetailPanel({
   vendor,
@@ -21,10 +22,11 @@ export default function VendorDetailPanel({
   onCreatePO,
   onViewPO,
 }) {
+  const { t } = useI18n();
   const formatCurrency = useFormatCurrency();
   const { locale } = useLocale();
   const formatDate = (value) =>
-    value ? new Date(value).toLocaleDateString(locale || "zh-CN") : "无日期";
+    value ? new Date(value).toLocaleDateString(locale || "zh-CN") : t("purchasing.vendorDetail.noDate");
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -81,7 +83,7 @@ export default function VendorDetailPanel({
           </button>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="p-6 space-y-6" data-zh-skip>
           {/* Quick Actions */}
           <div className="flex gap-3">
             <button
@@ -91,7 +93,7 @@ export default function VendorDetailPanel({
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
-              Edit
+              {t("purchasing.vendorDetail.edit")}
             </button>
             <button
               onClick={() => onCreatePO(vendor)}
@@ -100,7 +102,7 @@ export default function VendorDetailPanel({
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-              New PO
+              {t("purchasing.vendorDetail.newPO")}
             </button>
           </div>
 
@@ -110,19 +112,19 @@ export default function VendorDetailPanel({
               <div className="text-2xl font-bold text-white">
                 {loading ? "..." : metrics?.total_pos || 0}
               </div>
-              <div className="text-sm text-gray-400">Total POs</div>
+              <div className="text-sm text-gray-400">{t("purchasing.vendorDetail.totalPOs")}</div>
             </div>
             <div className="bg-gray-800/50 rounded-lg p-4">
               <div className="text-2xl font-bold text-green-400">
                 {loading ? "..." : formatCurrency(metrics?.total_spend || 0)}
               </div>
-              <div className="text-sm text-gray-400">Total Spend</div>
+              <div className="text-sm text-gray-400">{t("purchasing.vendorDetail.totalSpend")}</div>
             </div>
             <div className="bg-gray-800/50 rounded-lg p-4">
               <div className="text-2xl font-bold text-white">
-                {loading ? "..." : (metrics?.avg_lead_time_days ? `${metrics.avg_lead_time_days}d` : "-")}
+                {loading ? "..." : (metrics?.avg_lead_time_days ? t("purchasing.vendorDetail.days", { days: metrics.avg_lead_time_days }) : "-")}
               </div>
-              <div className="text-sm text-gray-400">Avg Lead Time</div>
+              <div className="text-sm text-gray-400">{t("purchasing.vendorDetail.avgLead")}</div>
             </div>
             <div className="bg-gray-800/50 rounded-lg p-4">
               <div className={`text-2xl font-bold ${
@@ -132,13 +134,13 @@ export default function VendorDetailPanel({
               }`}>
                 {loading ? "..." : (metrics?.on_time_delivery_pct ? `${metrics.on_time_delivery_pct}%` : "-")}
               </div>
-              <div className="text-sm text-gray-400">On-Time Delivery</div>
+              <div className="text-sm text-gray-400">{t("purchasing.vendorDetail.onTime")}</div>
             </div>
           </div>
 
-          {/* Contact Information */}
+          {/* {t("purchasing.vendorDetail.contact")} */}
           <div className="bg-gray-800/30 rounded-lg p-4">
-            <h3 className="text-sm font-medium text-gray-300 mb-3">Contact Information</h3>
+            <h3 className="text-sm font-medium text-gray-300 mb-3">{t("purchasing.vendorDetail.contact")}</h3>
             <div className="space-y-2">
               {vendor.contact_name && (
                 <div className="flex items-center gap-2 text-sm">
@@ -189,7 +191,7 @@ export default function VendorDetailPanel({
           {/* Address */}
           {(vendor.address_line1 || vendor.city) && (
             <div className="bg-gray-800/30 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-300 mb-3">Address</h3>
+              <h3 className="text-sm font-medium text-gray-300 mb-3">{t("purchasing.vendorDetail.address")}</h3>
               <div className="text-sm text-white space-y-1">
                 {vendor.address_line1 && <div>{vendor.address_line1}</div>}
                 {vendor.address_line2 && <div>{vendor.address_line2}</div>}
@@ -206,20 +208,20 @@ export default function VendorDetailPanel({
             </div>
           )}
 
-          {/* Business Info */}
+          {/* {t("purchasing.vendorDetail.business")} */}
           {(vendor.payment_terms || vendor.account_number) && (
             <div className="bg-gray-800/30 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-300 mb-3">Business Info</h3>
+              <h3 className="text-sm font-medium text-gray-300 mb-3">{t("purchasing.vendorDetail.business")}</h3>
               <div className="grid grid-cols-2 gap-4 text-sm">
                 {vendor.payment_terms && (
                   <div>
-                    <div className="text-gray-400">Payment Terms</div>
+                    <div className="text-gray-400">{t("purchasing.vendorDetail.paymentTerms")}</div>
                     <div className="text-white">{vendor.payment_terms}</div>
                   </div>
                 )}
                 {vendor.account_number && (
                   <div>
-                    <div className="text-gray-400">Account #</div>
+                    <div className="text-gray-400">{t("purchasing.vendorDetail.account")}</div>
                     <div className="text-white">{vendor.account_number}</div>
                   </div>
                 )}
@@ -230,16 +232,16 @@ export default function VendorDetailPanel({
           {/* Notes */}
           {vendor.notes && (
             <div className="bg-gray-800/30 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-300 mb-2">Notes</h3>
+              <h3 className="text-sm font-medium text-gray-300 mb-2">{t("purchasing.vendorDetail.notes")}</h3>
               <p className="text-sm text-gray-400 whitespace-pre-wrap">{vendor.notes}</p>
             </div>
           )}
 
           {/* Recent POs */}
           <div>
-            <h3 className="text-sm font-medium text-gray-300 mb-3">Recent Purchase Orders</h3>
+            <h3 className="text-sm font-medium text-gray-300 mb-3">{t("purchasing.vendorDetail.recentPOs")}</h3>
             {loading ? (
-              <div className="text-center py-4 text-gray-500">Loading...</div>
+              <div className="text-center py-4 text-gray-500">{t("purchasing.vendorDetail.loading")}</div>
             ) : metrics?.recent_pos?.length > 0 ? (
               <div className="space-y-2">
                 {metrics.recent_pos.map((po) => (
@@ -251,7 +253,7 @@ export default function VendorDetailPanel({
                     <div>
                       <div className="text-white font-medium text-sm">{po.po_number}</div>
                       <div className="text-xs text-gray-400">
-                        {po.order_date ? formatDate(po.order_date) : "无日期"}
+                        {po.order_date ? formatDate(po.order_date) : t("purchasing.vendorDetail.noDate")}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -267,7 +269,7 @@ export default function VendorDetailPanel({
               </div>
             ) : (
               <div className="text-center py-4 text-gray-500 text-sm">
-                No purchase orders yet
+                {t("purchasing.vendorDetail.noPOs")}
               </div>
             )}
           </div>
@@ -276,7 +278,7 @@ export default function VendorDetailPanel({
           <div className="flex items-center gap-2 text-sm">
             <span className={`w-2 h-2 rounded-full ${vendor.is_active ? 'bg-green-500' : 'bg-red-500'}`} />
             <span className="text-gray-400">
-              {vendor.is_active ? "Active Vendor" : "Inactive Vendor"}
+              {vendor.is_active ? t("purchasing.vendorDetail.active") : t("purchasing.vendorDetail.inactive")}
             </span>
           </div>
         </div>

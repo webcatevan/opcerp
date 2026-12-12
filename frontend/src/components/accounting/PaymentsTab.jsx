@@ -5,8 +5,29 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
+import { useLocale } from "../../contexts/LocaleContext";
+
+const PAYMENT_METHOD_KEYS = {
+  cash: "payments.method.cash",
+  check: "payments.method.check",
+  credit_card: "payments.method.creditCard",
+  paypal: "payments.method.paypal",
+  stripe: "payments.method.stripe",
+  venmo: "payments.method.venmo",
+  zelle: "payments.method.zelle",
+  wire: "payments.method.wire",
+  other: "payments.method.other",
+};
+
+const PAYMENT_TYPE_KEYS = {
+  payment: "payments.type.payment",
+  refund: "payments.type.refund",
+};
 
 export default function PaymentsTab() {
+  const { t } = useI18n();
+  const { locale } = useLocale();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
@@ -19,6 +40,16 @@ export default function PaymentsTab() {
   const [endDate, setEndDate] = useState(() => {
     return new Date().toISOString().split("T")[0];
   });
+
+  const methodLabel = (method) => {
+    const key = PAYMENT_METHOD_KEYS[method];
+    return key ? t(key) : method;
+  };
+
+  const typeLabel = (type) => {
+    const key = PAYMENT_TYPE_KEYS[type];
+    return key ? t(key) : type;
+  };
 
   const fetchPayments = async () => {
     setLoading(true);
@@ -37,11 +68,18 @@ export default function PaymentsTab() {
       if (res.ok) {
         setData(await res.json());
       } else {
-        setFetchError(`Failed to load: ${res.status} ${res.statusText}`);
+        setFetchError(
+          t("accounting.common.loadFailed", {
+            status: res.status,
+            statusText: res.statusText,
+          }),
+        );
       }
     } catch (err) {
       console.error("Error fetching payments:", err);
-      setFetchError(`Network error: ${err.message}`);
+      setFetchError(
+        t("accounting.common.networkError", { message: err.message }),
+      );
     } finally {
       setLoading(false);
     }
@@ -67,7 +105,9 @@ export default function PaymentsTab() {
       );
 
       if (!res.ok) {
-        setExportError(`Export failed: ${res.statusText}`);
+        setExportError(
+          t("accounting.common.exportFailed", { statusText: res.statusText }),
+        );
         console.error("Export failed:", res.statusText);
         return;
       }
@@ -83,7 +123,9 @@ export default function PaymentsTab() {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err) {
-      setExportError(`Export error: ${err.message}`);
+      setExportError(
+        t("accounting.common.exportError", { message: err.message }),
+      );
       console.error("Export error:", err);
     }
   };
@@ -91,11 +133,13 @@ export default function PaymentsTab() {
   const formatCurrency = useFormatCurrency();
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {/* Filters & Export */}
       <div className="flex flex-wrap items-center gap-4 bg-gray-900 border border-gray-800 rounded-xl p-4">
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Start Date</label>
+          <label className="block text-xs text-gray-400 mb-1">
+            {t("accounting.common.startDate")}
+          </label>
           <input
             type="date"
             value={startDate}
@@ -106,7 +150,9 @@ export default function PaymentsTab() {
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">End Date</label>
+          <label className="block text-xs text-gray-400 mb-1">
+            {t("accounting.common.endDate")}
+          </label>
           <input
             type="date"
             value={endDate}
@@ -121,7 +167,7 @@ export default function PaymentsTab() {
           onClick={handleExport}
           className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 text-sm"
         >
-          Export CSV
+          {t("accounting.common.exportCsv")}
         </button>
       </div>
 
@@ -147,13 +193,13 @@ export default function PaymentsTab() {
           </svg>
           <div className="flex-1">
             <p className="text-red-400 font-medium text-sm">{fetchError}</p>
-            <p className="text-gray-500 text-xs mt-1">Check that the backend server is running.</p>
+            <p className="text-gray-500 text-xs mt-1">{t("accounting.common.checkBackend")}</p>
           </div>
           <button
             onClick={fetchPayments}
             className="px-3 py-1 bg-red-600/20 text-red-400 rounded hover:bg-red-600/30 text-sm"
           >
-            Retry
+            {t("accounting.common.retry")}
           </button>
         </div>
       )}
@@ -162,25 +208,25 @@ export default function PaymentsTab() {
       {data?.totals && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Payments</div>
+            <div className="text-xs text-gray-400">{t("accounting.payJournal.payments")}</div>
             <div className="text-lg font-semibold text-green-400">
               {formatCurrency(data.totals.payments)}
             </div>
           </div>
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Refunds</div>
+            <div className="text-xs text-gray-400">{t("accounting.payJournal.refunds")}</div>
             <div className="text-lg font-semibold text-red-400">
               {formatCurrency(data.totals.refunds)}
             </div>
           </div>
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Net</div>
+            <div className="text-xs text-gray-400">{t("accounting.payJournal.net")}</div>
             <div className="text-lg font-semibold text-white">
               {formatCurrency(data.totals.net)}
             </div>
           </div>
           <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-400">Transactions</div>
+            <div className="text-xs text-gray-400">{t("accounting.payJournal.transactions")}</div>
             <div className="text-lg font-semibold text-white">
               {data.totals.count}
             </div>
@@ -192,12 +238,12 @@ export default function PaymentsTab() {
       {data?.by_method && Object.keys(data.by_method).length > 0 && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
           <h3 className="text-sm font-medium text-gray-400 mb-3">
-            By Payment Method
+            {t("accounting.payJournal.byMethod")}
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {Object.entries(data.by_method).map(([method, amount]) => (
               <div key={method} className="bg-gray-800/50 rounded-lg p-3">
-                <div className="text-xs text-gray-400 capitalize">{method}</div>
+                <div className="text-xs text-gray-400">{methodLabel(method)}</div>
                 <div className="text-lg font-semibold text-white">
                   {formatCurrency(amount)}
                 </div>
@@ -214,22 +260,22 @@ export default function PaymentsTab() {
             <thead className="bg-gray-800/50">
               <tr>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Date
+                  {t("accounting.common.date")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Payment #
+                  {t("accounting.payJournal.paymentNumber")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Order
+                  {t("accounting.common.order")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Method
+                  {t("accounting.common.method")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Amount
+                  {t("accounting.common.amount")}
                 </th>
                 <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Type
+                  {t("accounting.common.type")}
                 </th>
               </tr>
             </thead>
@@ -237,7 +283,7 @@ export default function PaymentsTab() {
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-gray-500">
-                    Loading...
+                    {t("accounting.common.loading")}
                   </td>
                 </tr>
               ) : data?.entries?.length > 0 ? (
@@ -248,7 +294,7 @@ export default function PaymentsTab() {
                   >
                     <td className="py-3 px-4 text-gray-400 text-sm">
                       {entry.date
-                        ? new Date(entry.date).toLocaleDateString()
+                        ? new Date(entry.date).toLocaleDateString(locale || "en-US")
                         : "-"}
                     </td>
                     <td className="py-3 px-4 text-white font-medium">
@@ -257,8 +303,8 @@ export default function PaymentsTab() {
                     <td className="py-3 px-4 text-gray-400 text-sm">
                       {entry.order_number || "-"}
                     </td>
-                    <td className="py-3 px-4 text-gray-400 text-sm capitalize">
-                      {entry.payment_method}
+                    <td className="py-3 px-4 text-gray-400 text-sm">
+                      {methodLabel(entry.payment_method)}
                     </td>
                     <td
                       className={`py-3 px-4 text-right font-medium ${
@@ -275,7 +321,7 @@ export default function PaymentsTab() {
                             : "bg-red-500/20 text-red-400"
                         }`}
                       >
-                        {entry.payment_type}
+                        {typeLabel(entry.payment_type)}
                       </span>
                     </td>
                   </tr>
@@ -283,10 +329,11 @@ export default function PaymentsTab() {
               ) : (
                 <tr>
                   <td colSpan={6} className="py-12 text-center">
-                    <div className="text-gray-500 mb-2">No payments recorded in this period</div>
+                    <div className="text-gray-500 mb-2">
+                      {t("accounting.payJournal.empty")}
+                    </div>
                     <p className="text-gray-600 text-xs max-w-md mx-auto">
-                      Payments are recorded via the "Record Payment" button on order detail pages.
-                      Go to Orders → select an order → click "Record Payment".
+                      {t("accounting.payJournal.emptyHint")}
                     </p>
                   </td>
                 </tr>

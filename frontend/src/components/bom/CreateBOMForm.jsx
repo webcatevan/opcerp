@@ -2,8 +2,10 @@ import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { API_URL } from "../../config/api";
 import SearchableSelect from "../SearchableSelect";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     product_id: "",
     name: "",
@@ -25,14 +27,14 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
       );
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || "Failed to load products.");
+        throw new Error(err.detail || t("bom.create.errLoadProducts"));
       }
       const data = await res.json();
       setProducts(data.items || data);
     } catch (err) {
-      setError(err.message || "Failed to load products. Please refresh the page.");
+      setError(err.message || t("bom.create.errLoadProductsRefresh"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchProducts();
@@ -79,15 +81,13 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.product_id) {
-      setError("Please select a product");
+      setError(t("bom.create.errSelectProduct"));
       return;
     }
 
     // If product has existing BOM and user didn't check "force new version", block
     if (existingBomWarning && !forceNewVersion) {
-      setError(
-        "Please select 'Create a new version' or click 'View' on the existing BOM instead."
-      );
+      setError(t("bom.create.errForceOrView"));
       return;
     }
 
@@ -113,7 +113,7 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to create BOM");
+        throw new Error(err.detail || t("bom.create.errCreate"));
       }
 
       const newBom = await res.json();
@@ -126,7 +126,7 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4" data-zh-skip>
       {error && (
         <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm">
           {error}
@@ -135,7 +135,9 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
 
       <div>
         <div className="flex justify-between items-center mb-1">
-          <label className="block text-sm text-gray-400">Product *</label>
+          <label className="block text-sm text-gray-400">
+            {t("bom.create.product")}
+          </label>
           <Link
             to="/admin/items?action=new"
             className="text-xs text-blue-400 hover:text-blue-300 underline"
@@ -144,7 +146,7 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
               sessionStorage.setItem("bom_creation_pending", "true");
             }}
           >
-            + Create New Item
+            {t("bom.create.createNewItem")}
           </Link>
         </div>
         <SearchableSelect
@@ -164,12 +166,12 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
               setForceNewVersion(false);
             }
           }}
-          placeholder="Select a product..."
+          placeholder={t("bom.create.selectProduct")}
           displayKey="name"
           valueKey="id"
         />
         <p className="text-xs text-gray-500 mt-1">
-          Don't see the product?{" "}
+          {t("bom.create.dontSeeProduct")}{" "}
           <Link
             to="/admin/items?action=new"
             className="text-blue-400 hover:text-blue-300 underline"
@@ -177,9 +179,9 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
               sessionStorage.setItem("bom_creation_pending", "true")
             }
           >
-            Create it first
+            {t("bom.create.createItFirst")}
           </Link>
-          , then return here.
+          {t("bom.create.thenReturn")}
         </p>
       </div>
 
@@ -187,12 +189,14 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
       {existingBomWarning && (
         <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4 text-yellow-200">
           <div className="font-semibold mb-2">
-            This product already has an active BOM
+            {t("bom.create.existingTitle")}
           </div>
           <p className="text-sm text-yellow-300 mb-3">
-            BOM: {existingBomWarning.code || existingBomWarning.name} (v
-            {existingBomWarning.version}) with {existingBomWarning.line_count}{" "}
-            component(s)
+            {t("bom.create.existingSummary", {
+              code: existingBomWarning.code || existingBomWarning.name,
+              version: existingBomWarning.version,
+              count: existingBomWarning.line_count,
+            })}
           </p>
           <div className="flex items-center gap-2">
             <input
@@ -203,13 +207,12 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
               className="w-4 h-4 rounded border-gray-600 bg-gray-700 text-yellow-600 focus:ring-yellow-500"
             />
             <label htmlFor="forceNewVersion" className="text-sm">
-              Create a new version (deactivates current BOM)
+              {t("bom.create.forceNewVersion")}
             </label>
           </div>
           {!forceNewVersion && (
             <p className="text-xs text-gray-400 mt-2">
-              Tip: To add components to the existing BOM, click "View" on the
-              BOM in the list instead.
+              {t("bom.create.existingTip")}
             </p>
           )}
         </div>
@@ -217,19 +220,21 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
 
       <div>
         <label className="block text-sm text-gray-400 mb-1">
-          BOM Name (optional)
+          {t("bom.create.name")}
         </label>
         <input
           type="text"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder="Auto-generated if empty"
+          placeholder={t("bom.create.namePlaceholder")}
           className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white"
         />
       </div>
 
       <div>
-        <label className="block text-sm text-gray-400 mb-1">Revision</label>
+        <label className="block text-sm text-gray-400 mb-1">
+          {t("bom.create.revision")}
+        </label>
         <input
           type="text"
           value={formData.revision}
@@ -247,17 +252,17 @@ export default function CreateBOMForm({ onClose, onCreate, existingBoms = [] }) 
           className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
         >
           {loading
-            ? "Creating..."
+            ? t("bom.action.creating")
             : forceNewVersion
-            ? "Create New Version"
-            : "Create BOM"}
+              ? t("bom.create.submitNewVersion")
+              : t("bom.create.submit")}
         </button>
         <button
           type="button"
           onClick={onClose}
           className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
         >
-          Cancel
+          {t("bom.action.cancel")}
         </button>
       </div>
     </form>

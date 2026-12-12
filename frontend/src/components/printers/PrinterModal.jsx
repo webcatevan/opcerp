@@ -8,10 +8,12 @@ import { API_URL } from "../../config/api";
 import { useToast } from "../Toast";
 import Modal from "../Modal";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
+import { useI18n } from "../../hooks/useI18n";
 import { brandLabels, CORE_BRANDS } from "./constants";
 
 export default function PrinterModal({ printer, onClose, onSave, brandInfo = [] }) {
   const toast = useToast();
+  const { t } = useI18n();
   const { isPro, hasFeature } = useFeatureFlags();
   // Multi-brand (Klipper, OctoPrint, Prusa, Creality) is a PRO feature.
   // Core tier can still view/edit existing non-Core brands if they're
@@ -35,6 +37,13 @@ export default function PrinterModal({ printer, onClose, onSave, brandInfo = [] 
   });
 
   const isEdit = !!printer;
+
+  const brandLabel = (value, infoEntry) => {
+    const i18nKey = `printers.brand.${value}`;
+    const translated = t(i18nKey);
+    if (translated !== i18nKey) return translated;
+    return infoEntry?.name || brandLabels[value] || value;
+  };
 
   // Fetch machine-type work centers on mount
   useEffect(() => {
@@ -97,10 +106,10 @@ export default function PrinterModal({ printer, onClose, onSave, brandInfo = [] 
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to save printer");
+        throw new Error(err.detail || t("printers.modal.errorSaveFailed"));
       }
 
-      toast.success(isEdit ? "Printer updated" : "Printer added");
+      toast.success(isEdit ? t("printers.modal.toastUpdated") : t("printers.modal.toastAdded"));
       onSave();
     } catch (err) {
       toast.error(err.message);
@@ -133,270 +142,276 @@ export default function PrinterModal({ printer, onClose, onSave, brandInfo = [] 
     }
   };
 
+  const title = isEdit ? t("printers.modal.titleEdit") : t("printers.action.addPrinter");
+
   return (
     <Modal
       isOpen={true}
       onClose={onClose}
-      title={isEdit ? "Edit Printer" : "Add Printer"}
+      title={title}
       className="w-full max-w-lg max-h-[90vh] overflow-y-auto"
       disableClose={loading}
     >
-      <div className="p-6 border-b border-gray-700">
-        <h2 className="text-xl font-bold text-white">
-          {isEdit ? "Edit Printer" : "Add Printer"}
-        </h2>
-      </div>
+      <div data-zh-skip>
+        <div className="p-6 border-b border-gray-700">
+          <h2 className="text-xl font-bold text-white">{title}</h2>
+        </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Brand — non-Core brands gated behind PRO+filafarm.
-              Options are driven by the /brands/info response (brandInfo)
-              so plugin-registered brands (Klipper/OctoPrint/Prusa/Creality
-              from filaops-pro) appear automatically when PRO is active. */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">Brand</label>
-            <select
-              value={form.brand}
-              onChange={(e) => {
-                const next = e.target.value;
-                if (!canAddMultiBrand && !CORE_BRANDS.has(next) && next !== printer?.brand) {
-                  toast.info("Multi-brand support is a PRO feature. Upgrade to add Klipper, OctoPrint, Prusa, or Creality printers.");
-                  return;
-                }
-                setForm({ ...form, brand: next, model: "" });
-              }}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {(() => {
-                // Build option list: prefer brandInfo when available so backend/plugin
-                // brands surface; otherwise fall back to the static brandLabels map.
-                const codesFromApi = brandInfo.map((b) => b.code);
-                const codesToRender = codesFromApi.length > 0 ? codesFromApi : Object.keys(brandLabels);
-                // If editing a printer whose brand isn't in the current API response
-                // (e.g. Klipper record with filafarm later downgraded), make sure the
-                // option still exists so the select has a valid value and Save works.
-                if (printer?.brand && !codesToRender.includes(printer.brand)) {
-                  codesToRender.push(printer.brand);
-                }
-                return codesToRender.map((value) => {
-                  const infoEntry = brandInfo.find((b) => b.code === value);
-                  const label = infoEntry?.name || brandLabels[value] || value;
-                  const locked = !canAddMultiBrand && !CORE_BRANDS.has(value);
-                  // Keep a locked brand selectable only if the printer is already that brand
-                  // (edit mode), so existing records don't silently lose their brand.
-                  const allowInEditMode = printer?.brand === value;
-                  return (
-                    <option
-                      key={value}
-                      value={value}
-                      disabled={locked && !allowInEditMode}
-                    >
-                      {label}{locked ? "  🔒  PRO" : ""}
-                    </option>
-                  );
-                });
-              })()}
-            </select>
-            {!canAddMultiBrand && (
-              <p className="text-xs text-gray-500 mt-1">
-                Core supports Bambu Lab + Generic. Upgrade to PRO to add Klipper, OctoPrint, Prusa, and Creality.
-              </p>
-            )}
-          </div>
-
-          {/* Model */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">Model *</label>
-            {models.length > 0 ? (
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            {/* Brand — non-Core brands gated behind PRO+filafarm.
+                Options are driven by the /brands/info response (brandInfo)
+                so plugin-registered brands (Klipper/OctoPrint/Prusa/Creality
+                from filaops-pro) appear automatically when PRO is active. */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.field.brand")}</label>
               <select
-                value={form.model}
-                onChange={(e) => setForm({ ...form, model: e.target.value })}
-                required
+                value={form.brand}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (!canAddMultiBrand && !CORE_BRANDS.has(next) && next !== printer?.brand) {
+                    toast.info(t("printers.modal.toastMultiBrandPro"));
+                    return;
+                  }
+                  setForm({ ...form, brand: next, model: "" });
+                }}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="">Select model...</option>
-                {models.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}{m.discontinued ? " (discontinued)" : ""}
-                  </option>
-                ))}
+                {(() => {
+                  // Build option list: prefer brandInfo when available so backend/plugin
+                  // brands surface; otherwise fall back to the static brandLabels map.
+                  const codesFromApi = brandInfo.map((b) => b.code);
+                  const codesToRender = codesFromApi.length > 0 ? codesFromApi : Object.keys(brandLabels);
+                  // If editing a printer whose brand isn't in the current API response
+                  // (e.g. Klipper record with filafarm later downgraded), make sure the
+                  // option still exists so the select has a valid value and Save works.
+                  if (printer?.brand && !codesToRender.includes(printer.brand)) {
+                    codesToRender.push(printer.brand);
+                  }
+                  return codesToRender.map((value) => {
+                    const infoEntry = brandInfo.find((b) => b.code === value);
+                    const label = brandLabel(value, infoEntry);
+                    const locked = !canAddMultiBrand && !CORE_BRANDS.has(value);
+                    // Keep a locked brand selectable only if the printer is already that brand
+                    // (edit mode), so existing records don't silently lose their brand.
+                    const allowInEditMode = printer?.brand === value;
+                    return (
+                      <option
+                        key={value}
+                        value={value}
+                        disabled={locked && !allowInEditMode}
+                      >
+                        {locked ? t("printers.modal.brandProSuffix", { label }) : label}
+                      </option>
+                    );
+                  });
+                })()}
               </select>
-            ) : (
-              <input
-                type="text"
-                value={form.model}
-                onChange={(e) => setForm({ ...form, model: e.target.value })}
-                required
-                placeholder="e.g., Ender 3 V2"
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            )}
-          </div>
-
-          {/* Code */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">Code *</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value })}
-                required
-                placeholder="PRT-001"
-                className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              {!isEdit && (
-                <button
-                  type="button"
-                  onClick={generateCode}
-                  className="px-3 py-2 text-gray-400 hover:text-white border border-gray-700 rounded-lg"
-                >
-                  Auto
-                </button>
+              {!canAddMultiBrand && (
+                <p className="text-xs text-gray-500 mt-1">
+                  {t("printers.modal.hintCoreBrands")}
+                </p>
               )}
             </div>
-          </div>
 
-          {/* Name */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">Name *</label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-              placeholder="e.g., X1C Bay 1"
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          {/* IP Address */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">IP Address</label>
-            <input
-              type="text"
-              value={form.ip_address}
-              onChange={(e) => setForm({ ...form, ip_address: e.target.value })}
-              placeholder="192.168.1.100"
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          {/* Access Code - BambuLab only */}
-          {form.brand === "bambulab" && (
+            {/* Model */}
             <div>
-              <label className="block text-sm text-gray-300 mb-1">LAN Access Code</label>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.modal.modelRequired")}</label>
+              {models.length > 0 ? (
+                <select
+                  value={form.model}
+                  onChange={(e) => setForm({ ...form, model: e.target.value })}
+                  required
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">{t("printers.modal.selectModel")}</option>
+                  {models.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}{m.discontinued ? ` ${t("printers.modal.discontinued")}` : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={form.model}
+                  onChange={(e) => setForm({ ...form, model: e.target.value })}
+                  required
+                  placeholder="e.g., Ender 3 V2"
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              )}
+            </div>
+
+            {/* Code */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.modal.codeRequired")}</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={form.code}
+                  onChange={(e) => setForm({ ...form, code: e.target.value })}
+                  required
+                  placeholder="PRT-001"
+                  className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                {!isEdit && (
+                  <button
+                    type="button"
+                    onClick={generateCode}
+                    className="px-3 py-2 text-gray-400 hover:text-white border border-gray-700 rounded-lg"
+                  >
+                    {t("printers.modal.autoCode")}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Name */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.modal.nameRequired")}</label>
               <input
                 type="text"
-                value={form.access_code}
-                onChange={(e) => setForm({ ...form, access_code: e.target.value })}
-                placeholder="8-digit code from printer"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                required
+                placeholder="e.g., X1C Bay 1"
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <p className="text-xs text-gray-500 mt-1">
-                Find this in your printer's network settings
-              </p>
             </div>
-          )}
 
-          {/* Serial Number */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">Serial Number</label>
-            <input
-              type="text"
-              value={form.serial_number}
-              onChange={(e) => setForm({ ...form, serial_number: e.target.value })}
-              placeholder="Optional"
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          {/* Location */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">Location</label>
-            <input
-              type="text"
-              value={form.location}
-              onChange={(e) => setForm({ ...form, location: e.target.value })}
-              placeholder="e.g., Farm A, Bay 1"
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          {/* Work Center (Machine Pool) */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">Machine Pool</label>
-            <select
-              value={form.work_center_id ?? ""}
-              onChange={(e) => setForm({ ...form, work_center_id: e.target.value ? parseInt(e.target.value, 10) : null })}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">None</option>
-              {workCenters.map((wc) => (
-                <option key={wc.id} value={wc.id}>{wc.name}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Supported Filament Diameters */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-2">Supported Diameters</label>
-            <div className="flex gap-6">
-              {[1.75, 2.85].map((d) => (
-                <label key={d} className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.filament_diameters.includes(d)}
-                    onChange={() => toggleDiameter(d)}
-                    className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-500 focus:ring-blue-500"
-                  />
-                  <span className="text-sm text-gray-300">{d} mm</span>
-                </label>
-              ))}
+            {/* IP Address */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.discovery.ipAddress")}</label>
+              <input
+                type="text"
+                value={form.ip_address}
+                onChange={(e) => setForm({ ...form, ip_address: e.target.value })}
+                placeholder="192.168.1.100"
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
             </div>
-          </div>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-sm text-gray-300 mb-1">Notes</label>
-            <textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="Optional notes..."
-              rows={2}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+            {/* Access Code - BambuLab only */}
+            {form.brand === "bambulab" && (
+              <div>
+                <label className="block text-sm text-gray-300 mb-1">{t("printers.modal.lanAccessCode")}</label>
+                <input
+                  type="text"
+                  value={form.access_code}
+                  onChange={(e) => setForm({ ...form, access_code: e.target.value })}
+                  placeholder={t("printers.modal.accessCodePlaceholder")}
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  {t("printers.modal.accessCodeHint")}
+                </p>
+              </div>
+            )}
 
-          {/* Active toggle */}
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id="active"
-              checked={form.active}
-              onChange={(e) => setForm({ ...form, active: e.target.checked })}
-              className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-500 focus:ring-blue-500"
-            />
-            <label htmlFor="active" className="text-gray-300">Active</label>
-          </div>
+            {/* Serial Number */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.modal.serialNumber")}</label>
+              <input
+                type="text"
+                value={form.serial_number}
+                onChange={(e) => setForm({ ...form, serial_number: e.target.value })}
+                placeholder={t("printers.modal.optional")}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-4 border-t border-gray-700">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-2 text-gray-400 hover:text-white border border-gray-700 rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/50 text-white px-4 py-2 rounded-lg transition-colors"
-            >
-              {loading ? "Saving..." : isEdit ? "Update" : "Add Printer"}
-            </button>
-          </div>
-      </form>
+            {/* Location */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.field.location")}</label>
+              <input
+                type="text"
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                placeholder="e.g., Farm A, Bay 1"
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            {/* Work Center (Machine Pool) */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.modal.machinePool")}</label>
+              <select
+                value={form.work_center_id ?? ""}
+                onChange={(e) => setForm({ ...form, work_center_id: e.target.value ? parseInt(e.target.value, 10) : null })}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">{t("printers.modal.none")}</option>
+                {workCenters.map((wc) => (
+                  <option key={wc.id} value={wc.id}>{wc.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Supported Filament Diameters */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">{t("printers.modal.supportedDiameters")}</label>
+              <div className="flex gap-6">
+                {[1.75, 2.85].map((d) => (
+                  <label key={d} className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.filament_diameters.includes(d)}
+                      onChange={() => toggleDiameter(d)}
+                      className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-500 focus:ring-blue-500"
+                    />
+                    <span className="text-sm text-gray-300">{t("printers.modal.diameterMm", { d })}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">{t("printers.modal.notes")}</label>
+              <textarea
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                placeholder={t("printers.modal.notesPlaceholder")}
+                rows={2}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            {/* Active toggle */}
+            <div className="flex items-center gap-3">
+              <input
+                type="checkbox"
+                id="active"
+                checked={form.active}
+                onChange={(e) => setForm({ ...form, active: e.target.checked })}
+                className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-500 focus:ring-blue-500"
+              />
+              <label htmlFor="active" className="text-gray-300">{t("printers.modal.active")}</label>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 pt-4 border-t border-gray-700">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 text-gray-400 hover:text-white border border-gray-700 rounded-lg transition-colors"
+              >
+                {t("printers.modal.cancel")}
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex-1 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/50 text-white px-4 py-2 rounded-lg transition-colors"
+              >
+                {loading
+                  ? t("printers.modal.saving")
+                  : isEdit
+                    ? t("printers.modal.update")
+                    : t("printers.action.addPrinter")}
+              </button>
+            </div>
+        </form>
+      </div>
     </Modal>
   );
 }

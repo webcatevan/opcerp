@@ -5,8 +5,12 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
+import { useLocale } from "../../contexts/LocaleContext";
 
 export default function TaxCenterTab() {
+  const { t } = useI18n();
+  const { locale } = useLocale();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -30,11 +34,16 @@ export default function TaxCenterTab() {
       if (res.ok) {
         setData(await res.json());
       } else {
-        setError(`Failed to load: ${res.status} ${res.statusText}`);
+        setError(
+          t("accounting.common.loadFailed", {
+            status: res.status,
+            statusText: res.statusText,
+          }),
+        );
       }
     } catch (err) {
       console.error("Error fetching tax summary:", err);
-      setError(`Network error: ${err.message}`);
+      setError(t("accounting.common.networkError", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -51,7 +60,9 @@ export default function TaxCenterTab() {
       );
 
       if (!res.ok) {
-        setExportError(`Export failed: ${res.statusText}`);
+        setExportError(
+          t("accounting.common.exportFailed", { statusText: res.statusText }),
+        );
         console.error("Export failed:", res.statusText);
         return;
       }
@@ -67,12 +78,17 @@ export default function TaxCenterTab() {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err) {
-      setExportError(`Export error: ${err.message}`);
+      setExportError(
+        t("accounting.common.exportError", { message: err.message }),
+      );
       console.error("Export error:", err);
     }
   };
 
   const formatCurrency = useFormatCurrency();
+
+  const orderWord = (count) =>
+    t(count === 1 ? "accounting.tax.orderOne" : "accounting.tax.orderMany");
 
   if (loading) {
     return (
@@ -90,32 +106,34 @@ export default function TaxCenterTab() {
         </svg>
         <div className="flex-1">
           <p className="text-red-400 font-medium text-sm">{error}</p>
-          <p className="text-gray-500 text-xs mt-1">Check that the backend server is running.</p>
+          <p className="text-gray-500 text-xs mt-1">{t("accounting.common.checkBackend")}</p>
         </div>
         <button
           onClick={fetchTaxSummary}
           className="px-3 py-1 bg-red-600/20 text-red-400 rounded hover:bg-red-600/30 text-sm"
         >
-          Retry
+          {t("accounting.common.retry")}
         </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {/* Period Selector & Export */}
       <div className="flex flex-wrap items-center gap-4 bg-gray-900 border border-gray-800 rounded-xl p-4">
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Period</label>
+          <label className="block text-xs text-gray-400 mb-1">
+            {t("accounting.tax.period")}
+          </label>
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
             className="bg-gray-800 border border-gray-700 text-white rounded px-3 py-1.5 text-sm"
           >
-            <option value="month">This Month</option>
-            <option value="quarter">This Quarter</option>
-            <option value="year">This Year</option>
+            <option value="month">{t("accounting.tax.thisMonth")}</option>
+            <option value="quarter">{t("accounting.tax.thisQuarter")}</option>
+            <option value="year">{t("accounting.tax.thisYear")}</option>
           </select>
         </div>
         <div className="flex-1"></div>
@@ -123,7 +141,7 @@ export default function TaxCenterTab() {
           onClick={handleExport}
           className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
         >
-          Export for Filing
+          {t("accounting.tax.exportFiling")}
         </button>
       </div>
 
@@ -148,11 +166,15 @@ export default function TaxCenterTab() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <div>
-            <p className="text-blue-400 font-medium text-sm">Tax is recognized when orders ship</p>
+            <p className="text-blue-400 font-medium text-sm">
+              {t("accounting.tax.recognizedOnShip")}
+            </p>
             <p className="text-gray-400 text-xs mt-1">
-              You have {data.pending.order_count} pending order{data.pending.order_count > 1 ? "s" : ""} with{" "}
-              {formatCurrency(data.pending.tax_amount)} in tax.
-              This will appear here when those orders are shipped (accrual accounting per GAAP).
+              {t("accounting.tax.pendingHint", {
+                count: data.pending.order_count,
+                orderWord: orderWord(data.pending.order_count),
+                amount: formatCurrency(data.pending.tax_amount),
+              })}
             </p>
           </div>
         </div>
@@ -163,11 +185,11 @@ export default function TaxCenterTab() {
         <h3 className="text-lg font-semibold text-blue-400">{data?.period}</h3>
         <p className="text-sm text-gray-400 mt-1">
           {data?.period_start
-            ? new Date(data.period_start).toLocaleDateString()
+            ? new Date(data.period_start).toLocaleDateString(locale || "en-US")
             : ""}{" "}
           -{" "}
           {data?.period_end
-            ? new Date(data.period_end).toLocaleDateString()
+            ? new Date(data.period_end).toLocaleDateString(locale || "en-US")
             : ""}
         </p>
       </div>
@@ -175,41 +197,48 @@ export default function TaxCenterTab() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <div className="text-gray-400 text-sm mb-1">Total Sales</div>
+          <div className="text-gray-400 text-sm mb-1">{t("accounting.tax.totalSales")}</div>
           <div className="text-2xl font-bold text-white">
             {formatCurrency(data?.summary?.total_sales)}
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            {data?.summary?.order_count || 0} orders
+            {t("accounting.tax.ordersCount", {
+              count: data?.summary?.order_count || 0,
+            })}
           </div>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <div className="text-gray-400 text-sm mb-1">Taxable Sales</div>
+          <div className="text-gray-400 text-sm mb-1">{t("accounting.tax.taxableSales")}</div>
           <div className="text-2xl font-bold text-white">
             {formatCurrency(data?.summary?.taxable_sales)}
           </div>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <div className="text-gray-400 text-sm mb-1">Non-Taxable Sales</div>
+          <div className="text-gray-400 text-sm mb-1">{t("accounting.tax.nonTaxableSales")}</div>
           <div className="text-2xl font-bold text-gray-400">
             {formatCurrency(data?.summary?.non_taxable_sales)}
           </div>
         </div>
         <div className="bg-gray-900 border border-blue-500/50 rounded-xl p-5">
-          <div className="text-blue-400 text-sm mb-1">Tax Collected</div>
+          <div className="text-blue-400 text-sm mb-1">{t("accounting.tax.taxCollected")}</div>
           <div className="text-2xl font-bold text-blue-400">
             {formatCurrency(data?.summary?.tax_collected)}
           </div>
-          <div className="text-xs text-gray-500 mt-1">Amount to remit</div>
+          <div className="text-xs text-gray-500 mt-1">
+            {t("accounting.tax.amountToRemit")}
+          </div>
         </div>
         {data?.pending?.order_count > 0 && (
           <div className="bg-gray-900 border border-yellow-500/50 rounded-xl p-5">
-            <div className="text-yellow-400 text-sm mb-1">Pending Tax</div>
+            <div className="text-yellow-400 text-sm mb-1">{t("accounting.tax.pendingTax")}</div>
             <div className="text-2xl font-bold text-yellow-400">
               {formatCurrency(data.pending.tax_amount)}
             </div>
             <div className="text-xs text-gray-500 mt-1">
-              {data.pending.order_count} unshipped order{data.pending.order_count > 1 ? "s" : ""}
+              {t("accounting.tax.unshippedOrders", {
+                count: data.pending.order_count,
+                orderWord: orderWord(data.pending.order_count),
+              })}
             </div>
           </div>
         )}
@@ -218,22 +247,24 @@ export default function TaxCenterTab() {
       {/* Tax by Rate */}
       {data?.by_rate?.length > 0 && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <h3 className="text-lg font-semibold text-white mb-4">By Tax Rate</h3>
+          <h3 className="text-lg font-semibold text-white mb-4">
+            {t("accounting.tax.byRate")}
+          </h3>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-800/50">
                 <tr>
                   <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Rate
+                    {t("accounting.tax.rate")}
                   </th>
                   <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Taxable Sales
+                    {t("accounting.tax.taxableSales")}
                   </th>
                   <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Tax Collected
+                    {t("accounting.tax.taxCollected")}
                   </th>
                   <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Orders
+                    {t("accounting.sales.orders")}
                   </th>
                 </tr>
               </thead>
@@ -264,23 +295,23 @@ export default function TaxCenterTab() {
       {data?.monthly_breakdown?.length > 0 && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <h3 className="text-lg font-semibold text-white mb-4">
-            Monthly Breakdown
+            {t("accounting.tax.monthlyBreakdown")}
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-800/50">
                 <tr>
                   <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Month
+                    {t("accounting.tax.month")}
                   </th>
                   <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Taxable Sales
+                    {t("accounting.tax.taxableSales")}
                   </th>
                   <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Tax Collected
+                    {t("accounting.tax.taxCollected")}
                   </th>
                   <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Orders
+                    {t("accounting.sales.orders")}
                   </th>
                 </tr>
               </thead>

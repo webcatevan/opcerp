@@ -1,20 +1,8 @@
 /**
- * Intake-mode choice for a multi-plate file: slice one plate (the existing
- * single-plate flow), the whole raw model as an assembly, or (PRO, a sliced
- * file) the parts and plate layouts of a vendor's pre-arranged plates.
- * Renders the choice only; AdminIntakeStudio owns `mode` and decides when it
- * shows.
- *
- * @param {object} props
- * @param {"plate"|"assembly"|"plateLayouts"} props.mode - the operator's current choice.
- * @param {(mode: "plate"|"assembly"|"plateLayouts") => void} props.onModeChange - called with the picked mode.
- * @param {number} [props.plateCount] - plate count shown in the assembly option.
- * @param {boolean} [props.isRaw] - true (default) for a raw .3mf that can be
- *   sliced here; false for a sliced .gcode.3mf, which has no assembly option.
- * @param {boolean} [props.showPlateLayouts] - show the parts-and-plate-layouts
- *   option. It needs a sliced file, so it is disabled for a raw one.
- * @returns {JSX.Element}
+ * Intake-mode choice for a multi-plate file.
  */
+import { useI18n } from "../../../hooks/useI18n";
+
 export default function IntakeModeChooser({
   mode,
   onModeChange,
@@ -22,6 +10,7 @@ export default function IntakeModeChooser({
   isRaw = true,
   showPlateLayouts = false,
 }) {
+  const { t } = useI18n();
   const optionClass = (selected) =>
     `text-left rounded-lg border px-4 py-3 transition-colors ${
       selected
@@ -31,9 +20,9 @@ export default function IntakeModeChooser({
   const optionCount = 1 + (isRaw ? 1 : 0) + (showPlateLayouts ? 1 : 0);
 
   return (
-    <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
+    <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4" data-zh-skip>
       <h2 className="text-base font-semibold text-white mb-3">
-        How do you want to intake this file?
+        {t("intake.mode.title")}
       </h2>
       <div
         className={`grid grid-cols-1 gap-2 ${
@@ -47,11 +36,10 @@ export default function IntakeModeChooser({
           className={optionClass(mode === "plate")}
         >
           <span className="block text-white font-medium">
-            Intake one plate
+            {t("intake.mode.onePlate")}
           </span>
           <span className="block text-gray-500 text-sm mt-1">
-            Pick a single plate below — it&apos;s sliced and becomes
-            one SKU.
+            {t("intake.mode.onePlateHint")}
           </span>
         </button>
         {isRaw && (
@@ -62,12 +50,10 @@ export default function IntakeModeChooser({
             className={optionClass(mode === "assembly")}
           >
             <span className="block text-white font-medium">
-              Intake whole model as an assembly (
-              {plateCount} plates)
+              {t("intake.mode.assembly", { count: plateCount })}
             </span>
             <span className="block text-gray-500 text-sm mt-1">
-              Slice every plate, create one component per plate plus
-              an assembly BOM — all in one flow.
+              {t("intake.mode.assemblyHint")}
             </span>
           </button>
         )}
@@ -82,12 +68,12 @@ export default function IntakeModeChooser({
             }`}
           >
             <span className="block text-white font-medium">
-              Intake as parts and plate layouts
+              {t("intake.mode.plateLayouts")}
             </span>
             <span className="block text-gray-500 text-sm mt-1">
               {isRaw
-                ? "Needs a sliced .gcode.3mf — slice the plates in Bambu Studio and export the sliced file."
-                : "Each kind of object becomes a part, and each plate is saved as a plate layout."}
+                ? t("intake.mode.plateLayoutsNeedsSliced")
+                : t("intake.mode.plateLayoutsHint")}
             </span>
           </button>
         )}

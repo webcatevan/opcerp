@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
 import { useToast } from "../../components/Toast";
 import PurchasingChart from "../../components/purchasing/PurchasingChart";
 import VendorModal from "../../components/purchasing/VendorModal";
@@ -17,6 +18,7 @@ import { normalizeList } from "../../lib/normalizeList";
 export default function AdminPurchasing() {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get("tab") || "orders";
   const [activeTab, setActiveTab] = useState(initialTab); // orders | vendors | import | low-stock
@@ -126,10 +128,10 @@ export default function AdminPurchasing() {
       // Ensure we're on the orders tab
       setActiveTab("orders");
 
-      toast.info(`正在为 ${product.sku} 创建采购单`);
+      toast.info(t("purchasing.toast.creatingPOForSku", { sku: product.sku }));
     } else {
       console.warn(`[AdminPurchasing] Product ID ${productId} not found in products list`);
-      toast.warning(`未找到物料，已打开空白采购单`);
+      toast.warning(t("purchasing.toast.productNotFound"));
 
       // Still open the modal but without pre-filled data
       setSelectedPO(null);
@@ -181,7 +183,7 @@ export default function AdminPurchasing() {
       .filter(item => selectedLowStockIds.has(item.id))
       .forEach(item => {
         const vendorId = item.preferred_vendor_id || 'no_vendor';
-        const vendorName = item.preferred_vendor_name || 'No Preferred Vendor';
+        const vendorName = item.preferred_vendor_name || t("purchasing.noPreferredVendor");
         if (!grouped[vendorId]) {
           grouped[vendorId] = {
             vendorId: vendorId === 'no_vendor' ? null : vendorId,
@@ -194,7 +196,7 @@ export default function AdminPurchasing() {
         grouped[vendorId].totalValue += (item.shortfall || 0) * (item.last_cost || 0);
       });
     return Object.values(grouped);
-  }, [lowStockItems, selectedLowStockIds]);
+  }, [lowStockItems, selectedLowStockIds, t]);
 
   // Low stock checkbox handlers
   const toggleLowStockItem = (itemId) => {
@@ -316,7 +318,7 @@ export default function AdminPurchasing() {
       setLowStockItems(normalizeList(data).items);
       setLowStockSummary(data.summary || null);
     } catch {
-      setError("Failed to load low stock items. Please refresh the page.");
+      setError(t("purchasing.toast.lowStockLoadFailed"));
     } finally {
       setLowStockLoading(false);
     }
@@ -338,7 +340,7 @@ export default function AdminPurchasing() {
       setSelectedPO(data);
       return data;
     } catch (err) {
-      setError(`Failed to load purchase order: ${err.message || "Network error"}`);
+      setError(t("purchasing.toast.poLoadFailed", { error: err.message || t("purchasing.networkError") }));
     }
     return null;
   };
@@ -355,7 +357,7 @@ export default function AdminPurchasing() {
         await api.post(`/api/v1/vendors`, vendorData);
       }
 
-      toast.success(selectedVendor ? "Vendor updated" : "Vendor created");
+      toast.success(selectedVendor ? t("purchasing.toast.vendorUpdated") : t("purchasing.toast.vendorCreated"));
       setShowVendorModal(false);
       setSelectedVendor(null);
       fetchVendors();
@@ -365,10 +367,10 @@ export default function AdminPurchasing() {
   };
 
   const handleDeleteVendor = async (vendorId) => {
-    if (!confirm("Are you sure you want to delete this vendor?")) return;
+    if (!confirm(t("purchasing.toast.confirmDeleteVendor"))) return;
     try {
       await api.del(`/api/v1/vendors/${vendorId}`);
-      toast.success("Vendor deleted");
+      toast.success(t("purchasing.toast.vendorDeleted"));
       fetchVendors();
     } catch (err) {
       toast.error(err.message);
@@ -387,7 +389,7 @@ export default function AdminPurchasing() {
         await api.post(`/api/v1/purchase-orders`, poData);
       }
 
-      toast.success(selectedPO ? "Purchase order updated" : "Purchase order created");
+      toast.success(selectedPO ? t("purchasing.toast.poUpdated") : t("purchasing.toast.poCreated"));
       setShowPOModal(false);
       setSelectedPO(null);
       fetchOrders();
@@ -403,7 +405,11 @@ export default function AdminPurchasing() {
         { status: newStatus, ...extraData }
       );
 
-      toast.success(`Status updated to ${newStatus}`);
+      toast.success(t("purchasing.toast.statusUpdated", {
+        status: ["draft","ordered","shipped","received","closed","cancelled"].includes(newStatus)
+          ? t(`purchasing.status.${newStatus}`)
+          : newStatus,
+      }));
       fetchOrders();
       if (selectedPO?.id === poId) {
         fetchPODetails(poId);
@@ -421,7 +427,10 @@ export default function AdminPurchasing() {
       );
 
       toast.success(
-        `Received ${result.total_quantity} items. ${result.transactions_created.length} inventory transactions created.`
+        t("purchasing.toast.received", {
+          qty: result.total_quantity,
+          count: result.transactions_created.length,
+        })
       );
       setShowReceiveModal(false);
       fetchOrders();
@@ -437,12 +446,12 @@ export default function AdminPurchasing() {
   // handleFileUpload removed - file uploads are now handled via DocumentUploadPanel
 
   const handleDeletePO = async (poId, poNumber) => {
-    if (!confirm(`Delete PO ${poNumber}? This cannot be undone.`)) return;
+    if (!confirm(t("purchasing.toast.confirmDeletePO", { number: poNumber }))) return;
 
     try {
       await api.del(`/api/v1/purchase-orders/${poId}`);
 
-      toast.success("Purchase order deleted");
+      toast.success(t("purchasing.toast.poDeleted"));
       fetchOrders();
       if (selectedPO?.id === poId) {
         setSelectedPO(null);
@@ -453,7 +462,7 @@ export default function AdminPurchasing() {
   };
 
   const handleCancelPO = async (poId, poNumber) => {
-    if (!confirm(`Cancel PO ${poNumber}? This will mark it as cancelled.`))
+    if (!confirm(t("purchasing.toast.confirmCancelPO", { number: poNumber })))
       return;
 
     try {
@@ -462,7 +471,7 @@ export default function AdminPurchasing() {
         { status: "cancelled" }
       );
 
-      toast.success("Purchase order cancelled");
+      toast.success(t("purchasing.toast.poCancelled"));
       fetchOrders();
       if (selectedPO?.id === poId) {
         fetchPODetails(poId);
@@ -475,7 +484,7 @@ export default function AdminPurchasing() {
   // Create PO from selected low-stock items for a specific vendor
   const handleCreatePOFromSelection = async (vendorGroup) => {
     if (!vendorGroup.vendorId) {
-      toast.warning("Items without a preferred vendor cannot be bulk-ordered. Please set preferred vendors first.");
+      toast.warning(t("purchasing.toast.bulkNoVendor"));
       return;
     }
 
@@ -505,7 +514,7 @@ export default function AdminPurchasing() {
     // Clear selection after creating PO
     clearLowStockSelection();
 
-    toast.info(`正在为 ${vendorGroup.vendorName} 创建采购单（${initialItems.length} 项）`);
+    toast.info(t("purchasing.toast.creatingPOForVendor", { vendor: vendorGroup.vendorName, count: initialItems.length }));
   };
 
   // Handle "Create PO" from individual low-stock row
@@ -545,13 +554,13 @@ export default function AdminPurchasing() {
   // ============================================================================
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Purchasing</h1>
+          <h1 className="text-2xl font-bold text-white">{t("purchasing.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Manage vendors and purchase orders
+            {t("purchasing.subtitle")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -563,7 +572,7 @@ export default function AdminPurchasing() {
               }}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-medium"
             >
-              + New Vendor
+              {t("purchasing.newVendor")}
             </button>
           )}
           {activeTab === "orders" && (
@@ -579,7 +588,7 @@ export default function AdminPurchasing() {
                 }}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-medium"
               >
-                + New PO
+                {t("purchasing.newPO")}
               </button>
             </>
           )}
@@ -606,7 +615,7 @@ export default function AdminPurchasing() {
               : "text-gray-400 hover:text-white"
           }`}
         >
-          Purchase Orders
+          {t("purchasing.tab.orders")}
         </button>
         <button
           onClick={() => setActiveTab("vendors")}
@@ -616,7 +625,7 @@ export default function AdminPurchasing() {
               : "text-gray-400 hover:text-white"
           }`}
         >
-          Vendors
+          {t("purchasing.tab.vendors")}
         </button>
         <button
           onClick={() => setActiveTab("import")}
@@ -626,7 +635,7 @@ export default function AdminPurchasing() {
               : "text-gray-400 hover:text-white"
           }`}
         >
-          Import
+          {t("purchasing.tab.import")}
         </button>
         <button
           onClick={() => setActiveTab("low-stock")}
@@ -636,7 +645,7 @@ export default function AdminPurchasing() {
               : "text-gray-400 hover:text-white"
           }`}
         >
-          Low Stock
+          {t("purchasing.tab.lowStock")}
           {lowStockItems.length > 0 && (
             <span className="bg-orange-500/20 text-orange-400 px-1.5 py-0.5 text-xs rounded-full">
               {lowStockItems.length}
@@ -651,7 +660,7 @@ export default function AdminPurchasing() {
               : "text-gray-400 hover:text-white"
           }`}
         >
-          Buy List
+          {t("purchasing.tab.buyList")}
         </button>
       </div>
 
@@ -663,8 +672,8 @@ export default function AdminPurchasing() {
               type="text"
               placeholder={
                 activeTab === "orders"
-                  ? "Search PO number or vendor..."
-                  : "Search vendor name or code..."
+                  ? t("purchasing.search.orders")
+                  : t("purchasing.search.vendors")
               }
               value={filters.search}
               onChange={(e) =>
@@ -681,13 +690,13 @@ export default function AdminPurchasing() {
               }
               className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
             >
-              <option value="all">All Status</option>
-              <option value="draft">Draft</option>
-              <option value="ordered">Ordered</option>
-              <option value="shipped">Shipped</option>
-              <option value="received">Received</option>
-              <option value="closed">Closed</option>
-              <option value="cancelled">Cancelled</option>
+              <option value="all">{t("purchasing.filter.allStatus")}</option>
+              <option value="draft">{t("purchasing.status.draft")}</option>
+              <option value="ordered">{t("purchasing.status.ordered")}</option>
+              <option value="shipped">{t("purchasing.status.shipped")}</option>
+              <option value="received">{t("purchasing.status.received")}</option>
+              <option value="closed">{t("purchasing.status.closed")}</option>
+              <option value="cancelled">{t("purchasing.status.cancelled")}</option>
             </select>
           )}
         </div>
@@ -749,11 +758,10 @@ export default function AdminPurchasing() {
       {activeTab === "import" && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center">
           <h3 className="text-lg font-semibold text-white mb-2">
-            Amazon Business Import
+            {t("purchasing.import.title")}
           </h3>
           <p className="text-gray-400 text-sm mb-4">
-            Import purchase orders directly from Amazon Business CSV exports.
-            Available in FilaOps Pro.
+            {t("purchasing.import.body")}
           </p>
           <a
             href="https://filaops.com/pricing"
@@ -761,7 +769,7 @@ export default function AdminPurchasing() {
             rel="noopener noreferrer"
             className="inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-medium"
           >
-            Learn More
+            {t("purchasing.import.learnMore")}
           </a>
         </div>
       )}

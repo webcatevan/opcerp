@@ -11,6 +11,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 import { API_URL } from "../../config/api";
 import RecordPaymentModal from "../../components/payments/RecordPaymentModal";
 import ActivityTimeline from "../../components/ActivityTimeline";
@@ -52,6 +53,7 @@ export default function OrderDetail() {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const { t } = useI18n();
   const api = useApi();
 
   const [order, setOrder] = useState(null);
@@ -157,18 +159,18 @@ export default function OrderDetail() {
   };
 
   const getProductionReleaseBlockReason = () => {
-    if (!order) return "Order is still loading";
-    if (!hasOrderProduct()) return "Order must have a product line";
-    if (hasMainProductWO()) return "Production order already exists";
+    if (!order) return t("orderDetail.block.loading");
+    if (!hasOrderProduct()) return t("orderDetail.block.needProductLine");
+    if (hasMainProductWO()) return t("orderDetail.block.poExists");
     // Mirror the backend rule exactly: status must be "confirmed" (not merely past-unconfirmed)
     if (order.status !== "confirmed") {
       if (UNCONFIRMED_ORDER_STATUSES.has(order.status)) {
-        return "Order must be confirmed before production release";
+        return t("orderDetail.block.needConfirm");
       }
-      return `Work orders can only be created while the order is in Confirmed status; this order is ${order.status.replace(/_/g, " ")}.`;
+      return t("orderDetail.block.wrongStatus", { status: order.status.replace(/_/g, " ") });
     }
     if (!isBillingReleaseSatisfied()) {
-      return "Create/send an invoice or record payment before production release";
+      return t("orderDetail.block.needBilling");
     }
     return "";
   };
@@ -335,9 +337,9 @@ export default function OrderDetail() {
               run_time_minutes: runTime,
               total_time_minutes: setupTime + runTime * quantity,
               work_center_name:
-                op.work_center?.name || op.work_center_name || "N/A",
+                op.work_center?.name || op.work_center_name || t("orderDetail.na"),
               operation_name:
-                op.operation_name || op.operation_code || "Operation",
+                op.operation_name || op.operation_code || t("orderDetail.capacity.operation"),
             };
           });
           setCapacityRequirements(capacity);
@@ -383,7 +385,7 @@ export default function OrderDetail() {
         }
       }
     } catch (err) {
-      setError(err.message || "Failed to fetch order");
+      setError(err.message || t("orderDetail.toast.fetchFailed"));
       throw err;
     } finally {
       setLoading(false);
@@ -513,7 +515,7 @@ export default function OrderDetail() {
     fetchPaymentData();
     fetchOrder();
     fetchOrderInvoice();
-    toast.success(isRefund ? "Refund recorded" : "Payment recorded");
+    toast.success(isRefund ? t("orderDetail.toast.refundRecorded") : t("orderDetail.toast.paymentRecorded"));
   };
 
   const handleRefresh = async () => {
@@ -526,9 +528,9 @@ export default function OrderDetail() {
         fetchOrderInvoice(),
         fetchCanShip(),
       ]);
-      toast.success("Data refreshed");
+      toast.success(t("orderDetail.toast.refreshed"));
     } catch {
-      toast.error("Failed to refresh");
+      toast.error(t("orderDetail.toast.refreshFailed"));
     } finally {
       setRefreshing(false);
     }
@@ -546,7 +548,7 @@ export default function OrderDetail() {
         `/api/v1/sales-orders/${orderId}/generate-production-orders`
       );
 
-      toast.success("Production order created successfully!");
+      toast.success(t("orderDetail.toast.poCreated"));
       fetchProductionOrders();
       fetchOrder();
 
@@ -577,10 +579,10 @@ export default function OrderDetail() {
         product_id: materialReq.product_id,
         quantity_ordered: Math.ceil(materialReq.net_shortage || 1),
         sales_order_id: parseInt(orderId),
-        notes: `Created from SO ${order.order_number} for sub-assembly`,
+        notes: t("orderDetail.woNotes", { number: order.order_number }),
       });
 
-      toast.success(`Work order created for ${materialReq.product_name}`);
+      toast.success(t("orderDetail.toast.woCreated", { name: materialReq.product_name }));
       fetchOrder();
       fetchProductionOrders();
     } catch (err) {
@@ -594,11 +596,11 @@ export default function OrderDetail() {
         cancellation_reason: cancellationReason,
       });
 
-      toast.success(`Order ${order.order_number} cancelled`);
+      toast.success(t("orderDetail.toast.cancelled", { number: order.order_number }));
       setShowCancelModal(false);
       fetchOrder();
     } catch (err) {
-      toast.error(err.message || "Failed to cancel order");
+      toast.error(err.message || t("orderDetail.toast.cancelFailed"));
     }
   };
 
@@ -609,7 +611,7 @@ export default function OrderDetail() {
       setCloseShortPreview(preview);
       setShowCloseShortModal(true);
     } catch (err) {
-      toast.error(err.message || "Failed to load close-short preview");
+      toast.error(err.message || t("orderDetail.toast.closeShortPreviewFailed"));
     } finally {
       setLoadingPreview(false);
     }
@@ -622,7 +624,7 @@ export default function OrderDetail() {
       await api.post(`/api/v1/sales-orders/${orderId}/close-short`, {
         reason: closeShortReason,
       });
-      toast.success(`Order ${order.order_number} closed short → Ready to Ship`);
+      toast.success(t("orderDetail.toast.closedShort", { number: order.order_number }));
       setShowCloseShortModal(false);
       setCloseShortReason("");
       setCloseShortPreview(null);
@@ -630,7 +632,7 @@ export default function OrderDetail() {
       fetchProductionOrders();
       refetchFulfillment();
     } catch (err) {
-      toast.error(err.message || "Failed to close order short");
+      toast.error(err.message || t("orderDetail.toast.closeShortFailed"));
     } finally {
       setClosingShort(false);
     }
@@ -646,7 +648,7 @@ export default function OrderDetail() {
           status: "confirmed",
         });
       }
-      toast.success(`Order ${order.order_number} confirmed`);
+      toast.success(t("orderDetail.toast.confirmed", { number: order.order_number }));
       const refreshResults = await Promise.allSettled([
         fetchOrder(),
         fetchOrderInvoice(),
@@ -655,25 +657,29 @@ export default function OrderDetail() {
         refetchFulfillment(),
       ]);
       if (refreshResults.some((result) => result.status === "rejected")) {
-        toast.error("Order confirmed, but some related data failed to refresh");
+        toast.error(t("orderDetail.toast.confirmPartialRefresh"));
       }
     } catch (err) {
-      toast.error(err.message || "Failed to confirm order");
+      toast.error(err.message || t("orderDetail.toast.confirmFailed"));
     } finally {
       setConfirmingOrder(false);
     }
   };
 
   const handleAcceptShortPO = async (po) => {
-    if (!confirm(`Accept short on ${po.code || `WO-${po.id}`}? This will complete it with ${po.quantity_completed}/${po.quantity_ordered} units.`)) return;
+    if (!confirm(t("orderDetail.toast.acceptShortConfirm", {
+      code: po.code || `WO-${po.id}`,
+      completed: po.quantity_completed,
+      ordered: po.quantity_ordered,
+    }))) return;
     try {
       await api.post(`/api/v1/production-orders/${po.id}/accept-short`);
-      toast.success(`${po.code || `WO-${po.id}`} accepted short (${po.quantity_completed}/${po.quantity_ordered})`);
+      toast.success(t("orderDetail.toast.acceptShortOk", { code: po.code || `WO-${po.id}`, completed: po.quantity_completed, ordered: po.quantity_ordered }));
       fetchOrder();
       fetchProductionOrders();
       refetchFulfillment();
     } catch (err) {
-      toast.error(err.message || "Failed to accept short");
+      toast.error(err.message || t("orderDetail.toast.acceptShortFailed"));
     }
   };
 
@@ -686,12 +692,12 @@ export default function OrderDetail() {
       await api.post(`/api/v1/sales-orders/${orderId}/reject`, {
         reason: rejectReason,
       });
-      toast.success(`Order ${order.order_number} rejected`);
+      toast.success(t("orderDetail.toast.rejected", { number: order.order_number }));
       setShowRejectModal(false);
       setRejectReason("");
       fetchOrder();
     } catch (err) {
-      toast.error(err.message || "Failed to reject order");
+      toast.error(err.message || t("orderDetail.toast.rejectFailed"));
     } finally {
       setRejectingOrder(false);
     }
@@ -701,10 +707,10 @@ export default function OrderDetail() {
     try {
       await api.del(`/api/v1/sales-orders/${orderId}`);
 
-      toast.success(`Order ${order.order_number} deleted`);
+      toast.success(t("orderDetail.toast.deleted", { number: order.order_number }));
       navigate("/admin/orders");
     } catch (err) {
-      toast.error(err.message || "Failed to delete order");
+      toast.error(err.message || t("orderDetail.toast.deleteFailed"));
     }
   };
 
@@ -715,10 +721,10 @@ export default function OrderDetail() {
         sales_order_id: order.id,
       });
       setOrderInvoice(invoice);
-      toast.success(`Invoice ${invoice.invoice_number} created`);
+      toast.success(t("orderDetail.toast.invoiceCreated", { number: invoice.invoice_number }));
       await Promise.all([fetchOrder(), fetchOrderInvoice(), fetchPaymentData()]);
     } catch (err) {
-      toast.error(err.response?.data?.detail || err.message || "Failed to generate invoice");
+      toast.error(err.response?.data?.detail || err.message || t("orderDetail.toast.invoiceFailed"));
     } finally {
       setGeneratingInvoice(false);
     }
@@ -730,9 +736,9 @@ export default function OrderDetail() {
     try {
       const invoice = await api.post(`/api/v1/invoices/${orderInvoice.id}/send`);
       setOrderInvoice(invoice);
-      toast.success(`Invoice ${invoice.invoice_number} marked as sent`);
+      toast.success(t("orderDetail.toast.invoiceSent", { number: invoice.invoice_number }));
     } catch (err) {
-      toast.error(err.response?.data?.detail || err.message || "Failed to mark invoice sent");
+      toast.error(err.response?.data?.detail || err.message || t("orderDetail.toast.invoiceSendFailed"));
     } finally {
       setSendingInvoice(false);
     }
@@ -745,7 +751,7 @@ export default function OrderDetail() {
         `${API_URL}/api/v1/invoices/${orderInvoice.id}/pdf`,
         { credentials: "include" }
       );
-      if (!response.ok) throw new Error("Failed to download invoice PDF");
+      if (!response.ok) throw new Error(t("orderDetail.toast.pdfFailed"));
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -756,7 +762,7 @@ export default function OrderDetail() {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(err.message || "Failed to download invoice PDF");
+      toast.error(err.message || t("orderDetail.toast.pdfFailed"));
     }
   };
 
@@ -770,7 +776,7 @@ export default function OrderDetail() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="text-[var(--ink)]">Loading order...</div>
+        <div className="text-[var(--ink)]">{t("orderDetail.loading")}</div>
       </div>
     );
   }
@@ -778,14 +784,14 @@ export default function OrderDetail() {
   if (error || !order) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="text-[var(--status-red)]">Error: {error || "Order not found"}</div>
+        <div className="text-[var(--status-red)]">{t("orderDetail.error", { error: error || t("orderDetail.notFound") })}</div>
       </div>
     );
   }
 
   const handleCheckAvailability = async () => {
     if (!hasOrderProduct()) {
-      toast.error("Order must have a product to check availability");
+      toast.error(t("orderDetail.toast.needProduct"));
       return;
     }
 
@@ -805,10 +811,10 @@ export default function OrderDetail() {
         );
         setAvailabilityChecks(checks.filter(Boolean));
       } else {
-        toast.info("Create a production order first to check material availability");
+        toast.info(t("orderDetail.toast.needPOFirst"));
       }
     } catch {
-      toast.error("Failed to check availability");
+      toast.error(t("orderDetail.toast.checkAvailFailed"));
     } finally {
       setCheckingAvailability(false);
     }
@@ -822,7 +828,7 @@ export default function OrderDetail() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-6" data-zh-skip>
       {/* Header — wrapped in a paper card so the dark ink title/subtitle read
           against the (still-dark) app shell until the shell slice lands. */}
       <div className="flex justify-between items-center bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)]">
@@ -831,12 +837,12 @@ export default function OrderDetail() {
             onClick={() => navigate("/admin/orders")}
             className="text-[var(--ink-3)] hover:text-[var(--ink)] mb-2"
           >
-            &larr; Back to Orders
+            {t("orderDetail.back")}
           </button>
           <h1 className="text-2xl font-bold text-[var(--ink)]">
-            Order: {order.order_number}
+            {t("orderDetail.title", { number: order.order_number })}
           </h1>
-          <p className="text-[var(--ink-3)] mt-1">Order Command Center</p>
+          <p className="text-[var(--ink-3)] mt-1">{t("orderDetail.subtitle")}</p>
         </div>
         <OrderHeaderActions
           orderId={order.id}
@@ -894,11 +900,11 @@ export default function OrderDetail() {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
-          Quick Actions
+          {t("orderDetail.quickActions")}
         </h2>
         {invoiceLoading && !orderInvoice && (
           <div className="mb-4 rounded-lg border border-[var(--rule-hair)] bg-[var(--paper-sunk)] px-4 py-3 text-sm text-[var(--ink-3)]">
-            Checking invoice status...
+            {t("orderDetail.checkingInvoice")}
           </div>
         )}
         {orderInvoice && (
@@ -906,7 +912,7 @@ export default function OrderDetail() {
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <div className="text-xs uppercase tracking-wide text-[var(--status-green)]">
-                  Invoice on this order
+                  {t("orderDetail.invoiceOnOrder")}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-3">
                   <span className="font-mono text-sm font-semibold text-[var(--ink)]">
@@ -916,7 +922,7 @@ export default function OrderDetail() {
                     {orderInvoice.status?.replace(/_/g, " ") || "draft"}
                   </span>
                   <span className="text-sm text-[var(--ink-2)]">
-                    Balance {formatMoney(getInvoiceBalanceDue(orderInvoice))}
+                    {t("orderDetail.balance", { amount: formatMoney(getInvoiceBalanceDue(orderInvoice)) })}
                   </span>
                 </div>
               </div>
@@ -925,13 +931,13 @@ export default function OrderDetail() {
                   onClick={() => navigate(`/admin/invoices?invoice=${orderInvoice.id}`)}
                   className="rounded-lg bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] px-3 py-2 text-sm hover:bg-[var(--rule-hair)]"
                 >
-                  Open Invoice
+                  {t("orderDetail.openInvoice")}
                 </button>
                 <button
                   onClick={handleDownloadOrderInvoice}
                   className="rounded-lg bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] px-3 py-2 text-sm hover:bg-[var(--rule-hair)]"
                 >
-                  Download PDF
+                  {t("orderDetail.downloadPdf")}
                 </button>
               </div>
             </div>
@@ -946,7 +952,7 @@ export default function OrderDetail() {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            {checkingAvailability ? "Checking..." : "Check Material Availability"}
+            {checkingAvailability ? t("orderDetail.checking") : t("orderDetail.checkAvailability")}
           </button>
           {productionOrders.length > 0 && (
             <button
@@ -957,7 +963,7 @@ export default function OrderDetail() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
-              View in Production
+              {t("orderDetail.viewProduction")}
             </button>
           )}
         </div>
@@ -1021,43 +1027,43 @@ export default function OrderDetail() {
 
       {/* Order Summary */}
       <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
-        <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">Order Summary</h2>
+        <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">{t("orderDetail.summary")}</h2>
         <div className="grid grid-cols-4 gap-4">
           <div>
-            <div className="text-sm text-[var(--ink-3)]">Product</div>
+            <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.summary.product")}</div>
             <div className="text-[var(--ink)] font-medium">
               {order.lines?.length > 1
-                ? `${order.lines.length} line items`
-                : order.product_name || order.lines?.[0]?.product_name || "N/A"}
+                ? t("orderDetail.summary.lineItems", { count: order.lines.length })
+                : order.product_name || order.lines?.[0]?.product_name || t("orderDetail.na")}
             </div>
           </div>
           <div>
             <div className="text-sm text-[var(--ink-3)]">
-              {order.lines?.length > 1 ? "Lines" : "Quantity"}
+              {order.lines?.length > 1 ? t("orderDetail.summary.lines") : t("orderDetail.summary.quantity")}
             </div>
             <div className="text-[var(--ink)] font-medium">
               {order.lines?.length > 1 ? order.lines.length : order.quantity}
             </div>
           </div>
           <div>
-            <div className="text-sm text-[var(--ink-3)]">Status</div>
+            <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.summary.status")}</div>
             <div className="text-[var(--ink)] font-medium flex items-center gap-2 capitalize">
-              {order.status?.replace(/_/g, " ") || "unknown"}
+              {order.status?.replace(/_/g, " ") || t("orderDetail.unknown")}
               {order.closed_short && (
                 getProductionComplete() ? (
                   <span className="px-2 py-0.5 text-xs rounded-full bg-[var(--status-green-tint)] text-[var(--status-green)] border border-[var(--status-green)]/30">
-                    Previously Closed Short — Fulfilled
+                    {t("orderDetail.summary.closedShortFulfilled")}
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 text-xs rounded-full bg-[var(--status-amber-tint)] text-[var(--status-amber)] border border-[var(--status-amber)]/30">
-                    Closed Short
+                    {t("orderDetail.summary.closedShort")}
                   </span>
                 )
               )}
             </div>
           </div>
           <div>
-            <div className="text-sm text-[var(--ink-3)]">Total</div>
+            <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.summary.total")}</div>
             <div className="text-[var(--ink)] font-medium">
               ${parseFloat(order.grand_total ?? order.total_price ?? 0).toFixed(2)}
             </div>
@@ -1076,17 +1082,17 @@ export default function OrderDetail() {
 
       {/* Customer Information */}
       <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
-        <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">Customer</h2>
+        <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">{t("orderDetail.customer")}</h2>
         {order.customer_name || order.customer_email ? (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <div className="text-sm text-[var(--ink-3)]">Name</div>
+              <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.customer.name")}</div>
               <div className="text-[var(--ink)] font-medium">
                 {order.customer_name || "\u2014"}
               </div>
             </div>
             <div>
-              <div className="text-sm text-[var(--ink-3)]">Email</div>
+              <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.customer.email")}</div>
               <div className="text-[var(--ink)] font-medium">
                 {order.customer_email ? (
                   <a href={`mailto:${order.customer_email}`} className="text-[var(--orange)] hover:underline">
@@ -1096,14 +1102,14 @@ export default function OrderDetail() {
               </div>
             </div>
             <div>
-              <div className="text-sm text-[var(--ink-3)]">Phone</div>
+              <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.customer.phone")}</div>
               <div className="text-[var(--ink)] font-medium">
                 {order.customer_phone || "\u2014"}
               </div>
             </div>
             {order.customer_id && (
               <div>
-                <div className="text-sm text-[var(--ink-3)]">Customer ID</div>
+                <div className="text-sm text-[var(--ink-3)]">{t("orderDetail.customer.id")}</div>
                 <div className="text-[var(--ink)] font-medium">
                   <button
                     onClick={() => navigate(`/admin/customers/${order.customer_id}`)}
@@ -1117,16 +1123,16 @@ export default function OrderDetail() {
           </div>
         ) : order.quote_id ? (
           <div className="text-[var(--ink-3)]">
-            Customer info available in linked quote.
+            {t("orderDetail.customer.fromQuote")}
             <button
               onClick={() => navigate(`/admin/quotes`)}
               className="text-[var(--orange)] hover:underline ml-2"
             >
-              View Quote
+              {t("orderDetail.customer.viewQuote")}
             </button>
           </div>
         ) : (
-          <div className="text-[var(--ink-3)]">No customer information on file.</div>
+          <div className="text-[var(--ink-3)]">{t("orderDetail.customer.none")}</div>
         )}
       </div>
 
@@ -1168,7 +1174,7 @@ export default function OrderDetail() {
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
-            Production Status ({productionOrders.length})
+            {t("orderDetail.productionStatus", { count: productionOrders.length })}
           </button>
           {expandedSections.productionOrders && (
             <div className="space-y-3">
@@ -1204,7 +1210,7 @@ export default function OrderDetail() {
 
       {/* Activity Timeline */}
       <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
-        <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">Activity</h2>
+        <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">{t("orderDetail.activity")}</h2>
         <ActivityTimeline orderId={parseInt(orderId)} />
       </div>
 
@@ -1215,7 +1221,7 @@ export default function OrderDetail() {
             <svg className="w-5 h-5 text-[var(--ink-3)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
             </svg>
-            <h2 className="text-lg font-semibold text-[var(--ink)]">Shipping Tracking</h2>
+            <h2 className="text-lg font-semibold text-[var(--ink)]">{t("orderDetail.shippingTracking")}</h2>
           </div>
           <ShippingTimeline orderId={parseInt(orderId)} />
         </div>
@@ -1276,40 +1282,40 @@ export default function OrderDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => { setShowCloseShortModal(false); setCloseShortPreview(null); setCloseShortReason(""); }}>
           <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 max-w-2xl w-full mx-4 max-h-[80vh] overflow-y-auto shadow-[var(--shadow-pop)]" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-lg font-semibold text-[var(--ink)] mb-2">
-              Close Order Short
+              {t("orderDetail.closeShort.title")}
             </h3>
             <p className="text-[var(--ink-3)] text-sm mb-4">
-              This will adjust line quantities to match actual produced amounts and set the order to Ready to Ship.
+              {t("orderDetail.closeShort.body")}
             </p>
 
             {/* Unresolved PO warning */}
             {closeShortPreview && !closeShortPreview.all_pos_resolved && (
               <div className="bg-[var(--status-red-tint)] border border-[var(--status-red)]/30 rounded-lg p-3 mb-4">
-                <p className="text-[var(--status-red)] text-sm font-medium mb-1">Production orders still unresolved</p>
+                <p className="text-[var(--status-red)] text-sm font-medium mb-1">{t("orderDetail.closeShort.unresolved")}</p>
                 <p className="text-[var(--status-red)]/80 text-xs">
-                  Accept short on these POs first: {closeShortPreview.unresolved_pos.join(", ")}
+                  {t("orderDetail.closeShort.unresolvedHint", { codes: closeShortPreview.unresolved_pos.join(", ") })}
                 </p>
               </div>
             )}
 
             {/* Preview table from backend */}
             {loadingPreview ? (
-              <div className="bg-[var(--paper-sunk)] rounded-lg p-4 mb-4 text-center text-[var(--ink-3)] text-sm">Loading preview...</div>
+              <div className="bg-[var(--paper-sunk)] rounded-lg p-4 mb-4 text-center text-[var(--ink-3)] text-sm">{t("orderDetail.closeShort.loadingPreview")}</div>
             ) : closeShortPreview?.lines ? (
               <div className="bg-[var(--paper-sunk)] rounded-lg p-3 mb-4">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-[var(--ink-3)] text-xs">
-                      <th className="text-left py-1">Product</th>
-                      <th className="text-right py-1">Ordered</th>
-                      <th className="text-right py-1">Adjusted</th>
-                      <th className="text-left py-1 pl-3">Reason</th>
+                      <th className="text-left py-1">{t("orderDetail.closeShort.col.product")}</th>
+                      <th className="text-right py-1">{t("orderDetail.closeShort.col.ordered")}</th>
+                      <th className="text-right py-1">{t("orderDetail.closeShort.col.adjusted")}</th>
+                      <th className="text-left py-1 pl-3">{t("orderDetail.closeShort.col.reason")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--rule-hair)]">
                     {closeShortPreview.lines.map((line) => (
                       <tr key={line.line_id}>
-                        <td className="py-1.5 text-[var(--ink)] text-xs">{line.product_name || line.product_sku || "N/A"}</td>
+                        <td className="py-1.5 text-[var(--ink)] text-xs">{line.product_name || line.product_sku || t("orderDetail.na")}</td>
                         <td className="py-1.5 text-right text-[var(--ink)]">{line.ordered_qty}</td>
                         <td className={`py-1.5 text-right font-medium ${line.will_adjust ? "text-[var(--status-amber)]" : "text-[var(--status-green)]"}`}>
                           {line.achievable_qty}
@@ -1323,7 +1329,7 @@ export default function OrderDetail() {
                 {/* PO summary */}
                 {closeShortPreview.lines.some(l => l.linked_po_summary?.length > 0) && (
                   <div className="mt-3 pt-3 border-t border-[var(--rule-hair)]">
-                    <p className="text-xs text-[var(--ink-4)] mb-1">Linked Production Orders:</p>
+                    <p className="text-xs text-[var(--ink-4)] mb-1">{t("orderDetail.closeShort.linkedPos")}</p>
                     <div className="flex flex-wrap gap-2">
                       {[...new Map(closeShortPreview.lines.flatMap(l => l.linked_po_summary || []).map(po => [po.po_number, po])).values()].map(po => (
                         <span key={po.po_number} className={`px-2 py-0.5 rounded text-xs ${["complete", "completed", "closed", "cancelled"].includes(po.status) ? "bg-[var(--status-green-tint)] text-[var(--status-green)]" : "bg-[var(--status-amber-tint)] text-[var(--status-amber)]"}`}>
@@ -1338,14 +1344,14 @@ export default function OrderDetail() {
 
             <div className="bg-[var(--status-amber-tint)] border border-[var(--status-amber)]/30 rounded-lg p-3 mb-4">
               <p className="text-[var(--status-amber)] text-sm">
-                This will adjust quantities and set the order to Ready to Ship. Ship through the normal flow after.
+                {t("orderDetail.closeShort.warn")}
               </p>
             </div>
 
             <textarea
               value={closeShortReason}
               onChange={(e) => setCloseShortReason(e.target.value)}
-              placeholder="Reason for closing short (required)..."
+              placeholder={t("orderDetail.closeShort.reasonPlaceholder")}
               className="w-full bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg p-3 text-[var(--ink)] placeholder-[var(--ink-4)] focus:border-[var(--orange)] focus:ring-1 focus:ring-[var(--orange)] mb-4"
               rows={2}
             />
@@ -1354,14 +1360,14 @@ export default function OrderDetail() {
                 onClick={() => { setShowCloseShortModal(false); setCloseShortReason(""); setCloseShortPreview(null); }}
                 className="px-4 py-2 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded-lg hover:bg-[var(--rule-hair)]"
               >
-                Cancel
+                {t("orderDetail.closeShort.cancel")}
               </button>
               <button
                 onClick={handleCloseShort}
                 disabled={!closeShortReason.trim() || closingShort || (closeShortPreview && !closeShortPreview.all_pos_resolved)}
                 className="px-4 py-2 bg-[var(--orange)] text-white rounded-lg hover:bg-[var(--orange-press)] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {closingShort ? "Closing..." : "Close Order Short"}
+                {closingShort ? t("orderDetail.closeShort.closing") : t("orderDetail.closeShort.confirm")}
               </button>
             </div>
           </div>
@@ -1373,15 +1379,15 @@ export default function OrderDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 max-w-md w-full mx-4 shadow-[var(--shadow-pop)]">
             <h3 className="text-lg font-semibold text-[var(--ink)] mb-4">
-              Reject Order {order.order_number}
+              {t("orderDetail.reject.title", { number: order.order_number })}
             </h3>
             <p className="text-[var(--ink-3)] text-sm mb-4">
-              This will cancel the order and notify the source system.
+              {t("orderDetail.reject.body")}
             </p>
             <textarea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Reason for rejection..."
+              placeholder={t("orderDetail.reject.placeholder")}
               className="w-full bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg p-3 text-[var(--ink)] placeholder-[var(--ink-4)] focus:border-[var(--status-red)] focus:ring-1 focus:ring-[var(--status-red)] mb-4"
               rows={3}
             />
@@ -1393,14 +1399,14 @@ export default function OrderDetail() {
                 }}
                 className="px-4 py-2 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded-lg hover:bg-[var(--rule-hair)]"
               >
-                Cancel
+                {t("orderDetail.reject.cancel")}
               </button>
               <button
                 onClick={handleRejectOrder}
                 disabled={!rejectReason.trim() || rejectingOrder}
                 className="px-4 py-2 bg-[var(--status-red)] text-white rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {rejectingOrder ? "Rejecting..." : "Reject Order"}
+                {rejectingOrder ? t("orderDetail.reject.rejecting") : t("orderDetail.reject.confirm")}
               </button>
             </div>
           </div>

@@ -11,17 +11,18 @@
  */
 import { useEffect, useState } from "react";
 import { API_URL } from "../../config/api";
+import { useI18n } from "../../hooks/useI18n";
 
 const DEFAULT_PRICING_URL = "https://platform.claude.com/docs/en/about-claude/pricing";
 
-function optionLabel(model, recommended) {
+function optionLabel(model, recommended, t) {
   const name = model.display_name && model.display_name !== model.id
     ? `${model.display_name} (${model.id})`
     : model.id;
   const notes = [];
-  if (model.id === recommended) notes.push("推荐");
-  if (model.lifecycle === "deprecated") notes.push("已弃用，即将下线");
-  return notes.length ? `${name} - ${notes.join("，")}` : name;
+  if (model.id === recommended) notes.push(t("integrations.ai.modelSelect.recommended"));
+  if (model.lifecycle === "deprecated") notes.push(t("integrations.ai.modelSelect.deprecated"));
+  return notes.length ? `${name} - ${notes.join(", ")}` : name;
 }
 
 /** Fetch the model list. Resolves to the next component state; never throws. */
@@ -33,15 +34,16 @@ async function requestModels(refresh) {
     });
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.detail || `错误 ${response.status}`);
+      throw new Error(errData.detail || `Error ${response.status}`);
     }
     return { status: "ready", data: await response.json(), error: null };
   } catch (error) {
-    return { status: "failed", data: null, error: error.message || "请求失败" };
+    return { status: "failed", data: null, error: error.message || "Request failed" };
   }
 }
 
 export default function AnthropicModelSelect({ value, savedModel, onChange, apiKeyMasked }) {
+  const { t } = useI18n();
   const [state, setState] = useState({ status: "loading", data: null, error: null });
 
   // Load on mount and again when a different key is saved. A late answer for
@@ -71,14 +73,14 @@ export default function AnthropicModelSelect({ value, savedModel, onChange, apiK
   // Keep the saved and the current value selectable even if no list has them.
   const extraIds = [...new Set([savedModel, value].filter((id) => id && !listedIds.has(id)))];
   const unlistedLabel = fromAnthropic
-    ? "未出现在 Anthropic 列表中（可能已下线）"
-    : "已保存，尚未向 Anthropic 核对";
+    ? t("integrations.ai.modelSelect.unlistedAnthropic")
+    : t("integrations.ai.modelSelect.unlistedSaved");
   const valueIsUnlisted = Boolean(value) && !listedIds.has(value);
 
   return (
-    <div>
+    <div data-zh-skip>
       <label htmlFor="ai_anthropic_model" className="block text-sm font-medium text-gray-300 mb-1">
-        模型
+        {t("integrations.ai.modelSelect.label")}
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <select
@@ -89,7 +91,7 @@ export default function AnthropicModelSelect({ value, savedModel, onChange, apiK
           disabled={state.status === "loading" && !data}
           className="w-full md:w-auto md:min-w-[28rem] max-w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
         >
-          {!value && <option value="">选择模型</option>}
+          {!value && <option value="">{t("integrations.ai.modelSelect.choose")}</option>}
           {extraIds.map((id) => (
             <option key={`unlisted-${id}`} value={id}>
               {`${id} - ${unlistedLabel}`}
@@ -97,7 +99,7 @@ export default function AnthropicModelSelect({ value, savedModel, onChange, apiK
           ))}
           {models.map((model) => (
             <option key={model.id} value={model.id}>
-              {optionLabel(model, recommended)}
+              {optionLabel(model, recommended, t)}
             </option>
           ))}
         </select>
@@ -107,40 +109,40 @@ export default function AnthropicModelSelect({ value, savedModel, onChange, apiK
           disabled={state.status === "loading"}
           className="text-sm text-blue-400 hover:underline disabled:text-gray-500"
         >
-          {state.status === "loading" ? "正在加载模型…" : "刷新列表"}
+          {state.status === "loading" ? t("integrations.ai.modelSelect.loading") : t("integrations.ai.modelSelect.refresh")}
         </button>
       </div>
 
       {state.status === "failed" && (
         <p role="alert" className="text-sm text-red-300 mt-1">
-          无法加载模型列表：{state.error}。仍保留已保存的模型；请用「测试连接」核对。
+          {t("integrations.ai.modelSelect.loadFailed", { error: state.error })}
         </p>
       )}
       {data && !fromAnthropic && data.error && (
         <p role="status" className="text-sm text-yellow-300 mt-1">
-          正在显示内置的当前模型列表。{data.error}
+          {t("integrations.ai.modelSelect.builtinList", { error: data.error })}
         </p>
       )}
       {valueIsUnlisted && data && (
         <p role="alert" className="text-sm text-yellow-300 mt-1">
           {fromAnthropic
-            ? `Anthropic 未为该 API 密钥列出「${value}」。可能已下线或填写有误。请选择列表中的模型，然后测试连接。`
-            : `无法与 Anthropic 核对「${value}」。正式使用前请先测试连接。`}
+            ? t("integrations.ai.modelSelect.unlistedWarnAnthropic", { value })
+            : t("integrations.ai.modelSelect.unlistedWarnOther", { value })}
         </p>
       )}
 
       <p className="text-sm text-gray-400 mt-1">
-        {recommended ? `发票识别推荐：${recommended}。` : ""}
-        费用取决于模型和发票大小；详见{" "}
+        {recommended ? t("integrations.ai.modelSelect.recommendInvoice", { model: recommended }) : ""}
+        {t("integrations.ai.modelSelect.pricingHint")}
         <a
           href={pricingUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="text-blue-400 hover:underline"
         >
-          Anthropic 定价
+          {t("integrations.ai.modelSelect.pricingLink")}
         </a>
-        。
+        {t("integrations.ai.modelSelect.pricingAfter")}
       </p>
     </div>
   );

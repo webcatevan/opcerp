@@ -10,15 +10,26 @@ import { API_URL } from "../../config/api";
 import { savedDiscountFields } from "../../lib/discounts";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 import EmptyState from "../../components/EmptyState";
 import { STATUS_OPTIONS, getStatusStyle } from "../../components/quotes/constants";
 import QuoteFormModal from "../../components/quotes/QuoteFormModal";
 import QuoteDetailModal from "../../components/quotes/QuoteDetailModal";
 
+const STATUS_LABEL_KEYS = {
+  pending: "quotes.status.pending",
+  approved: "quotes.status.approved",
+  accepted: "quotes.status.accepted",
+  rejected: "quotes.status.rejected",
+  converted: "quotes.status.converted",
+  cancelled: "quotes.status.cancelled",
+};
+
 export default function AdminQuotes() {
   const navigate = useNavigate();
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
@@ -31,6 +42,11 @@ export default function AdminQuotes() {
   const [showQuoteModal, setShowQuoteModal] = useState(false);
   const [editingQuote, setEditingQuote] = useState(null);
   const [viewingQuote, setViewingQuote] = useState(null);
+
+  const statusLabel = (value) => {
+    const key = STATUS_LABEL_KEYS[value];
+    return key ? t(key) : value;
+  };
 
   const fetchQuotes = useCallback(async () => {
     setLoading(true);
@@ -83,7 +99,7 @@ export default function AdminQuotes() {
         await api.post("/api/v1/quotes", quoteData);
       }
 
-      toast.success(editingQuote ? "Quote updated" : "Quote created");
+      toast.success(editingQuote ? t("quotes.toast.updated") : t("quotes.toast.created"));
       setShowQuoteModal(false);
       setEditingQuote(null);
       fetchQuotes();
@@ -100,7 +116,9 @@ export default function AdminQuotes() {
         rejection_reason: rejectionReason,
       });
 
-      toast.success(`Quote ${newStatus}`);
+      toast.success(
+        t("quotes.toast.status", { status: statusLabel(newStatus) }),
+      );
       fetchQuotes();
       fetchStats();
       if (viewingQuote?.id === quoteId) {
@@ -115,7 +133,7 @@ export default function AdminQuotes() {
     try {
       const data = await api.post(`/api/v1/quotes/${quoteId}/convert`);
 
-      toast.success(`Converted to ${data.order_number}`);
+      toast.success(t("quotes.toast.converted", { order: data.order_number }));
       setViewingQuote(null);
       fetchQuotes();
       fetchStats();
@@ -134,7 +152,7 @@ export default function AdminQuotes() {
         credentials: "include",
       });
 
-      if (!res.ok) throw new Error("Failed to generate PDF");
+      if (!res.ok) throw new Error(t("quotes.error.pdfFailed"));
 
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
@@ -146,7 +164,7 @@ export default function AdminQuotes() {
       window.URL.revokeObjectURL(url);
       a.remove();
 
-      toast.success("Quote PDF downloaded");
+      toast.success(t("quotes.toast.pdfDownloaded"));
     } catch (err) {
       toast.error(err.message);
     }
@@ -158,7 +176,7 @@ export default function AdminQuotes() {
         credentials: "include",
       });
 
-      if (!res.ok) throw new Error("Failed to generate PDF");
+      if (!res.ok) throw new Error(t("quotes.error.pdfFailed"));
 
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
@@ -172,7 +190,7 @@ export default function AdminQuotes() {
       } else {
         // Fallback: just open in new tab if popup blocked
         window.open(url, "_blank");
-        toast.info("PDF opened in new tab. Use browser print (Ctrl+P) to print.");
+        toast.info(t("quotes.toast.pdfTab"));
       }
     } catch (err) {
       toast.error(err.message);
@@ -187,7 +205,9 @@ export default function AdminQuotes() {
         customer_name: quote.customer_name || null,
         customer_email: quote.customer_email || null,
         customer_notes: quote.customer_notes || null,
-        admin_notes: `Duplicated from ${quote.quote_number}`,
+        admin_notes: t("quotes.adminNotes.duplicatedFrom", {
+          number: quote.quote_number,
+        }),
         apply_tax: quote.tax_rate ? true : false,
         valid_days: 30,
         ...savedDiscountFields(quote),
@@ -216,7 +236,9 @@ export default function AdminQuotes() {
       }
 
       const newQuote = await api.post("/api/v1/quotes", newQuoteData);
-      toast.success(`Quote duplicated as ${newQuote.quote_number}`);
+      toast.success(
+        t("quotes.toast.duplicated", { number: newQuote.quote_number }),
+      );
       fetchQuotes();
       fetchStats();
       setViewingQuote(newQuote);
@@ -229,20 +251,20 @@ export default function AdminQuotes() {
     // Create a shareable link - could be customer portal link or just quote reference
     const quoteLink = `${window.location.origin}/quote/${quote.quote_number}`;
     navigator.clipboard.writeText(quoteLink).then(() => {
-      toast.success("Quote link copied to clipboard");
+      toast.success(t("quotes.toast.linkCopied"));
     }).catch(() => {
       // Fallback - copy quote number
       navigator.clipboard.writeText(quote.quote_number);
-      toast.success("Quote number copied to clipboard");
+      toast.success(t("quotes.toast.numberCopied"));
     });
   };
 
   const handleDeleteQuote = async (quoteId) => {
-    if (!confirm("Are you sure you want to delete this quote?")) return;
+    if (!confirm(t("quotes.confirmDelete"))) return;
 
     try {
       await api.del(`/api/v1/quotes/${quoteId}`);
-      toast.success("Quote deleted");
+      toast.success(t("quotes.toast.deleted"));
       setViewingQuote(null);
       fetchQuotes();
       fetchStats();
@@ -271,12 +293,12 @@ export default function AdminQuotes() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Quote Management</h1>
-          <p className="text-gray-400 mt-1">Create and manage customer quotes</p>
+          <h1 className="text-2xl font-bold text-white">{t("quotes.title")}</h1>
+          <p className="text-gray-400 mt-1">{t("quotes.subtitle")}</p>
         </div>
         <button
           onClick={() => {
@@ -288,7 +310,7 @@ export default function AdminQuotes() {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          New Quote
+          {t("quotes.new")}
         </button>
       </div>
 
@@ -301,7 +323,7 @@ export default function AdminQuotes() {
               filters.status === "pending" ? "border-yellow-400 ring-1 ring-yellow-400" : "border-yellow-500/30"
             }`}
           >
-            <p className="text-gray-400 text-sm">Pending</p>
+            <p className="text-gray-400 text-sm">{t("quotes.stats.pending")}</p>
             <p className="text-2xl font-bold text-white">{stats.pending}</p>
             <p className="text-yellow-400 text-xs mt-1">
               ${parseFloat(stats.pending_value || 0).toLocaleString()}
@@ -313,9 +335,9 @@ export default function AdminQuotes() {
               filters.status === "approved" ? "border-blue-400 ring-1 ring-blue-400" : "border-blue-500/30"
             }`}
           >
-            <p className="text-gray-400 text-sm">Approved</p>
+            <p className="text-gray-400 text-sm">{t("quotes.stats.approved")}</p>
             <p className="text-2xl font-bold text-white">{stats.approved}</p>
-            <p className="text-blue-400 text-xs mt-1">Ready to accept</p>
+            <p className="text-blue-400 text-xs mt-1">{t("quotes.stats.readyToAccept")}</p>
           </button>
           <button
             onClick={() => setFilters((f) => ({ ...f, status: "accepted" }))}
@@ -323,9 +345,9 @@ export default function AdminQuotes() {
               filters.status === "accepted" ? "border-cyan-400 ring-1 ring-cyan-400" : "border-cyan-500/30"
             }`}
           >
-            <p className="text-gray-400 text-sm">Accepted</p>
+            <p className="text-gray-400 text-sm">{t("quotes.stats.accepted")}</p>
             <p className="text-2xl font-bold text-white">{stats.accepted}</p>
-            <p className="text-cyan-400 text-xs mt-1">Ready to convert</p>
+            <p className="text-cyan-400 text-xs mt-1">{t("quotes.stats.readyToConvert")}</p>
           </button>
           <button
             onClick={() => setFilters((f) => ({ ...f, status: "converted" }))}
@@ -333,17 +355,20 @@ export default function AdminQuotes() {
               filters.status === "converted" ? "border-green-400 ring-1 ring-green-400" : "border-green-500/30"
             }`}
           >
-            <p className="text-gray-400 text-sm">Converted</p>
+            <p className="text-gray-400 text-sm">{t("quotes.stats.converted")}</p>
             <p className="text-2xl font-bold text-white">{stats.converted}</p>
-            <p className="text-green-400 text-xs mt-1">Became orders</p>
+            <p className="text-green-400 text-xs mt-1">{t("quotes.stats.becameOrders")}</p>
           </button>
           <div className="bg-gradient-to-br from-emerald-600/20 to-emerald-600/5 border border-emerald-500/30 rounded-xl p-4">
-            <p className="text-gray-400 text-sm">Conversion Rate</p>
+            <p className="text-gray-400 text-sm">{t("quotes.stats.conversionRate")}</p>
             <p className="text-2xl font-bold text-white">
               {stats.total > 0 ? ((stats.converted / stats.total) * 100).toFixed(1) : 0}%
             </p>
             <p className="text-emerald-400 text-xs mt-1">
-              {stats.converted} of {stats.total} quotes
+              {t("quotes.stats.convertedOfTotal", {
+                converted: stats.converted,
+                total: stats.total,
+              })}
             </p>
           </div>
           <button
@@ -352,11 +377,13 @@ export default function AdminQuotes() {
               filters.status === "all" ? "border-purple-400 ring-1 ring-purple-400" : "border-purple-500/30"
             }`}
           >
-            <p className="text-gray-400 text-sm">Quote Pipeline</p>
+            <p className="text-gray-400 text-sm">{t("quotes.stats.pipeline")}</p>
             <p className="text-2xl font-bold text-white">
               ${parseFloat(stats.total_value || 0).toLocaleString()}
             </p>
-            <p className="text-purple-400 text-xs mt-1">{stats.total} quotes, not revenue</p>
+            <p className="text-purple-400 text-xs mt-1">
+              {t("quotes.stats.pipelineHint", { total: stats.total })}
+            </p>
           </button>
         </div>
       )}
@@ -366,7 +393,7 @@ export default function AdminQuotes() {
         <div className="flex-1 relative">
           <input
             type="text"
-            placeholder="Search quotes..."
+            placeholder={t("quotes.searchPlaceholder")}
             value={filters.search}
             onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white pl-10"
@@ -390,10 +417,10 @@ export default function AdminQuotes() {
           onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
           className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
         >
-          <option value="all">All Status</option>
+          <option value="all">{t("quotes.filter.allStatus")}</option>
           {STATUS_OPTIONS.map((s) => (
             <option key={s.value} value={s.value}>
-              {s.label}
+              {statusLabel(s.value)}
             </option>
           ))}
         </select>
@@ -410,14 +437,14 @@ export default function AdminQuotes() {
           <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-gray-800 bg-gray-800/50">
-                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">Quote #</th>
-                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">Product</th>
-                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">Customer</th>
-                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">Qty</th>
-                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">Total</th>
-                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">Status</th>
-                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">Expires</th>
-                <th className="text-right px-4 py-3 text-gray-400 font-medium text-sm">Actions</th>
+                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">{t("quotes.col.number")}</th>
+                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">{t("quotes.col.product")}</th>
+                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">{t("quotes.col.customer")}</th>
+                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">{t("quotes.col.qty")}</th>
+                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">{t("quotes.col.total")}</th>
+                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">{t("quotes.col.status")}</th>
+                <th className="text-left px-4 py-3 text-gray-400 font-medium text-sm">{t("quotes.col.expires")}</th>
+                <th className="text-right px-4 py-3 text-gray-400 font-medium text-sm">{t("quotes.col.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
@@ -438,7 +465,7 @@ export default function AdminQuotes() {
                     <td className="px-4 py-3">
                       <span className="text-white">
                         {quote.line_count > 1
-                          ? `${quote.line_count} items`
+                          ? t("quotes.itemsCount", { count: quote.line_count })
                           : quote.product_name || "—"}
                       </span>
                       {quote.line_count <= 1 && quote.material_type && (
@@ -460,17 +487,20 @@ export default function AdminQuotes() {
                     </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-1 rounded-full text-xs ${getStatusStyle(quote.status)}`}>
-                        {quote.status}
+                        {statusLabel(quote.status)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       {quote.status === "converted" ? (
                         <span className="text-gray-500 text-sm">—</span>
                       ) : expired ? (
-                        <span className="text-red-400 text-sm font-medium">Expired</span>
+                        <span className="text-red-400 text-sm font-medium">{t("quotes.expired")}</span>
                       ) : expiringSoon ? (
                         <span className="text-yellow-400 text-sm font-medium">
-                          {daysLeft} day{daysLeft !== 1 ? "s" : ""} left
+                          {t(
+                            daysLeft === 1 ? "quotes.daysLeftOne" : "quotes.daysLeft",
+                            { days: daysLeft },
+                          )}
                         </span>
                       ) : (
                         <span className="text-gray-400 text-sm">
@@ -483,7 +513,7 @@ export default function AdminQuotes() {
                         <button
                           onClick={() => handleDownloadPDF(quote)}
                           className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded"
-                          title="Download PDF"
+                          title={t("quotes.action.downloadPdf")}
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
@@ -497,7 +527,7 @@ export default function AdminQuotes() {
                         <button
                           onClick={() => handlePrintPDF(quote)}
                           className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded"
-                          title="Print Quote"
+                          title={t("quotes.action.print")}
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
@@ -512,7 +542,7 @@ export default function AdminQuotes() {
                           <button
                             onClick={() => handleUpdateStatus(quote.id, "approved")}
                             className="p-1.5 text-blue-400 hover:text-blue-300 hover:bg-blue-900/30 rounded"
-                            title="Approve"
+                            title={t("quotes.action.approve")}
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -523,7 +553,7 @@ export default function AdminQuotes() {
                           <button
                             onClick={() => handleConvertToOrder(quote.id)}
                             className="p-1.5 text-green-400 hover:text-green-300 hover:bg-green-900/30 rounded"
-                            title="Convert to Order"
+                            title={t("quotes.action.convert")}
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path
@@ -546,15 +576,15 @@ export default function AdminQuotes() {
                     {quotes.length === 0 ? (
                       <EmptyState
                         icon="orders"
-                        title="No quotes yet"
-                        description="Create your first quote to start the sales process."
-                        actionLabel="New Quote"
+                        title={t("quotes.empty.title")}
+                        description={t("quotes.empty.description")}
+                        actionLabel={t("quotes.new")}
                         onAction={() => { setEditingQuote(null); setShowQuoteModal(true); }}
                       />
                     ) : (
                       <EmptyState
                         icon="filter"
-                        title="No quotes match your filters"
+                        title={t("quotes.empty.filteredTitle")}
                         onClearFilters={() => setFilters({ search: "", status: "all" })}
                       />
                     )}

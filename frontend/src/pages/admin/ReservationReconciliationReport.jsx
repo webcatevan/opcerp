@@ -12,6 +12,7 @@
  */
 import { useState, useEffect } from "react";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
 
 const API_BASE = "/api/v1/admin/inventory/reservations";
 
@@ -48,29 +49,26 @@ function StatusBadge({ status }) {
 // ---------------------------------------------------------------------------
 
 function RepairConfirmDialog({ item, onConfirm, onCancel, loading }) {
+  const { t } = useI18n();
   const [reason, setReason] = useState(
-    `Staff-initiated stranded allocation release — PO ${item.production_order_code}`
+    t("reconciliation.repair.reasonDefault", { code: item.production_order_code })
   );
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" data-zh-skip>
       <div className="bg-gray-900 border border-red-500/40 rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl">
         <h3 className="text-lg font-semibold text-white mb-2">
-          Release stranded allocation?
+          {t("reconciliation.repair.title")}
         </h3>
         <p className="text-sm text-gray-300 mb-4">
-          This will release{" "}
-          <span className="font-semibold text-white">
-            {formatQty(item.net_reserved)}
-          </span>{" "}
-          units of{" "}
-          <span className="font-mono text-white">{item.sku}</span>{" "}
-          reserved by production order{" "}
-          <span className="font-mono text-white">{item.production_order_code}</span>{" "}
-          (<StatusBadge status={item.status} />
-          ). This action is irreversible.
+          {t("reconciliation.repair.body", {
+            qty: formatQty(item.net_reserved),
+            sku: item.sku,
+            code: item.production_order_code,
+            status: item.status,
+          })}
         </p>
         <div className="mb-4">
-          <label className="block text-xs text-gray-400 mb-1">Reason (recorded in audit trail)</label>
+          <label className="block text-xs text-gray-400 mb-1">{t("reconciliation.repair.reasonLabel")}</label>
           <textarea
             className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white resize-none"
             rows={2}
@@ -84,14 +82,14 @@ function RepairConfirmDialog({ item, onConfirm, onCancel, loading }) {
             disabled={loading}
             className="px-4 py-2 text-sm text-gray-300 bg-gray-700 rounded hover:bg-gray-600 disabled:opacity-50"
           >
-            Cancel
+            {t("reconciliation.repair.cancel")}
           </button>
           <button
             onClick={() => onConfirm(reason)}
             disabled={loading || !reason.trim()}
             className="px-4 py-2 text-sm text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-50 font-semibold"
           >
-            {loading ? "Releasing…" : "Release Allocation"}
+            {loading ? t("reconciliation.repair.releasing") : t("reconciliation.repair.confirm")}
           </button>
         </div>
       </div>
@@ -104,11 +102,12 @@ function RepairConfirmDialog({ item, onConfirm, onCancel, loading }) {
 // ---------------------------------------------------------------------------
 
 function DriftTable({ items, driftedOnly, onToggleDriftedOnly, onRefresh, loading }) {
+  const { t } = useI18n();
   return (
-    <div>
+    <div data-zh-skip>
       {/* Controls */}
       <div className="flex items-center gap-4 px-6 py-3 bg-gray-900/60 border-b border-gray-800">
-        <span className="text-sm font-medium text-gray-300">Allocation drift</span>
+        <span className="text-sm font-medium text-gray-300">{t("reconciliation.drift.title")}</span>
         <label className="flex items-center gap-2 text-sm text-gray-400 cursor-pointer select-none ml-2">
           <input
             type="checkbox"
@@ -116,14 +115,14 @@ function DriftTable({ items, driftedOnly, onToggleDriftedOnly, onRefresh, loadin
             onChange={(e) => onToggleDriftedOnly(e.target.checked)}
             className="rounded border-gray-600 bg-gray-800 text-blue-500"
           />
-          Drifted only
+          {t("reconciliation.drift.driftedOnly")}
         </label>
         <button
           onClick={onRefresh}
           disabled={loading}
           className="ml-auto px-3 py-1.5 text-xs bg-gray-700 text-gray-200 rounded hover:bg-gray-600 disabled:opacity-50"
         >
-          {loading ? "Loading…" : "Refresh"}
+          {loading ? t("reconciliation.drift.loading") : t("reconciliation.drift.refresh")}
         </button>
       </div>
 
@@ -131,14 +130,14 @@ function DriftTable({ items, driftedOnly, onToggleDriftedOnly, onRefresh, loadin
         <table className="w-full">
           <thead className="bg-gray-800/50">
             <tr>
-              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">SKU</th>
-              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Name</th>
-              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Location</th>
-              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">On Hand</th>
-              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Stored Alloc</th>
-              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Ledger Alloc</th>
-              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Drift</th>
-              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Avail (stored)</th>
+              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.drift.col.sku")}</th>
+              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.drift.col.name")}</th>
+              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.drift.col.location")}</th>
+              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.drift.col.onHand")}</th>
+              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.drift.col.storedAlloc")}</th>
+              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.drift.col.ledgerAlloc")}</th>
+              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.drift.col.drift")}</th>
+              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.drift.col.avail")}</th>
             </tr>
           </thead>
           <tbody>
@@ -146,8 +145,8 @@ function DriftTable({ items, driftedOnly, onToggleDriftedOnly, onRefresh, loadin
               <tr>
                 <td colSpan={8} className="py-8 text-center text-gray-500 text-sm">
                   {driftedOnly
-                    ? "No allocation drift detected — all inventory rows balanced."
-                    : "No inventory rows found."}
+                    ? t("reconciliation.drift.emptyDrifted")
+                    : t("reconciliation.drift.empty")}
                 </td>
               </tr>
             ) : (
@@ -185,34 +184,35 @@ function DriftTable({ items, driftedOnly, onToggleDriftedOnly, onRefresh, loadin
 // ---------------------------------------------------------------------------
 
 function StrandedTable({ items, onRepair }) {
+  const { t } = useI18n();
   if (!items) return null;
 
   return (
-    <div>
+    <div data-zh-skip>
       <div className="px-6 py-3 bg-gray-900/60 border-b border-gray-800">
-        <span className="text-sm font-medium text-gray-300">Stranded allocations</span>
+        <span className="text-sm font-medium text-gray-300">{t("reconciliation.stranded.title")}</span>
         <span className="ml-2 text-xs text-gray-500">
-          — production orders in a terminal state still holding reservations
+          {t("reconciliation.stranded.hint")}
         </span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-800/50">
             <tr>
-              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">PO</th>
-              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Status</th>
-              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">SKU</th>
-              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Name</th>
-              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">Net Reserved</th>
-              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">Reason</th>
-              <th className="py-2 px-4 text-xs font-medium text-gray-400 uppercase">Action</th>
+              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.stranded.col.po")}</th>
+              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.stranded.col.status")}</th>
+              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.stranded.col.sku")}</th>
+              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.stranded.col.name")}</th>
+              <th className="text-right py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.stranded.col.net")}</th>
+              <th className="text-left py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.stranded.col.reason")}</th>
+              <th className="py-2 px-4 text-xs font-medium text-gray-400 uppercase">{t("reconciliation.stranded.col.action")}</th>
             </tr>
           </thead>
           <tbody>
             {items.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-gray-500 text-sm">
-                  No stranded allocations found — all reservations belong to live orders.
+                  {t("reconciliation.stranded.empty")}
                 </td>
               </tr>
             ) : (
@@ -233,14 +233,14 @@ function StrandedTable({ items, onRepair }) {
                     {formatQty(item.net_reserved)}
                   </td>
                   <td className="py-2.5 px-4 text-xs text-gray-500">
-                    {item.stranded_reason === "order_missing" ? "Order deleted" : "Terminal status"}
+                    {item.stranded_reason === "order_missing" ? t("reconciliation.stranded.reason.missing") : t("reconciliation.stranded.reason.terminal")}
                   </td>
                   <td className="py-2.5 px-4 text-center">
                     <button
                       onClick={() => onRepair(item)}
                       className="px-3 py-1 text-xs text-red-300 border border-red-500/40 rounded hover:bg-red-500/20 transition-colors"
                     >
-                      Release
+                      {t("reconciliation.stranded.release")}
                     </button>
                   </td>
                 </tr>
@@ -259,6 +259,7 @@ function StrandedTable({ items, onRepair }) {
 
 export default function ReservationReconciliationReport() {
   const api = useApi();
+  const { t } = useI18n();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -277,7 +278,7 @@ export default function ReservationReconciliationReport() {
       const data = await api.get(`${API_BASE}/reconciliation${params}`);
       setReport(data);
     } catch (err) {
-      setError(err.message || "Failed to load reservation reconciliation report");
+      setError(err.message || t("reconciliation.error.load"));
     } finally {
       setLoading(false);
     }
@@ -303,13 +304,16 @@ export default function ReservationReconciliationReport() {
         setRepairError(result.errors.join("; "));
       } else {
         setRepairSuccess(
-          `Released ${result.total_released_items} allocation(s) for ${repairTarget.production_order_code}.`
+          t("reconciliation.success.released", {
+            count: result.total_released_items,
+            code: repairTarget.production_order_code,
+          })
         );
         // Refresh the report to reflect the repair
         await fetchReport();
       }
     } catch (err) {
-      setRepairError(err.message || "Repair failed");
+      setRepairError(err.message || t("reconciliation.error.repair"));
     } finally {
       setRepairing(false);
       setRepairTarget(null);
@@ -330,7 +334,7 @@ export default function ReservationReconciliationReport() {
         />
       )}
 
-      <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+      <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden" data-zh-skip>
         {/* Collapsible header */}
         <button
           className="w-full flex items-center justify-between px-6 py-4 text-left hover:bg-gray-800/40 transition-colors"
@@ -339,18 +343,16 @@ export default function ReservationReconciliationReport() {
           <div>
             <div className="flex items-center gap-3">
               <h2 className="text-lg font-semibold text-white">
-                Reservation Reconciliation — stranded allocations
+                {t("reconciliation.title")}
               </h2>
               {strandedCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-semibold">
-                  {strandedCount} stranded
+                  {t("reconciliation.badge.stranded", { count: strandedCount })}
                 </span>
               )}
             </div>
             <p className="text-gray-400 text-sm mt-0.5">
-              Compares stored allocated_quantity against the reservation ledger.
-              Identifies allocations held by terminal or deleted production orders that
-              permanently understate availability.
+              {t("reconciliation.subtitle")}
             </p>
           </div>
           <svg
@@ -367,23 +369,23 @@ export default function ReservationReconciliationReport() {
             {report && !loading && (
               <div className="flex flex-wrap gap-4 px-6 py-3 border-b border-gray-800 bg-gray-900/60">
                 <div className="text-sm text-gray-400">
-                  <span className="font-medium text-white">{report.total_inventory_rows}</span> inventory rows
+                  {t("reconciliation.summary.rows", { count: report.total_inventory_rows })}
                 </div>
                 <div className="text-sm text-gray-400">
                   <span className={`font-medium ${driftedCount > 0 ? "text-yellow-400" : "text-green-400"}`}>
                     {driftedCount}
-                  </span> allocation drift
+                  </span>{" "}{t("reconciliation.summary.drift")}
                 </div>
                 <div className="text-sm text-gray-400">
                   <span className={`font-medium ${strandedCount > 0 ? "text-red-400" : "text-green-400"}`}>
                     {strandedCount}
-                  </span> stranded POs
+                  </span>{" "}{t("reconciliation.summary.strandedPos")}
                 </div>
                 {report.total_stranded_quantity > 0 && (
                   <div className="text-sm text-gray-400">
                     <span className="font-medium text-red-300">
                       {formatQty(report.total_stranded_quantity)}
-                    </span> total stranded qty
+                    </span>{" "}{t("reconciliation.summary.strandedQty")}
                   </div>
                 )}
               </div>

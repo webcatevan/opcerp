@@ -6,8 +6,12 @@ import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api";
 import { ErrorAlert, TableSkeleton, CardSkeleton, HelpIcon } from "./AccountingShared";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
+import { useLocale } from "../../contexts/LocaleContext";
 
 export default function GLReportsTab() {
+  const { t } = useI18n();
+  const { locale } = useLocale();
   const [activeReport, setActiveReport] = useState("trial-balance");
   const [trialBalance, setTrialBalance] = useState(null);
   const [inventoryVal, setInventoryVal] = useState(null);
@@ -28,10 +32,10 @@ export default function GLReportsTab() {
         setTrialBalance(await res.json());
         setLastUpdated(new Date());
       } else {
-        setError(`Failed to load: ${res.status}`);
+        setError(t("accounting.common.loadFailedStatus", { status: res.status }));
       }
     } catch (err) {
-      setError(`Network error: ${err.message}`);
+      setError(t("accounting.common.networkError", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -48,10 +52,10 @@ export default function GLReportsTab() {
         setInventoryVal(await res.json());
         setLastUpdated(new Date());
       } else {
-        setError(`Failed to load: ${res.status}`);
+        setError(t("accounting.common.loadFailedStatus", { status: res.status }));
       }
     } catch (err) {
-      setError(`Network error: ${err.message}`);
+      setError(t("accounting.common.networkError", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -69,10 +73,10 @@ export default function GLReportsTab() {
         setLedger(await res.json());
         setLastUpdated(new Date());
       } else {
-        setError(`Failed to load: ${res.status}`);
+        setError(t("accounting.common.loadFailedStatus", { status: res.status }));
       }
     } catch (err) {
-      setError(`Network error: ${err.message}`);
+      setError(t("accounting.common.networkError", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -86,7 +90,10 @@ export default function GLReportsTab() {
 
   const formatLastUpdated = (date) => {
     if (!date) return "";
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString(locale || undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   };
 
   useEffect(() => {
@@ -97,7 +104,7 @@ export default function GLReportsTab() {
   const formatCurrency = useFormatCurrency();
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {/* Report Selector with Refresh */}
       <div className="flex items-center justify-between gap-2 bg-gray-900 border border-gray-800 rounded-xl p-2">
         <div className="flex gap-2">
@@ -109,7 +116,7 @@ export default function GLReportsTab() {
                 : "text-gray-400 hover:bg-gray-800"
             }`}
           >
-            Trial Balance
+            {t("accounting.gl.trialBalance")}
           </button>
           <button
             onClick={() => setActiveReport("inventory")}
@@ -119,7 +126,7 @@ export default function GLReportsTab() {
                 : "text-gray-400 hover:bg-gray-800"
             }`}
           >
-            Inventory Valuation
+            {t("accounting.gl.inventoryValuation")}
           </button>
           <button
             onClick={() => setActiveReport("ledger")}
@@ -129,20 +136,22 @@ export default function GLReportsTab() {
                 : "text-gray-400 hover:bg-gray-800"
             }`}
           >
-            Transaction Ledger
+            {t("accounting.gl.transactionLedger")}
           </button>
         </div>
         <div className="flex items-center gap-3">
           {lastUpdated && (
             <span className="text-xs text-gray-500">
-              Updated {formatLastUpdated(lastUpdated)}
+              {t("accounting.common.updated", {
+                time: formatLastUpdated(lastUpdated),
+              })}
             </span>
           )}
           <button
             onClick={handleRefresh}
             disabled={loading}
             className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Refresh data"
+            title={t("accounting.common.refreshTitle")}
           >
             <svg
               className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
@@ -193,25 +202,37 @@ export default function GLReportsTab() {
           <div className="p-4 border-b border-gray-800 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-semibold text-white">Trial Balance</h3>
-                <HelpIcon label="Shows all GL account balances. Debits should equal credits. Click any account to view its transaction ledger." />
+                <h3 className="text-lg font-semibold text-white">
+                  {t("accounting.gl.trialBalance")}
+                </h3>
+                <HelpIcon label={t("accounting.gl.trialBalanceHelp")} />
               </div>
-              <p className="text-sm text-gray-400">As of {trialBalance.as_of_date}</p>
+              <p className="text-sm text-gray-400">
+                {t("accounting.gl.asOf", { date: trialBalance.as_of_date })}
+              </p>
             </div>
             <div className={`px-3 py-1 rounded-full text-sm font-medium ${
               trialBalance.is_balanced
                 ? "bg-green-500/20 text-green-400"
                 : "bg-red-500/20 text-red-400"
             }`}>
-              {trialBalance.is_balanced ? "Balanced" : "Out of Balance"}
+              {trialBalance.is_balanced
+                ? t("accounting.gl.balanced")
+                : t("accounting.gl.outOfBalance")}
             </div>
           </div>
           <table className="w-full">
             <thead className="bg-gray-800/50">
               <tr>
-                <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Account</th>
-                <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Debit</th>
-                <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Credit</th>
+                <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                  {t("accounting.gl.account")}
+                </th>
+                <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                  {t("accounting.gl.debit")}
+                </th>
+                <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                  {t("accounting.gl.credit")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -233,7 +254,7 @@ export default function GLReportsTab() {
             </tbody>
             <tfoot className="bg-gray-800/50 font-semibold">
               <tr>
-                <td className="py-3 px-4 text-white">Total</td>
+                <td className="py-3 px-4 text-white">{t("accounting.common.total")}</td>
                 <td className="py-3 px-4 text-right text-white">{formatCurrency(trialBalance.total_debits)}</td>
                 <td className="py-3 px-4 text-right text-white">{formatCurrency(trialBalance.total_credits)}</td>
               </tr>
@@ -247,30 +268,34 @@ export default function GLReportsTab() {
         <div className="space-y-4">
           {/* Header */}
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold text-white">Inventory Valuation</h3>
-            <HelpIcon label="Compares physical inventory value to GL balances. Variances indicate missing journal entries or manual adjustments that weren't recorded." />
+            <h3 className="text-lg font-semibold text-white">
+              {t("accounting.gl.inventoryValuation")}
+            </h3>
+            <HelpIcon label={t("accounting.gl.inventoryHelp")} />
           </div>
           {/* Summary Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-              <div className="text-gray-400 text-sm mb-1">Inventory Value</div>
+              <div className="text-gray-400 text-sm mb-1">{t("accounting.gl.inventoryValue")}</div>
               <div className="text-2xl font-bold text-white">{formatCurrency(inventoryVal.total_inventory_value)}</div>
             </div>
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-              <div className="text-gray-400 text-sm mb-1">GL Balance</div>
+              <div className="text-gray-400 text-sm mb-1">{t("accounting.gl.glBalance")}</div>
               <div className="text-2xl font-bold text-white">{formatCurrency(inventoryVal.total_gl_balance)}</div>
             </div>
             <div className={`bg-gray-900 border rounded-xl p-5 ${
               inventoryVal.is_reconciled ? "border-green-500/50" : "border-red-500/50"
             }`}>
-              <div className="text-gray-400 text-sm mb-1">Variance</div>
+              <div className="text-gray-400 text-sm mb-1">{t("accounting.gl.variance")}</div>
               <div className={`text-2xl font-bold ${
                 inventoryVal.is_reconciled ? "text-green-400" : "text-red-400"
               }`}>
                 {formatCurrency(inventoryVal.total_variance)}
               </div>
               <div className="text-xs mt-1">
-                {inventoryVal.is_reconciled ? "Reconciled" : "Needs Review"}
+                {inventoryVal.is_reconciled
+                  ? t("accounting.gl.reconciled")
+                  : t("accounting.gl.needsReview")}
               </div>
             </div>
           </div>
@@ -279,18 +304,30 @@ export default function GLReportsTab() {
           <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
             <div className="p-4 border-b border-gray-800">
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-semibold text-white">By Category</h3>
-                <HelpIcon label="Breakdown by inventory type: Raw Materials (1200), Components (1200), Finished Goods (1220)." />
+                <h3 className="text-lg font-semibold text-white">
+                  {t("accounting.gl.byCategory")}
+                </h3>
+                <HelpIcon label={t("accounting.gl.byCategoryHelp")} />
               </div>
             </div>
             <table className="w-full">
               <thead className="bg-gray-800/50">
                 <tr>
-                  <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Category</th>
-                  <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Items</th>
-                  <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Inventory</th>
-                  <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">GL Balance</th>
-                  <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Variance</th>
+                  <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                    {t("accounting.gl.category")}
+                  </th>
+                  <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                    {t("accounting.gl.items")}
+                  </th>
+                  <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                    {t("accounting.gl.inventory")}
+                  </th>
+                  <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                    {t("accounting.gl.glBalance")}
+                  </th>
+                  <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                    {t("accounting.gl.variance")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -321,19 +358,23 @@ export default function GLReportsTab() {
         <div className="space-y-4">
           {/* Header */}
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold text-white">Transaction Ledger</h3>
-            <HelpIcon label="Detailed transaction history for a specific GL account. Shows all journal entries affecting the account with running balance." />
+            <h3 className="text-lg font-semibold text-white">
+              {t("accounting.gl.transactionLedger")}
+            </h3>
+            <HelpIcon label={t("accounting.gl.ledgerHelp")} />
           </div>
           {/* Account Selector */}
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
             <div className="flex gap-4 items-end">
               <div className="flex-1">
-                <label className="block text-xs text-gray-400 mb-1">Account Code</label>
+                <label className="block text-xs text-gray-400 mb-1">
+                  {t("accounting.gl.accountCode")}
+                </label>
                 <input
                   type="text"
                   value={selectedAccount}
                   onChange={(e) => setSelectedAccount(e.target.value)}
-                  placeholder="e.g., 1200"
+                  placeholder={t("accounting.gl.accountCodePlaceholder")}
                   className="w-full bg-gray-800 border border-gray-700 text-white rounded px-3 py-2 text-sm"
                 />
               </div>
@@ -341,7 +382,7 @@ export default function GLReportsTab() {
                 onClick={() => fetchLedger(selectedAccount)}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
               >
-                Load Ledger
+                {t("accounting.gl.loadLedger")}
               </button>
             </div>
           </div>
@@ -354,21 +395,35 @@ export default function GLReportsTab() {
                   {ledger.account_code} - {ledger.account_name}
                 </h3>
                 <p className="text-sm text-gray-400">
-                  {ledger.transaction_count} transactions |
-                  Opening: {formatCurrency(ledger.opening_balance)} |
-                  Closing: {formatCurrency(ledger.closing_balance)}
+                  {t("accounting.gl.ledgerSummary", {
+                    count: ledger.transaction_count,
+                    opening: formatCurrency(ledger.opening_balance),
+                    closing: formatCurrency(ledger.closing_balance),
+                  })}
                 </p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead className="bg-gray-800/50">
                     <tr>
-                      <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Date</th>
-                      <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Entry</th>
-                      <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Description</th>
-                      <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Debit</th>
-                      <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Credit</th>
-                      <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Balance</th>
+                      <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                        {t("accounting.common.date")}
+                      </th>
+                      <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                        {t("accounting.gl.entry")}
+                      </th>
+                      <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                        {t("accounting.gl.description")}
+                      </th>
+                      <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                        {t("accounting.gl.debit")}
+                      </th>
+                      <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                        {t("accounting.gl.credit")}
+                      </th>
+                      <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                        {t("accounting.gl.balance")}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>

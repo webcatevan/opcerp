@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 import StatCard from "../../components/StatCard";
 import RecentOrderRow from "../../components/dashboard/RecentOrderRow";
 import SalesChart from "../../components/dashboard/SalesChart";
@@ -10,6 +11,7 @@ import ProductionPipeline from "../../components/dashboard/ProductionPipeline";
 export default function AdminDashboard() {
   const api = useApi();
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
   const [stats, setStats] = useState(null);
   const [invoiceSummary, setInvoiceSummary] = useState(null);
   const [recentOrders, setRecentOrders] = useState([]);
@@ -87,7 +89,7 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className="space-y-8 animate-pulse">
+      <div className="space-y-8 animate-pulse" data-zh-skip>
         {/* Header skeleton */}
         <div>
           <div className="h-7 w-40 bg-gray-800 rounded" />
@@ -155,32 +157,32 @@ export default function AdminDashboard() {
 
   if (error) {
     return (
-      <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 text-red-400 flex flex-col">
-        <h3 className="font-semibold mb-2">Error loading dashboard</h3>
+      <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 text-red-400 flex flex-col" data-zh-skip>
+        <h3 className="font-semibold mb-2">{t("dashboard.error.title")}</h3>
         <p className="text-sm">{error}</p>
         <button
           onClick={fetchDashboardData}
           className="mt-4 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
         >
-          Retry
+          {t("dashboard.error.retry")}
         </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-zh-skip>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Analytics</h1>
-          <p className="text-gray-400 mt-1">KPIs and trends for your print farm</p>
+          <h1 className="text-2xl font-bold text-white">{t("dashboard.title")}</h1>
+          <p className="text-gray-400 mt-1">{t("dashboard.subtitle")}</p>
         </div>
         <Link
           to="/admin"
           className="text-sm text-blue-400 hover:text-blue-300 transition-colors"
         >
-          ← Command Center
+          {t("dashboard.backToCommandCenter")}
         </Link>
       </div>
 
@@ -200,58 +202,65 @@ export default function AdminDashboard() {
       <div>
         <div className="flex items-center gap-2 mb-4">
           <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-            Sales
+            {t("dashboard.section.sales")}
           </h2>
           <div className="flex-1 h-px bg-gray-800"></div>
           <Link
             to="/admin/orders"
             className="text-xs text-blue-400 hover:text-blue-300"
-            aria-label="View all Sales"
+            aria-label={t("dashboard.viewAllSales")}
           >
-            View all →
+            {t("dashboard.viewAll")}
           </Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           <StatCard
-            title="Pending Quotes"
+            title={t("dashboard.stat.pendingQuotes")}
             value={stats?.quotes?.pending || 0}
-            subtitle="Awaiting review"
+            subtitle={t("dashboard.stat.awaitingReview")}
             color="warning"
             to="/admin/quotes"
           />
           <StatCard
-            title="Orders in Progress"
+            title={t("dashboard.stat.ordersInProgress")}
             value={
               (stats?.orders?.confirmed || 0) +
               (stats?.orders?.in_production || 0)
             }
-            subtitle={`${stats?.orders?.confirmed || 0} confirmed, ${
-              stats?.orders?.in_production || 0
-            } in production`}
+            subtitle={t("dashboard.stat.confirmedInProduction", {
+              confirmed: stats?.orders?.confirmed || 0,
+              inProduction: stats?.orders?.in_production || 0,
+            })}
             color="primary"
             to="/admin/orders"
           />
           <StatCard
-            title="Ready to Ship"
+            title={t("dashboard.stat.readyToShip")}
             value={stats?.orders?.ready_to_ship || 0}
-            subtitle={`${stats?.orders?.overdue || 0} overdue`}
+            subtitle={t("dashboard.stat.overdueCount", {
+              count: stats?.orders?.overdue || 0,
+            })}
             color={stats?.orders?.overdue > 0 ? "danger" : "success"}
             to="/admin/shipping"
           />
           <StatCard
-            title="Revenue (30 Days)"
+            title={t("dashboard.stat.revenue30")}
             value={formatRevenue(stats?.revenue?.last_30_days || 0)}
-            subtitle={`${stats?.revenue?.orders_last_30_days || 0} orders`}
+            subtitle={t("dashboard.stat.ordersCount", {
+              count: stats?.revenue?.orders_last_30_days || 0,
+            })}
             color="success"
             to="/admin/payments"
           />
           <StatCard
-            title="Accounts Receivable"
+            title={t("dashboard.stat.accountsReceivable")}
             value={formatCurrency(invoiceSummary?.total_ar || 0)}
             subtitle={
               invoiceSummary?.overdue_count > 0
-                ? `${invoiceSummary.overdue_count} overdue`
-                : "No overdue invoices"
+                ? t("dashboard.stat.overdueCount", {
+                    count: invoiceSummary.overdue_count,
+                  })
+                : t("dashboard.stat.noOverdueInvoices")
             }
             color={invoiceSummary?.overdue_count > 0 ? "danger" : "success"}
             to="/admin/invoices"
@@ -263,36 +272,38 @@ export default function AdminDashboard() {
       <div>
         <div className="flex items-center gap-2 mb-4">
           <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-            Inventory
+            {t("dashboard.section.inventory")}
           </h2>
           <div className="flex-1 h-px bg-gray-800"></div>
           <Link
             to="/admin/items"
             className="text-xs text-blue-400 hover:text-blue-300"
-            aria-label="View all Inventory"
+            aria-label={t("dashboard.viewAllInventory")}
           >
-            View all →
+            {t("dashboard.viewAll")}
           </Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <StatCard
-            title="Low Stock Items"
+            title={t("dashboard.stat.lowStock")}
             value={stats?.inventory?.low_stock_count || 0}
-            subtitle="Below reorder point or MRP shortage"
+            subtitle={t("dashboard.stat.lowStockHint")}
             color={stats?.inventory?.low_stock_count > 0 ? "danger" : "success"}
             to="/admin/purchasing?tab=low-stock"
           />
           <StatCard
-            title="Active BOMs"
+            title={t("dashboard.stat.activeBoms")}
             value={stats?.boms?.active || 0}
-            subtitle={`${stats?.boms?.needs_review || 0} need review`}
+            subtitle={t("dashboard.stat.needReview", {
+              count: stats?.boms?.needs_review || 0,
+            })}
             color="secondary"
             to="/admin/bom"
           />
           <StatCard
-            title="Orders Needing Materials"
+            title={t("dashboard.stat.ordersNeedingMaterials")}
             value={stats?.inventory?.active_orders || 0}
-            subtitle="For MRP planning"
+            subtitle={t("dashboard.stat.forMrp")}
             color="neutral"
             to="/admin/purchasing"
           />
@@ -303,39 +314,41 @@ export default function AdminDashboard() {
       <div>
         <div className="flex items-center gap-2 mb-4">
           <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-            Production
+            {t("dashboard.section.production")}
           </h2>
           <div className="flex-1 h-px bg-gray-800"></div>
           <Link
             to="/admin/production"
             className="text-xs text-blue-400 hover:text-blue-300"
-            aria-label="View all Production"
+            aria-label={t("dashboard.viewAllProduction")}
           >
-            View all →
+            {t("dashboard.viewAll")}
           </Link>
         </div>
 
         {/* Production Pipeline Chart */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 mb-4">
-          <h3 className="text-sm font-medium text-gray-400 mb-3">Production Pipeline</h3>
+          <h3 className="text-sm font-medium text-gray-400 mb-3">{t("dashboard.pipeline.title")}</h3>
           <ProductionPipeline stats={stats} />
           {!stats?.production?.in_progress && !stats?.production?.scheduled && !stats?.production?.draft && !stats?.production?.released && (
-            <p className="text-gray-500 text-sm text-center py-4">No active production orders</p>
+            <p className="text-gray-500 text-sm text-center py-4">{t("dashboard.pipeline.empty")}</p>
           )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <StatCard
-            title="Work Orders In Progress"
+            title={t("dashboard.stat.workOrdersInProgress")}
             value={stats?.production?.in_progress || 0}
-            subtitle={`${stats?.production?.ready_to_start || 0} ready to start`}
+            subtitle={t("dashboard.stat.readyToStart", {
+              count: stats?.production?.ready_to_start || 0,
+            })}
             color="primary"
             to="/admin/production?status=in_progress"
           />
           <StatCard
-            title="Completed Today"
+            title={t("dashboard.stat.completedToday")}
             value={stats?.production?.complete_today || 0}
-            subtitle="Units finished"
+            subtitle={t("dashboard.stat.unitsFinished")}
             color="success"
             to="/admin/manufacturing"
           />
@@ -347,13 +360,13 @@ export default function AdminDashboard() {
         {/* Recent Orders */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-800 flex justify-between items-center">
-            <h3 className="font-semibold text-white">Recent Orders</h3>
+            <h3 className="font-semibold text-white">{t("dashboard.recentOrders")}</h3>
             <Link
               to="/admin/orders"
               className="text-sm text-blue-400 hover:text-blue-300"
-              aria-label="View all Orders"
+              aria-label={t("dashboard.viewAllOrders")}
             >
-              View all →
+              {t("dashboard.viewAll")}
             </Link>
           </div>
           <div className="overflow-x-auto">
@@ -361,16 +374,16 @@ export default function AdminDashboard() {
               <thead className="bg-gray-800/50">
                 <tr>
                   <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Order
+                    {t("dashboard.col.order")}
                   </th>
                   <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Product
+                    {t("dashboard.col.product")}
                   </th>
                   <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Status
+                    {t("dashboard.col.status")}
                   </th>
                   <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                    Total
+                    {t("dashboard.col.total")}
                   </th>
                   <th className="w-8"></th>
                 </tr>
@@ -383,7 +396,7 @@ export default function AdminDashboard() {
                 ) : (
                   <tr>
                     <td colSpan={4} className="py-8 text-center text-gray-500">
-                      No recent orders
+                      {t("dashboard.empty.recentOrders")}
                     </td>
                   </tr>
                 )}
@@ -395,13 +408,13 @@ export default function AdminDashboard() {
         {/* Pending Purchase Orders */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-800 flex justify-between items-center">
-            <h3 className="font-semibold text-white">Pending Purchases</h3>
+            <h3 className="font-semibold text-white">{t("dashboard.pendingPurchases")}</h3>
             <Link
               to="/admin/purchasing"
-              aria-label="View all Purchases"
+              aria-label={t("dashboard.viewAllPurchases")}
               className="text-sm text-blue-400 hover:text-blue-300"
             >
-              View all →
+              {t("dashboard.viewAll")}
             </Link>
           </div>
           <div className="divide-y divide-gray-800">
@@ -415,7 +428,7 @@ export default function AdminDashboard() {
                   <div className="flex justify-between items-start">
                     <div>
                       <p className="text-white font-medium">{po.po_number || `PO-${po.id}`}</p>
-                      <p className="text-sm text-gray-400">{po.vendor_name || "No vendor"}</p>
+                      <p className="text-sm text-gray-400">{po.vendor_name || t("dashboard.noVendor")}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`text-xs px-2 py-1 rounded-full ${
@@ -433,19 +446,19 @@ export default function AdminDashboard() {
                     </div>
                   </div>
                   <div className="mt-2 flex gap-4 text-xs text-gray-500">
-                    <span>{po.line_count || po.lines?.length || 0} items</span>
+                    <span>{t("dashboard.itemsCount", { count: po.line_count || po.lines?.length || 0 })}</span>
                     <span>
                       ${parseFloat(po.total_amount || po.total || 0).toFixed(2)}
                     </span>
                     {po.expected_date && (
-                      <span>Due: {new Date(po.expected_date).toLocaleDateString()}</span>
+                      <span>{t("dashboard.dueDate", { date: new Date(po.expected_date).toLocaleDateString() })}</span>
                     )}
                   </div>
                 </Link>
               ))
             ) : (
               <div className="px-6 py-8 text-center text-gray-500">
-                No pending purchase orders
+                {t("dashboard.empty.pendingPOs")}
               </div>
             )}
           </div>

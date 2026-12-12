@@ -3,24 +3,26 @@
  * Shows summary stats, hierarchical table with level indentation, and stock status.
  */
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ExplodedBOMView({ explodedData, onClose }) {
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
   return (
-    <div className="p-6">
+    <div className="p-6" data-zh-skip>
       <div className="flex justify-between items-center mb-4">
         <div>
           <h2 className="text-lg font-semibold text-white">
-            Exploded BOM View
+            {t("bom.detail.exploded.title")}
           </h2>
           <p className="text-sm text-gray-400">
-            All components flattened through sub-assemblies
+            {t("bom.detail.exploded.subtitle")}
           </p>
         </div>
         <button
           onClick={onClose}
           className="text-gray-400 hover:text-white p-1"
-          aria-label="Close"
+          aria-label={t("bom.page.closeAria")}
         >
           <svg
             className="w-5 h-5"
@@ -44,25 +46,33 @@ export default function ExplodedBOMView({ explodedData, onClose }) {
           <div className="text-2xl font-bold text-white">
             {explodedData.total_components}
           </div>
-          <div className="text-xs text-gray-400">Total Components</div>
+          <div className="text-xs text-gray-400">
+            {t("bom.detail.exploded.totalComponents")}
+          </div>
         </div>
         <div className="bg-gray-800 rounded-lg p-3 text-center">
           <div className="text-2xl font-bold text-purple-400">
             {explodedData.max_depth}
           </div>
-          <div className="text-xs text-gray-400">Max Depth</div>
+          <div className="text-xs text-gray-400">
+            {t("bom.detail.exploded.maxDepth")}
+          </div>
         </div>
         <div className="bg-gray-800 rounded-lg p-3 text-center">
           <div className="text-2xl font-bold text-green-400">
             {formatCurrency(parseFloat(explodedData.total_cost || 0))}
           </div>
-          <div className="text-xs text-gray-400">Total Cost</div>
+          <div className="text-xs text-gray-400">
+            {t("bom.detail.exploded.totalCost")}
+          </div>
         </div>
         <div className="bg-gray-800 rounded-lg p-3 text-center">
           <div className="text-2xl font-bold text-blue-400">
             {explodedData.unique_components}
           </div>
-          <div className="text-xs text-gray-400">Unique Parts</div>
+          <div className="text-xs text-gray-400">
+            {t("bom.detail.exploded.uniqueParts")}
+          </div>
         </div>
       </div>
 
@@ -71,15 +81,27 @@ export default function ExplodedBOMView({ explodedData, onClose }) {
         <table className="w-full text-sm">
           <thead className="bg-gray-800 sticky top-0">
             <tr>
-              <th className="text-left py-2 px-3 text-gray-400">Level</th>
-              <th className="text-left py-2 px-3 text-gray-400">Component</th>
-              <th className="text-left py-2 px-3 text-gray-400">Qty/Unit</th>
               <th className="text-left py-2 px-3 text-gray-400">
-                Extended Qty
+                {t("bom.col.level")}
               </th>
-              <th className="text-left py-2 px-3 text-gray-400">Unit Cost</th>
-              <th className="text-left py-2 px-3 text-gray-400">Line Cost</th>
-              <th className="text-left py-2 px-3 text-gray-400">Stock</th>
+              <th className="text-left py-2 px-3 text-gray-400">
+                {t("bom.col.component")}
+              </th>
+              <th className="text-left py-2 px-3 text-gray-400">
+                {t("bom.col.qtyPerUnit")}
+              </th>
+              <th className="text-left py-2 px-3 text-gray-400">
+                {t("bom.col.extendedQty")}
+              </th>
+              <th className="text-left py-2 px-3 text-gray-400">
+                {t("bom.col.unitCost")}
+              </th>
+              <th className="text-left py-2 px-3 text-gray-400">
+                {t("bom.col.lineCost")}
+              </th>
+              <th className="text-left py-2 px-3 text-gray-400">
+                {t("bom.col.stock")}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -103,13 +125,13 @@ export default function ExplodedBOMView({ explodedData, onClose }) {
                         line.level === 0
                           ? "bg-blue-500/20 text-blue-400"
                           : line.level === 1
-                          ? "bg-green-500/20 text-green-400"
-                          : line.level === 2
-                          ? "bg-yellow-500/20 text-yellow-400"
-                          : "bg-gray-500/20 text-gray-400"
+                            ? "bg-green-500/20 text-green-400"
+                            : line.level === 2
+                              ? "bg-yellow-500/20 text-yellow-400"
+                              : "bg-gray-500/20 text-gray-400"
                       }`}
                     >
-                      L{line.level}
+                      {t("bom.status.level", { level: line.level })}
                     </span>
                   </div>
                 </td>
@@ -120,7 +142,7 @@ export default function ExplodedBOMView({ explodedData, onClose }) {
                         {line.component_name}
                         {line.is_sub_assembly && (
                           <span className="text-purple-400 text-xs">
-                            (Sub)
+                            {t("bom.detail.exploded.subSuffix")}
                           </span>
                         )}
                       </div>
@@ -145,11 +167,15 @@ export default function ExplodedBOMView({ explodedData, onClose }) {
                 <td className="py-2 px-3">
                   {line.inventory_available >= line.extended_quantity ? (
                     <span className="text-green-400 text-xs">
-                      OK ({line.inventory_available?.toFixed(1)})
+                      {t("bom.status.stockOk", {
+                        qty: line.inventory_available?.toFixed(1),
+                      })}
                     </span>
                   ) : (
                     <span className="text-red-400 text-xs">
-                      Low ({line.inventory_available?.toFixed(1)})
+                      {t("bom.status.stockLow", {
+                        qty: line.inventory_available?.toFixed(1),
+                      })}
                     </span>
                   )}
                 </td>
@@ -164,7 +190,7 @@ export default function ExplodedBOMView({ explodedData, onClose }) {
           onClick={onClose}
           className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
         >
-          Close
+          {t("bom.action.close")}
         </button>
       </div>
     </div>

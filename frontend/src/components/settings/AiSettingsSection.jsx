@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo } from "react";
 import { API_URL } from "../../config/api";
 import { useToast } from "../Toast";
 import AnthropicModelSelect from "./AnthropicModelSelect";
+import { useI18n } from "../../hooks/useI18n";
 
 const OPENAI_COMPATIBLE_IDS = new Set(["deepseek", "bailian", "volcano"]);
 
@@ -15,30 +16,30 @@ const OPENAI_COMPATIBLE_IDS = new Set(["deepseek", "bailian", "volcano"]);
 const OPENAI_PROVIDER_FALLBACKS = {
   deepseek: {
     id: "deepseek",
-    label: "DeepSeek",
+    labelKey: "integrations.ai.providerLabel.deepseek",
     default_base_url: "https://api.deepseek.com/v1",
     default_model: "deepseek-chat",
     docs_url: "https://platform.deepseek.com/api_keys",
-    key_hint: "在 platform.deepseek.com 创建 API Key",
-    model_hint: "常用：deepseek-chat、deepseek-reasoner",
+    keyHintKey: "integrations.ai.providerHint.deepseek",
+    modelHintKey: "integrations.ai.providerHint.deepseekModel",
   },
   bailian: {
     id: "bailian",
-    label: "阿里云百炼",
+    labelKey: "integrations.ai.providerLabel.bailian",
     default_base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     default_model: "qwen-plus",
     docs_url: "https://bailian.console.aliyun.com/",
-    key_hint: "在阿里云百炼控制台创建 API Key（DashScope）",
-    model_hint: "常用：qwen-plus、qwen-turbo、qwen-max",
+    keyHintKey: "integrations.ai.providerHint.bailian",
+    modelHintKey: "integrations.ai.providerHint.bailianModel",
   },
   volcano: {
     id: "volcano",
-    label: "火山引擎",
+    labelKey: "integrations.ai.providerLabel.volcano",
     default_base_url: "https://ark.cn-beijing.volces.com/api/v3",
     default_model: "",
     docs_url: "https://console.volcengine.com/ark",
-    key_hint: "在火山方舟控制台创建 API Key，模型填推理接入点 ID（如 ep-xxxx）",
-    model_hint: "填写方舟推理接入点 ID，例如 ep-2024xxxx",
+    keyHintKey: "integrations.ai.providerHint.volcano",
+    modelHintKey: "integrations.ai.providerHint.volcanoModel",
   },
 };
 
@@ -60,6 +61,7 @@ function formFromSettings(data) {
 
 export default function AiSettingsSection() {
   const toast = useToast();
+  const { t } = useI18n();
   const [aiSettings, setAiSettings] = useState(null);
   const [aiForm, setAiForm] = useState({
     ai_provider: "",
@@ -117,7 +119,7 @@ export default function AiSettingsSection() {
         }
       } else {
         const errData = await response.json().catch(() => ({}));
-        toast.error(errData.detail || `错误 ${response.status}：加载 AI 设置失败`);
+        toast.error(errData.detail || t("integrations.ai.toast.loadFailed", { status: response.status }));
         setAnthropicStatus((prev) => ({ ...prev, loading: false }));
       }
     } catch (error) {
@@ -157,10 +159,10 @@ export default function AiSettingsSection() {
         // Recheck status
         await checkAnthropicStatus();
       } else {
-        toast.error(data.message || "安装软件包失败");
+        toast.error(data.message || t("integrations.ai.toast.installFailed"));
       }
     } catch (error) {
-      toast.error("安装软件包失败：" + error.message);
+      toast.error(t("integrations.ai.toast.installFailedDetail", { error: error.message }));
     } finally {
       setInstallingAnthropic(false);
     }
@@ -186,15 +188,15 @@ export default function AiSettingsSection() {
   const handleSaveAiSettings = async () => {
     if (isOpenAICompatible) {
       if (!aiForm.ai_openai_base_url.trim()) {
-        toast.error("请填写接口地址");
+        toast.error(t("integrations.ai.toast.needBaseUrl"));
         return;
       }
       if (!aiForm.ai_openai_model.trim() && aiForm.ai_provider === "volcano") {
-        toast.error("火山引擎请填写推理接入点 ID（模型）");
+        toast.error(t("integrations.ai.toast.needVolcanoModel"));
         return;
       }
       if (!aiSettings?.ai_api_key_set && !aiForm.ai_api_key.trim()) {
-        toast.error("请填写 API 密钥");
+        toast.error(t("integrations.ai.toast.needApiKey"));
         return;
       }
     }
@@ -232,13 +234,13 @@ export default function AiSettingsSection() {
         setAiSettings(data);
         setAiForm(formFromSettings(data));
         window.dispatchEvent(new Event("filaops-ai-settings-changed"));
-        toast.success("AI 设置已保存");
+        toast.success(t("integrations.ai.toast.saved"));
       } else {
         const errData = await response.json();
-        toast.error(errData.detail || "保存 AI 设置失败");
+        toast.error(errData.detail || t("integrations.ai.toast.saveFailed"));
       }
     } catch (error) {
-      toast.error("保存 AI 设置失败：" + error.message);
+      toast.error(t("integrations.ai.toast.saveFailedDetail", { error: error.message }));
     } finally {
       setSavingAi(false);
     }
@@ -248,7 +250,7 @@ export default function AiSettingsSection() {
     const needsSavedKey =
       (aiForm.ai_provider === "anthropic" || isOpenAICompatible) && aiForm.ai_api_key;
     if (needsSavedKey) {
-      toast.error("请先保存新的 API 密钥，再测试连接。");
+      toast.error(t("integrations.ai.toast.saveKeyFirst"));
       return;
     }
     setTestingAi(true);
@@ -270,19 +272,19 @@ export default function AiSettingsSection() {
 
       const data = await response.json();
       if (response.ok && data.success) {
-        toast.success(data.message || "AI 连接成功");
+        toast.success(data.message || t("integrations.ai.toast.connected"));
       } else {
-        toast.error(data.message || "AI 连接失败");
+        toast.error(data.message || t("integrations.ai.toast.connectFailed"));
       }
     } catch (error) {
-      toast.error("测试 AI 连接失败：" + error.message);
+      toast.error(t("integrations.ai.toast.testFailed", { error: error.message }));
     } finally {
       setTestingAi(false);
     }
   };
 
   const handleClearAiSettings = async () => {
-    if (!confirm("确定要关闭 AI 并清除全部设置吗？")) return;
+    if (!confirm(t("integrations.ai.confirm.clear"))) return;
 
     setSavingAi(true);
     try {
@@ -301,13 +303,13 @@ export default function AiSettingsSection() {
       if (response.ok) {
         await fetchAiSettings();
         window.dispatchEvent(new Event("filaops-ai-settings-changed"));
-        toast.success("AI 设置已清除");
+        toast.success(t("integrations.ai.toast.cleared"));
       } else {
         const errData = await response.json();
-        toast.error(errData.detail || "清除 AI 设置失败");
+        toast.error(errData.detail || t("integrations.ai.toast.clearFailed"));
       }
     } catch (error) {
-      toast.error("清除 AI 设置失败：" + error.message);
+      toast.error(t("integrations.ai.toast.clearFailedDetail", { error: error.message }));
     } finally {
       setSavingAi(false);
     }
@@ -323,24 +325,24 @@ export default function AiSettingsSection() {
 
       const data = await response.json();
       if (response.ok && data.success) {
-        toast.success(data.message || "Ollama 已启动");
+        toast.success(data.message || t("integrations.ai.toast.ollamaStarted"));
       } else {
-        toast.error(data.message || "启动 Ollama 失败");
+        toast.error(data.message || t("integrations.ai.toast.ollamaStartFailed"));
       }
     } catch (error) {
-      toast.error("启动 Ollama 失败：" + error.message);
+      toast.error(t("integrations.ai.toast.ollamaStartFailedDetail", { error: error.message }));
     } finally {
       setStartingOllama(false);
     }
   };
 
   return (
-    <div className="bg-gray-800 rounded-lg p-6">
+    <div className="bg-gray-800 rounded-lg p-6" data-zh-skip>
       <h2 className="text-xl font-semibold text-white mb-4">
-        AI 配置
+        {t("integrations.ai.configTitle")}
       </h2>
       <p className="text-sm text-gray-400 mb-4">
-        配置 AI 以增强发票识别等功能。你主动点击的 AI 操作（如测试连接、用 AI 识别）不会再次确认；若系统在处理业务内容时自动调用 AI，会先弹出对话框，经你确认后再发送。
+        {t("integrations.ai.configIntro")}
       </p>
 
       {/* Block External AI Toggle */}
@@ -351,12 +353,12 @@ export default function AiSettingsSection() {
               <svg className={`w-5 h-5 ${aiForm.external_ai_blocked ? 'text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
-              <h3 className="text-white font-bold">阻止外部 AI 服务</h3>
+              <h3 className="text-white font-bold">{t("integrations.ai.blockExternal")}</h3>
             </div>
             <p className="text-gray-400 text-sm mt-1">
               {aiForm.external_ai_blocked
-                ? "已阻止外部 AI。只能使用本地 AI（Ollama），数据不会离开本机。"
-                : "开启后仅允许本地 AI 处理，阻止云端 AI，便于保护数据隐私。"}
+                ? t("integrations.ai.blockOn")
+                : t("integrations.ai.blockOff")}
             </p>
           </div>
           <button
@@ -381,13 +383,13 @@ export default function AiSettingsSection() {
                     external_ai_blocked: data.external_ai_blocked,
                     ai_provider: data.ai_provider || "",
                   }));
-                  toast.success(newValue ? "已阻止外部 AI，数据留在本地" : "已解除外部 AI 限制");
+                  toast.success(newValue ? t("integrations.ai.toast.blocked") : t("integrations.ai.toast.unblocked"));
                 } else {
                   const errData = await response.json();
-                  toast.error(errData.detail || "更新设置失败");
+                  toast.error(errData.detail || t("integrations.ai.toast.updateFailed"));
                 }
               } catch (error) {
-                toast.error("更新设置失败：" + error.message);
+                toast.error(t("integrations.ai.toast.updateFailedDetail", { error: error.message }));
               } finally {
                 setSavingAi(false);
               }
@@ -421,10 +423,10 @@ export default function AiSettingsSection() {
             />
             <span className="text-white font-medium">
               {aiSettings.ai_status === "configured"
-                ? "AI 已配置"
+                ? t("integrations.ai.status.configured")
                 : aiSettings.ai_status === "error"
-                ? "配置错误"
-                : "尚未配置"}
+                ? t("integrations.ai.status.error")
+                : t("integrations.ai.status.notConfigured")}
             </span>
           </div>
           {aiSettings.ai_status_message && (
@@ -434,7 +436,7 @@ export default function AiSettingsSection() {
           )}
           {aiSettings.ai_api_key_masked && (
             <p className="text-sm text-gray-400 mt-1 ml-5">
-              API 密钥：{aiSettings.ai_api_key_masked}
+              {t("integrations.ai.apiKeyMasked", { masked: aiSettings.ai_api_key_masked })}
             </p>
           )}
         </div>
@@ -444,7 +446,7 @@ export default function AiSettingsSection() {
         {/* Provider Selection */}
         <div>
           <label className="block text-sm font-medium text-gray-300 mb-1">
-            AI 提供商
+            {t("integrations.ai.provider")}
           </label>
           <select
             name="ai_provider"
@@ -452,20 +454,20 @@ export default function AiSettingsSection() {
             onChange={handleAiFormChange}
             className="w-full md:w-80 bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
           >
-            <option value="">已关闭</option>
+            <option value="">{t("integrations.ai.provider.off")}</option>
             <option value="anthropic" disabled={aiForm.external_ai_blocked}>
-              Anthropic Claude {aiForm.external_ai_blocked && "（已阻止）"}
+              Anthropic Claude {aiForm.external_ai_blocked && t("integrations.ai.provider.blocked")}
             </option>
             <option value="deepseek" disabled={aiForm.external_ai_blocked}>
-              DeepSeek {aiForm.external_ai_blocked && "（已阻止）"}
+              {t("integrations.ai.providerLabel.deepseek")} {aiForm.external_ai_blocked && t("integrations.ai.provider.blocked")}
             </option>
             <option value="bailian" disabled={aiForm.external_ai_blocked}>
-              阿里云百炼 {aiForm.external_ai_blocked && "（已阻止）"}
+              {t("integrations.ai.providerLabel.bailian")} {aiForm.external_ai_blocked && t("integrations.ai.provider.blocked")}
             </option>
             <option value="volcano" disabled={aiForm.external_ai_blocked}>
-              火山引擎 {aiForm.external_ai_blocked && "（已阻止）"}
+              {t("integrations.ai.providerLabel.volcano")} {aiForm.external_ai_blocked && t("integrations.ai.provider.blocked")}
             </option>
-            <option value="ollama">Ollama（本地）</option>
+            <option value="ollama">{t("integrations.ai.provider.ollama")}</option>
           </select>
         </div>
 
@@ -474,23 +476,23 @@ export default function AiSettingsSection() {
           <div className="pl-4 border-l-2 border-blue-600 space-y-4">
             <div className="p-3 bg-gray-700 rounded-lg border-l-4 border-yellow-500">
               <p className="text-sm text-yellow-300 font-medium mb-1">
-                数据隐私说明
+                {t("integrations.ai.privacyTitle")}
               </p>
               <p className="text-sm text-gray-300">
-                <strong>Anthropic Claude</strong> 是云端 AI 服务。发票和采购订单数据（供应商名称、金额、明细行）会发送到 Anthropic 服务器处理。
+                {t("integrations.ai.anthropicPrivacy")}
               </p>
               <p className="text-sm text-gray-400 mt-2">
-                对有合规要求的企业（如 HIPAA、ITAR、SOX、GDPR 等）<strong>不建议</strong>使用。如需完全本地处理，请改用 <strong>Ollama</strong>。
+                {t("integrations.ai.anthropicCompliance")}
               </p>
               <p className="text-sm text-gray-400 mt-2">
-                Anthropic 按 token 计费，费用取决于所选模型。{" "}
+                {t("integrations.ai.anthropicPricing")}{" "}
                 <a
                   href="https://platform.claude.com/docs/en/about-claude/pricing"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-blue-400 hover:underline"
                 >
-                  查看定价
+                  {t("integrations.ai.viewPricing")}
                 </a>
               </p>
             </div>
@@ -498,16 +500,16 @@ export default function AiSettingsSection() {
             {/* Package Installation Check */}
             {anthropicStatus.loading && (
               <div className="p-3 bg-gray-700 rounded-lg text-gray-300 text-sm">
-                正在检查 Anthropic 软件包状态…
+                {t("integrations.ai.checkingPackage")}
               </div>
             )}
             {!anthropicStatus.loading && !anthropicStatus.installed && (
               <div className="p-3 bg-red-900/30 border border-red-600 rounded-lg">
                 <p className="text-sm text-red-300 font-medium mb-2">
-                  尚未安装必需软件包
+                  {t("integrations.ai.packageMissing")}
                 </p>
                 <p className="text-sm text-gray-300 mb-3">
-                  使用 Claude AI 前，需要先安装 Anthropic Python 软件包。
+                  {t("integrations.ai.packageMissingHint")}
                 </p>
                 <button
                   type="button"
@@ -521,10 +523,10 @@ export default function AiSettingsSection() {
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                       </svg>
-                      正在安装…
+                      {t("integrations.ai.installing")}
                     </>
                   ) : (
-                    "安装 Anthropic 软件包"
+                    t("integrations.ai.installPackage")
                   )}
                 </button>
               </div>
@@ -534,7 +536,7 @@ export default function AiSettingsSection() {
               <>
                 <div>
                   <label className="block text-sm font-medium text-gray-300 mb-1">
-                    API 密钥
+                    {t("integrations.ai.apiKey")}
                   </label>
                   <input
                     type="password"
@@ -544,12 +546,12 @@ export default function AiSettingsSection() {
                     className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
                     placeholder={
                       aiSettings?.ai_api_key_set
-                        ? "•••••••••••••••（密钥已设置）"
+                        ? t("integrations.ai.apiKeySetPlaceholder")
                         : "sk-ant-..."
                     }
                   />
                   <p className="text-sm text-gray-400 mt-1">
-                    在{" "}
+                    {t("integrations.ai.getKeyFrom")}
                     <a
                       href="https://console.anthropic.com/account/keys"
                       target="_blank"
@@ -558,7 +560,7 @@ export default function AiSettingsSection() {
                     >
                       console.anthropic.com
                     </a>
-                    {" "}获取 API 密钥
+                    {t("integrations.ai.getKeyFromAfter")}
                   </p>
                 </div>
                 <AnthropicModelSelect
@@ -577,15 +579,14 @@ export default function AiSettingsSection() {
           <div className="pl-4 border-l-2 border-cyan-600 space-y-4">
             <div className="p-3 bg-gray-700 rounded-lg border-l-4 border-cyan-500">
               <p className="text-sm text-cyan-300 font-medium mb-1">
-                {selectedOpenAI?.label || aiForm.ai_provider}
+                {(selectedOpenAI?.label) || (selectedOpenAI?.labelKey ? t(selectedOpenAI.labelKey) : aiForm.ai_provider)}
               </p>
               <p className="text-sm text-gray-300">
-                使用 OpenAI 兼容接口接入国内大模型。发票等业务数据会发送到该服务商处理。
-                保存后写入数据库：提供商、API 密钥（加密）、接口地址、模型。
+                {t("integrations.ai.openaiCompatIntro")}
               </p>
               {selectedOpenAI && (
                 <p className="text-sm text-gray-400 mt-2">
-                  {selectedOpenAI.key_hint}。文档与控制台：{" "}
+                  {(selectedOpenAI.key_hint) || (selectedOpenAI.keyHintKey ? t(selectedOpenAI.keyHintKey) : "")}{t("integrations.ai.docsConsole")}
                   <a
                     href={selectedOpenAI.docs_url}
                     target="_blank"
@@ -599,7 +600,7 @@ export default function AiSettingsSection() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                API 密钥
+                {t("integrations.ai.apiKey")}
               </label>
               <input
                 type="password"
@@ -609,14 +610,14 @@ export default function AiSettingsSection() {
                 className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
                 placeholder={
                   aiSettings?.ai_api_key_set
-                    ? "•••••••••••••••（密钥已设置，留空则保持不变）"
+                    ? t("integrations.ai.apiKeyKeepPlaceholder")
                     : "sk-..."
                 }
               />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                接口地址
+                {t("integrations.ai.baseUrl")}
               </label>
               <input
                 type="text"
@@ -628,13 +629,13 @@ export default function AiSettingsSection() {
               />
               {selectedOpenAI?.default_base_url && (
                 <p className="text-sm text-gray-400 mt-1">
-                  默认：{selectedOpenAI.default_base_url}
+                  {t("integrations.ai.defaultUrl", { url: selectedOpenAI.default_base_url })}
                 </p>
               )}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                模型
+                {t("integrations.ai.model")}
               </label>
               <input
                 type="text"
@@ -642,10 +643,10 @@ export default function AiSettingsSection() {
                 value={aiForm.ai_openai_model}
                 onChange={handleAiFormChange}
                 className="w-full md:w-96 bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
-                placeholder={selectedOpenAI?.default_model || "模型或接入点 ID"}
+                placeholder={selectedOpenAI?.default_model || t("integrations.ai.modelOrEndpoint")}
               />
               <p className="text-sm text-gray-400 mt-1">
-                {selectedOpenAI?.model_hint || "保存后写入数据库"}
+                {(selectedOpenAI?.model_hint) || (selectedOpenAI?.modelHintKey ? t(selectedOpenAI.modelHintKey) : t("integrations.ai.persistHint"))}
               </p>
             </div>
           </div>
@@ -656,30 +657,30 @@ export default function AiSettingsSection() {
           <div className="pl-4 border-l-2 border-green-600 space-y-4">
             <div className="p-3 bg-gray-700 rounded-lg border-l-4 border-green-500">
               <p className="text-sm text-green-300 font-medium mb-1">
-                优先保护隐私的选项
+                {t("integrations.ai.ollamaPrivacyTitle")}
               </p>
               <p className="text-sm text-gray-300">
-                <strong>Ollama</strong> 在本机运行 AI 模型。发票和采购订单数据不会离开本机，适合有合规要求或敏感数据的场景。
+                {t("integrations.ai.ollamaPrivacy")}
               </p>
               <p className="text-sm text-gray-400 mt-2">
-                首次使用需要下载模型（约 2–8 GB）。处理速度取决于本机硬件（建议有 GPU，但不是必须）。
+                {t("integrations.ai.ollamaDownloadHint")}
               </p>
               <p className="text-sm text-gray-400 mt-2">
-                若尚未安装，请先{" "}
+                {t("integrations.ai.ollamaInstallBefore")}
                 <a
                   href="https://ollama.com"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-green-400 hover:underline"
                 >
-                  下载 Ollama
+                  {t("integrations.ai.ollamaDownload")}
                 </a>
-                。
+                {t("integrations.ai.ollamaInstallAfter")}
               </p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                Ollama 服务地址
+                {t("integrations.ai.ollamaUrl")}
               </label>
               <input
                 type="text"
@@ -692,7 +693,7 @@ export default function AiSettingsSection() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">
-                模型名称
+                {t("integrations.ai.ollamaModel")}
               </label>
               <input
                 type="text"
@@ -703,7 +704,7 @@ export default function AiSettingsSection() {
                 placeholder="llama3.2"
               />
               <p className="text-sm text-gray-400 mt-1">
-                常用模型：llama3.2、mistral、codellama
+                {t("integrations.ai.ollamaModelsHint")}
               </p>
             </div>
           </div>
@@ -717,7 +718,7 @@ export default function AiSettingsSection() {
             disabled={savingAi}
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors"
           >
-            {savingAi ? "保存中…" : "保存 AI 设置"}
+            {savingAi ? t("integrations.ai.saving") : t("integrations.ai.save")}
           </button>
           {aiForm.ai_provider && (
             <button
@@ -726,7 +727,7 @@ export default function AiSettingsSection() {
               disabled={testingAi || savingAi}
               className="bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors"
             >
-              {testingAi ? "测试中…" : "测试连接"}
+              {testingAi ? t("integrations.ai.testing") : t("integrations.ai.test")}
             </button>
           )}
           {aiForm.ai_provider === "ollama" && (
@@ -736,7 +737,7 @@ export default function AiSettingsSection() {
               disabled={startingOllama || savingAi}
               className="bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors"
             >
-              {startingOllama ? "启动中…" : "启动 Ollama"}
+              {startingOllama ? t("integrations.ai.starting") : t("integrations.ai.startOllama")}
             </button>
           )}
           {aiSettings?.ai_provider && (
@@ -746,7 +747,7 @@ export default function AiSettingsSection() {
               disabled={savingAi}
               className="bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors"
             >
-              关闭 AI
+              {t("integrations.ai.disable")}
             </button>
           )}
         </div>

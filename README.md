@@ -82,12 +82,28 @@
 | 认证 | httpOnly Cookie JWT |
 | 部署 | Docker Compose（可选）或本地分别启动前后端 |
 
-## 快速开始（Docker）
+## 客户安装包（推荐）
+
+面向交付的安装目录在 [`install/`](install/)：
+
+| 形态 | 说明 |
+| --- | --- |
+| [Docker 安装包](install/docker/) | 服务器 / 已装 Docker 的环境，一键 `install.sh` / `install.ps1` |
+| [桌面安装包](install/desktop/) | Windows / macOS / Linux 快捷方式启动（底层仍用 Docker） |
+
+厂商打包 zip：
+
+```bash
+./install/package.sh
+# 产物在 dist/packages/
+```
+
+## 快速开始（Docker，开发用）
 
 ```bash
 cd opcerp
+# 客户交付请优先用 install/docker/install.sh
 cp backend/.env.example .env
-# 必须设置密钥与数据库密码：
 echo "SECRET_KEY=$(openssl rand -hex 32)" >> .env
 echo "DB_PASSWORD=$(openssl rand -hex 24)" >> .env
 docker compose up -d

@@ -5,9 +5,11 @@
  */
 import { useState, useRef } from "react";
 import { useLocale } from "../../contexts/LocaleContext";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function PurchasingChart({ data, period, onPeriodChange, loading }) {
   const { currency_code, locale } = useLocale();
+  const { t } = useI18n();
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [chartWidth, setChartWidth] = useState(300);
@@ -44,10 +46,10 @@ export default function PurchasingChart({ data, period, onPeriodChange, loading 
   };
 
   const periods = [
-    { key: "WTD", label: "Week" },
-    { key: "MTD", label: "Month" },
-    { key: "QTD", label: "Quarter" },
-    { key: "YTD", label: "Year" },
+    { key: "WTD", label: t("purchasing.chart.week") },
+    { key: "MTD", label: t("purchasing.chart.month") },
+    { key: "QTD", label: t("purchasing.chart.quarter") },
+    { key: "YTD", label: t("purchasing.chart.year") },
   ];
 
   const chartHeight = 100;
@@ -118,7 +120,7 @@ export default function PurchasingChart({ data, period, onPeriodChange, loading 
   };
 
   return (
-    <div>
+    <div data-zh-skip>
       <div className="flex items-center justify-between mb-3">
         <div className="flex gap-1">
           {periods.map((p) => (
@@ -136,16 +138,16 @@ export default function PurchasingChart({ data, period, onPeriodChange, loading 
         <div className="flex gap-4 text-right">
           <div>
             <p className="text-sm font-semibold text-orange-400">{data?.total_received || 0}</p>
-            <p className="text-xs text-gray-500">POs received</p>
+            <p className="text-xs text-gray-500">{t("purchasing.chart.posReceived")}</p>
           </div>
           <div>
             <p className="text-sm font-semibold text-green-400">{formatCurrency(data?.total_spend || 0)}</p>
-            <p className="text-xs text-gray-500">spend</p>
+            <p className="text-xs text-gray-500">{t("purchasing.chart.spend")}</p>
           </div>
           {(data?.pipeline_ordered > 0) && (
             <div>
               <p className="text-sm font-semibold text-yellow-400">{data?.pipeline_ordered || 0}</p>
-              <p className="text-xs text-gray-500">pending</p>
+              <p className="text-xs text-gray-500">{t("purchasing.chart.pending")}</p>
             </div>
           )}
         </div>
@@ -154,11 +156,11 @@ export default function PurchasingChart({ data, period, onPeriodChange, loading 
       <div className="flex gap-4 mb-2 text-xs">
         <div className="flex items-center gap-1">
           <div className="w-2 h-3 bg-orange-500/30 rounded-sm"></div>
-          <span className="text-gray-500">Daily Received</span>
+          <span className="text-gray-500">{t("purchasing.chart.dailyReceived")}</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-0.5 bg-green-500"></div>
-          <span className="text-gray-400">Cumulative Spend</span>
+          <span className="text-gray-400">{t("purchasing.chart.cumulativeSpend")}</span>
         </div>
       </div>
 
@@ -197,11 +199,11 @@ export default function PurchasingChart({ data, period, onPeriodChange, loading 
                   <>
                     <div className="text-white font-medium text-sm mb-2">{d.date}</div>
                     <div className="space-y-1 text-xs">
-                      <div className="flex justify-between gap-4"><span className="text-orange-400">Received:</span><span className="text-white font-medium">{d.received}</span></div>
-                      <div className="flex justify-between gap-4"><span className="text-green-400">Spend:</span><span className="text-white">${d.dailySpend.toFixed(2)}</span></div>
+                      <div className="flex justify-between gap-4"><span className="text-orange-400">{t("purchasing.chart.tooltip.received")}</span><span className="text-white font-medium">{d.received}</span></div>
+                      <div className="flex justify-between gap-4"><span className="text-green-400">{t("purchasing.chart.tooltip.spend")}</span><span className="text-white">${d.dailySpend.toFixed(2)}</span></div>
                       <div className="border-t border-gray-700 my-1 pt-1">
-                        <div className="flex justify-between gap-4"><span className="text-gray-400">Total POs:</span><span className="text-white">{d.cumulativeReceived}</span></div>
-                        <div className="flex justify-between gap-4"><span className="text-gray-400">Total Spend:</span><span className="text-white">${d.cumulativeSpend.toFixed(2)}</span></div>
+                        <div className="flex justify-between gap-4"><span className="text-gray-400">{t("purchasing.chart.tooltip.totalPOs")}</span><span className="text-white">{d.cumulativeReceived}</span></div>
+                        <div className="flex justify-between gap-4"><span className="text-gray-400">{t("purchasing.chart.tooltip.totalSpend")}</span><span className="text-white">${d.cumulativeSpend.toFixed(2)}</span></div>
                       </div>
                     </div>
                   </>
@@ -211,7 +213,7 @@ export default function PurchasingChart({ data, period, onPeriodChange, loading 
           )}
         </div>
       ) : (
-        <div className="h-24 flex items-center justify-center text-gray-500 text-sm">No POs received for this period</div>
+        <div className="h-24 flex items-center justify-center text-gray-500 text-sm">{t("purchasing.chart.empty")}</div>
       )}
 
       {dataPoints.length > 0 && (

@@ -10,6 +10,8 @@ import CompleteOrderModal from "../../components/CompleteOrderModal";
 import QCInspectionModal from "../../components/QCInspectionModal";
 import Modal from "../../components/Modal";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
+import { useLocale } from "../../contexts/LocaleContext";
 
 /**
  * Production throughput over the selected period.
@@ -21,6 +23,8 @@ import { useApi } from "../../hooks/useApi";
  * @param {{data: Array, period: string, onPeriodChange: Function, loading: boolean}} props
  */
 function ProductionChart({ data, period, onPeriodChange, loading }) {
+  const { t } = useI18n();
+  const { locale } = useLocale();
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [chartWidth, setChartWidth] = useState(300);
@@ -57,10 +61,10 @@ function ProductionChart({ data, period, onPeriodChange, loading }) {
   };
 
   const periods = [
-    { key: "WTD", label: "Week" },
-    { key: "MTD", label: "Month" },
-    { key: "QTD", label: "Quarter" },
-    { key: "YTD", label: "Year" },
+    { key: "WTD", labelKey: "production.chart.week" },
+    { key: "MTD", labelKey: "production.chart.month" },
+    { key: "QTD", labelKey: "production.chart.quarter" },
+    { key: "YTD", labelKey: "production.chart.year" },
   ];
 
   const chartHeight = 100;
@@ -112,7 +116,12 @@ function ProductionChart({ data, period, onPeriodChange, loading }) {
     const d = cumulativeData[hoveredIndex];
     const localDate = parseLocalDate(d.date);
     return {
-      date: localDate ? localDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '',
+      date: localDate
+        ? localDate.toLocaleDateString(locale || "en-US", {
+            month: "short",
+            day: "numeric",
+          })
+        : "",
       completed: d.completed || 0,
       dailyUnits: d.units || 0,
       cumulativeCompleted: d.cumulativeCompleted,
@@ -132,23 +141,23 @@ function ProductionChart({ data, period, onPeriodChange, loading }) {
                 period === p.key ? "bg-[var(--ink)] text-[var(--paper)]" : "bg-[var(--paper-sunk)] text-[var(--ink-3)] hover:text-[var(--ink)]"
               }`}
             >
-              {p.label}
+              {t(p.labelKey)}
             </button>
           ))}
         </div>
         <div className="flex gap-4 text-right">
           <div>
             <p className="text-sm font-semibold text-[var(--ink)]">{data?.total_completed || 0}</p>
-            <p className="text-xs text-[var(--ink-4)]">orders</p>
+            <p className="text-xs text-[var(--ink-4)]">{t("production.chart.orders")}</p>
           </div>
           <div>
             <p className="text-sm font-semibold text-[var(--status-green)]">{data?.total_units || 0}</p>
-            <p className="text-xs text-[var(--ink-4)]">units</p>
+            <p className="text-xs text-[var(--ink-4)]">{t("production.chart.units")}</p>
           </div>
           {(data?.pipeline_in_progress > 0 || data?.pipeline_scheduled > 0) && (
             <div>
               <p className="text-sm font-semibold text-[var(--status-amber)]">{(data?.pipeline_in_progress || 0) + (data?.pipeline_scheduled || 0)}</p>
-              <p className="text-xs text-[var(--ink-4)]">in pipeline</p>
+              <p className="text-xs text-[var(--ink-4)]">{t("production.chart.inPipeline")}</p>
             </div>
           )}
         </div>
@@ -157,11 +166,11 @@ function ProductionChart({ data, period, onPeriodChange, loading }) {
       <div className="flex gap-4 mb-2 text-xs">
         <div className="flex items-center gap-1">
           <div className="w-2 h-3 bg-[var(--ink-4)] rounded-sm"></div>
-          <span className="text-[var(--ink-4)]">Daily Completed</span>
+          <span className="text-[var(--ink-4)]">{t("production.chart.dailyCompleted")}</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-0.5 bg-[var(--status-green)]"></div>
-          <span className="text-[var(--ink-3)]">Cumulative Units</span>
+          <span className="text-[var(--ink-3)]">{t("production.chart.cumulativeUnits")}</span>
         </div>
       </div>
 
@@ -200,11 +209,11 @@ function ProductionChart({ data, period, onPeriodChange, loading }) {
                   <>
                     <div className="text-[var(--ink)] font-medium text-sm mb-2">{d.date}</div>
                     <div className="space-y-1 text-xs">
-                      <div className="flex justify-between gap-4"><span className="text-[var(--ink-3)]">Completed:</span><span className="text-[var(--ink)] font-medium">{d.completed}</span></div>
-                      <div className="flex justify-between gap-4"><span className="text-[var(--status-green)]">Units:</span><span className="text-[var(--ink)]">{d.dailyUnits}</span></div>
+                      <div className="flex justify-between gap-4"><span className="text-[var(--ink-3)]">{t("production.chart.completed")}</span><span className="text-[var(--ink)] font-medium">{d.completed}</span></div>
+                      <div className="flex justify-between gap-4"><span className="text-[var(--status-green)]">{t("production.chart.unitsLabel")}</span><span className="text-[var(--ink)]">{d.dailyUnits}</span></div>
                       <div className="border-t border-[var(--rule-hair)] my-1 pt-1">
-                        <div className="flex justify-between gap-4"><span className="text-[var(--ink-3)]">Total Orders:</span><span className="text-[var(--ink)]">{d.cumulativeCompleted}</span></div>
-                        <div className="flex justify-between gap-4"><span className="text-[var(--ink-3)]">Total Units:</span><span className="text-[var(--ink)]">{d.cumulativeUnits}</span></div>
+                        <div className="flex justify-between gap-4"><span className="text-[var(--ink-3)]">{t("production.chart.totalOrders")}</span><span className="text-[var(--ink)]">{d.cumulativeCompleted}</span></div>
+                        <div className="flex justify-between gap-4"><span className="text-[var(--ink-3)]">{t("production.chart.totalUnits")}</span><span className="text-[var(--ink)]">{d.cumulativeUnits}</span></div>
                       </div>
                     </div>
                   </>
@@ -214,13 +223,27 @@ function ProductionChart({ data, period, onPeriodChange, loading }) {
           )}
         </div>
       ) : (
-        <div className="h-24 flex items-center justify-center text-[var(--ink-4)] text-sm">No production completions for this period</div>
+        <div className="h-24 flex items-center justify-center text-[var(--ink-4)] text-sm">
+          {t("production.chart.empty")}
+        </div>
       )}
 
       {dataPoints.length > 0 && (
         <div className="flex justify-between text-xs text-[var(--ink-4)] mt-2">
-          <span>{dataPoints[0]?.date ? parseLocalDate(dataPoints[0].date)?.toLocaleDateString() : ""}</span>
-          <span>{dataPoints[dataPoints.length - 1]?.date ? parseLocalDate(dataPoints[dataPoints.length - 1].date)?.toLocaleDateString() : ""}</span>
+          <span>
+            {dataPoints[0]?.date
+              ? parseLocalDate(dataPoints[0].date)?.toLocaleDateString(
+                  locale || "en-US",
+                )
+              : ""}
+          </span>
+          <span>
+            {dataPoints[dataPoints.length - 1]?.date
+              ? parseLocalDate(
+                  dataPoints[dataPoints.length - 1].date,
+                )?.toLocaleDateString(locale || "en-US")
+              : ""}
+          </span>
         </div>
       )}
     </div>
@@ -229,6 +252,7 @@ function ProductionChart({ data, period, onPeriodChange, loading }) {
 
 // Helper to render MTO/MTS badge showing linked SO or STOCK
 const SoLinkBadge = ({ order }) => {
+  const { t } = useI18n();
   if (order.sales_order_code) {
     return (
       <span className="text-xs px-1.5 py-0.5 bg-[var(--paper-sunk)] text-[var(--ink-2)] rounded">
@@ -238,7 +262,7 @@ const SoLinkBadge = ({ order }) => {
   }
   return (
     <span className="text-xs px-1.5 py-0.5 bg-[var(--paper-sunk)] text-[var(--ink-3)] rounded">
-      STOCK
+      {t("production.stock")}
     </span>
   );
 };
@@ -247,6 +271,7 @@ export default function AdminProduction() {
   const api = useApi();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { t } = useI18n();
   const [productionOrders, setProductionOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -376,7 +401,7 @@ export default function AdminProduction() {
   const handleCreateOrder = async (e) => {
     e.preventDefault();
     if (!createForm.product_id) {
-      setCreateError("Please select a product");
+      setCreateError(t("production.form.selectProduct"));
       return;
     }
 
@@ -430,13 +455,13 @@ export default function AdminProduction() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)] flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--ink)]">Production</h1>
+          <h1 className="text-2xl font-bold text-[var(--ink)]">{t("production.title")}</h1>
           <p className="text-[var(--ink-3)] mt-1">
-            Track print jobs and production orders
+            {t("production.subtitle")}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -451,7 +476,7 @@ export default function AdminProduction() {
                   : "bg-[var(--paper-sunk)] text-[var(--ink-3)] hover:text-[var(--ink)]"
               }`}
             >
-              Queue
+              {t("production.view.queue")}
             </button>
             <button
               type="button"
@@ -462,14 +487,14 @@ export default function AdminProduction() {
                   : "bg-[var(--paper-sunk)] text-[var(--ink-3)] hover:text-[var(--ink)]"
               }`}
             >
-              Scheduler
+              {t("production.view.scheduler")}
             </button>
           </div>
           <button
             onClick={() => { setShowCreateModal(true); setCreateError(null); }}
             className="px-4 py-2 bg-[var(--orange)] text-white rounded-lg hover:bg-[var(--orange-press)]"
           >
-            + Create Production Order
+            {t("production.create")}
           </button>
         </div>
       </div>
@@ -499,25 +524,25 @@ export default function AdminProduction() {
       {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
             <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)]">
-              <p className="text-[var(--ink-3)] text-sm">Draft</p>
+              <p className="text-[var(--ink-3)] text-sm">{t("production.stats.draft")}</p>
               <p className="text-2xl font-bold text-[var(--ink)]">
                 {groupedOrders.draft.length}
               </p>
             </div>
             <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)]">
-              <p className="text-[var(--ink-3)] text-sm">Released</p>
+              <p className="text-[var(--ink-3)] text-sm">{t("production.stats.released")}</p>
               <p className="text-2xl font-bold text-[var(--status-amber)]">
                 {groupedOrders.released.length}
               </p>
             </div>
             <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)]">
-              <p className="text-[var(--ink-3)] text-sm">In Progress</p>
+              <p className="text-[var(--ink-3)] text-sm">{t("production.stats.inProgress")}</p>
               <p className="text-2xl font-bold text-[var(--status-amber)]">
                 {groupedOrders.in_progress.length}
               </p>
             </div>
             <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)]">
-              <p className="text-[var(--ink-3)] text-sm">Completed Today</p>
+              <p className="text-[var(--ink-3)] text-sm">{t("production.stats.completedToday")}</p>
               <p className="text-2xl font-bold text-[var(--status-green)]">
                 {
                   groupedOrders.complete.filter((o) => {
@@ -531,7 +556,7 @@ export default function AdminProduction() {
               </p>
             </div>
             <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)]">
-              <p className="text-[var(--ink-3)] text-sm">Scrapped Today</p>
+              <p className="text-[var(--ink-3)] text-sm">{t("production.stats.scrappedToday")}</p>
               <p className="text-2xl font-bold text-[var(--status-red)]">
                 {
                   groupedOrders.scrapped.filter((o) => {
@@ -545,7 +570,7 @@ export default function AdminProduction() {
               </p>
             </div>
             <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)]">
-              <p className="text-[var(--ink-3)] text-sm">Total Active</p>
+              <p className="text-[var(--ink-3)] text-sm">{t("production.stats.totalActive")}</p>
               <p className="text-2xl font-bold text-[var(--ink)]">
                 {groupedOrders.released.length +
                   groupedOrders.in_progress.length}
@@ -704,13 +729,13 @@ export default function AdminProduction() {
       <Modal
         isOpen={showCreateModal}
         onClose={() => { setShowCreateModal(false); setCreateError(null); }}
-        title="Create Production Order"
+        title={t("production.createTitle")}
         className="w-full max-w-md"
         disableClose={creating}
         variant="workbench"
       >
         <div className="p-6">
-            <h2 className="text-xl font-bold text-[var(--ink)] mb-4">Create Production Order</h2>
+            <h2 className="text-xl font-bold text-[var(--ink)] mb-4">{t("production.createTitle")}</h2>
             <form onSubmit={handleCreateOrder} className="space-y-4">
               {/* In-modal error feedback (POST failure stays here so the modal remains open) */}
               {createError && (
@@ -721,7 +746,7 @@ export default function AdminProduction() {
               {/* Product Selection */}
               <div>
                 <label className="block text-sm text-[var(--ink-3)] mb-1">
-                  Product *
+                  {t("production.form.product")}
                 </label>
                 <select
                   value={createForm.product_id}
@@ -731,7 +756,7 @@ export default function AdminProduction() {
                   className="w-full bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg px-4 py-2 text-[var(--ink)]"
                   required
                 >
-                  <option value="">Select a product...</option>
+                  <option value="">{t("production.form.selectProductPlaceholder")}</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.sku} - {p.name}
@@ -743,7 +768,7 @@ export default function AdminProduction() {
               {/* Quantity */}
               <div>
                 <label className="block text-sm text-[var(--ink-3)] mb-1">
-                  Quantity *
+                  {t("production.form.quantity")}
                 </label>
                 <input
                   type="number"
@@ -763,7 +788,7 @@ export default function AdminProduction() {
               {/* Priority */}
               <div>
                 <label className="block text-sm text-[var(--ink-3)] mb-1">
-                  Priority
+                  {t("production.form.priority")}
                 </label>
                 <select
                   value={createForm.priority}
@@ -772,18 +797,18 @@ export default function AdminProduction() {
                   }
                   className="w-full bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg px-4 py-2 text-[var(--ink)]"
                 >
-                  <option value="1">1 - Urgent</option>
-                  <option value="2">2 - High</option>
-                  <option value="3">3 - Normal</option>
-                  <option value="4">4 - Low</option>
-                  <option value="5">5 - Lowest</option>
+                  <option value="1">{t("production.form.priorityUrgent")}</option>
+                  <option value="2">{t("production.form.priorityHigh")}</option>
+                  <option value="3">{t("production.form.priorityNormal")}</option>
+                  <option value="4">{t("production.form.priorityLow")}</option>
+                  <option value="5">{t("production.form.priorityLowest")}</option>
                 </select>
               </div>
 
               {/* Due Date */}
               <div>
                 <label className="block text-sm text-[var(--ink-3)] mb-1">
-                  Due Date
+                  {t("production.form.dueDate")}
                 </label>
                 <input
                   type="date"
@@ -800,7 +825,7 @@ export default function AdminProduction() {
               {/* Notes */}
               <div>
                 <label className="block text-sm text-[var(--ink-3)] mb-1">
-                  Notes
+                  {t("production.form.notes")}
                 </label>
                 <textarea
                   value={createForm.notes}
@@ -808,7 +833,7 @@ export default function AdminProduction() {
                     setCreateForm({ ...createForm, notes: e.target.value })
                   }
                   className="w-full bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg px-4 py-2 text-[var(--ink)] placeholder-[var(--ink-4)] h-20"
-                  placeholder="Optional notes..."
+                  placeholder={t("production.form.notesPlaceholder")}
                 />
               </div>
 
@@ -819,14 +844,16 @@ export default function AdminProduction() {
                   onClick={() => setShowCreateModal(false)}
                   className="flex-1 px-4 py-2 bg-[var(--paper-sunk)] border border-[var(--rule-hair)] text-[var(--ink-2)] rounded-lg hover:text-[var(--ink)]"
                 >
-                  Cancel
+                  {t("production.form.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
                   className="flex-1 px-4 py-2 bg-[var(--orange)] text-white rounded-lg hover:bg-[var(--orange-press)] disabled:opacity-50"
                 >
-                  {creating ? "Creating..." : "Create Order"}
+                  {creating
+                    ? t("production.form.creating")
+                    : t("production.form.createOrder")}
                 </button>
               </div>
             </form>

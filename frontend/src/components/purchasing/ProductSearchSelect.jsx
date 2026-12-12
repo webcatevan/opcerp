@@ -9,16 +9,19 @@
  */
 import { useState, useEffect, useRef, useMemo } from "react";
 import { API_URL } from "../../config/api";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ProductSearchSelect({
   value,
   onChange,
   products = [],
-  placeholder = "Search or select product...",
+  placeholder,
   disabled = false,
   className = "",
   onCreateNew = null, // Callback to open create new item modal, receives search text
 }) {
+  const { t } = useI18n();
+  const resolvedPlaceholder = placeholder ?? t("purchasing.productSearch.placeholder");
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -156,7 +159,7 @@ export default function ProductSearchSelect({
   };
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div ref={containerRef} className={`relative ${className}`} data-zh-skip>
       <div
         className={`flex items-center bg-gray-800 border border-gray-700 rounded-lg overflow-hidden ${
           disabled ? "opacity-50 cursor-not-allowed" : "cursor-text"
@@ -175,7 +178,7 @@ export default function ProductSearchSelect({
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={() => setIsOpen(true)}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           disabled={disabled}
           className="flex-1 bg-transparent px-3 py-2 text-white placeholder-gray-500 outline-none text-sm"
         />
@@ -219,12 +222,12 @@ export default function ProductSearchSelect({
                 {showOnlyLowStock ? (
                   <>
                     <span className="inline-block w-2 h-2 rounded-full bg-white mr-1" />
-                    Shortages Only ({lowStockCount})
+                    {t("purchasing.productSearch.shortagesOnly", { count: lowStockCount })}
                   </>
                 ) : (
                   <>
                     <span className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1" />
-                    Show Shortages ({lowStockCount})
+                    {t("purchasing.productSearch.showShortages", { count: lowStockCount })}
                   </>
                 )}
               </button>
@@ -237,7 +240,7 @@ export default function ProductSearchSelect({
             <div className="px-3 py-4 text-center text-gray-400 text-sm">
               {search ? (
                 <div>
-                  <p className="mb-2">No products found for "{search}"</p>
+                  <p className="mb-2">{t("purchasing.productSearch.noneFor", { search })}</p>
                   {onCreateNew && (
                     <button
                       type="button"
@@ -250,12 +253,12 @@ export default function ProductSearchSelect({
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                       </svg>
-                      Create New Item
+                      {t("purchasing.productSearch.createNew")}
                     </button>
                   )}
                 </div>
               ) : (
-                "No products available"
+                t("purchasing.productSearch.none")
               )}
             </div>
           ) : (
@@ -278,7 +281,7 @@ export default function ProductSearchSelect({
                     <div className="flex justify-between items-start">
                       <div className="flex items-start gap-2">
                         {lowStock && (
-                          <span className="flex-shrink-0 mt-0.5 w-2 h-2 rounded-full bg-red-500" title="Low Stock" />
+                          <span className="flex-shrink-0 mt-0.5 w-2 h-2 rounded-full bg-red-500" title={t("purchasing.productSearch.lowStock")} />
                         )}
                         <div>
                           <div className="text-white text-sm font-medium">
@@ -291,14 +294,14 @@ export default function ProductSearchSelect({
                       </div>
                       <div className="text-right flex-shrink-0">
                         <div className={`text-xs ${lowStock ? "text-red-400 font-medium" : "text-gray-400"}`}>
-                          Stock: {parseFloat(product.on_hand_qty || 0).toFixed(0)}
+                          {t("purchasing.productSearch.stock", { qty: parseFloat(product.on_hand_qty || 0).toFixed(0) })}
                           {/* Reorder point indicator for stocked items */}
                           {lowStock && product.shortage_source === "reorder_point" && product.reorder_point > 0 && (
                             <span> / {parseFloat(product.reorder_point).toFixed(0)}</span>
                           )}
                           {/* MRP shortage indicator */}
                           {lowStock && (product.shortage_source === "mrp" || product.shortage_source === "both") && (
-                            <span className="ml-1 text-yellow-400" title="MRP shortage from production demand">
+                            <span className="ml-1 text-yellow-400" title={t("purchasing.productSearch.mrpTitle")}>
                               (MRP{product.mrp_shortage ? `: -${parseFloat(product.mrp_shortage).toFixed(0)}` : ""})
                             </span>
                           )}
@@ -330,7 +333,7 @@ export default function ProductSearchSelect({
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                     </svg>
-                    <span className="text-sm font-medium">Create New Item</span>
+                    <span className="text-sm font-medium">{t("purchasing.productSearch.createNew")}</span>
                     <span className="text-xs text-gray-400">"{search}"</span>
                   </div>
                 </div>

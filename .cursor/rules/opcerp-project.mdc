@@ -1,13 +1,14 @@
 ---
-description: opcerp 项目总体规则（FilaOps fork 的分支流程、本地环境、迁移、中文化、BOM 与工艺路线同步）
+description: opcerp 项目总体规则（分支流程、本地环境、迁移、中文化、BOM 与工艺路线同步）
 alwaysApply: true
 ---
 
 # opcerp 项目总体规则
 
 ## 项目定位
-- opcerp 是 BLB3DPrinting/filaops 的二次开发 fork：`origin` = webcatevan/opcerp，`upstream` = BLB3DPrinting/filaops。
-- 通用约束沿用 `AGENT_POLICY.md`（技术栈、UOM 只走 `backend/app/core/uom_config.py`、文件大小限制、Core/PRO 边界）。其中 Windows 路径、PR 闭环、Aeonyx 会话流程针对上游仓库，本 fork 以本文件为准。
+- OPCERP：小微制造 ERP（原 FilaOps fork）。`origin` = webcatevan/opcerp，`upstream` = BLB3DPrinting/filaops。
+- Cursor 规则以 `.cursor/rules/` 为准：`agent-guardrails`、`code-quality`、本文件；`.claude/` 仅服务 Claude Code，不会自动注入 Cursor。
+- 上游长文政策见 `AGENT_POLICY.md`（技术栈、Core/PRO 边界等）。其中 Windows 路径、Status Board、Aeonyx 会话流程针对上游，本 fork 以本文件与 Cursor rules 为准。
 
 ## 分支与提交
 - 日常开发在 `custom` 分支。同步上游用 `git fetch upstream && git merge upstream/main`，不要 rebase。

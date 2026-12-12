@@ -1,5 +1,6 @@
 import MaterialWizardForm from "../item-wizard/MaterialWizardForm";
 import SubComponentWizardForm from "../item-wizard/SubComponentWizardForm";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * BomBuilderStep - Step 2 of the Item Wizard.
@@ -63,26 +64,28 @@ export default function BomBuilderStep({
   onStartSubComponent,
   onApplyRoutingTemplate,
 }) {
+  const { t } = useI18n();
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* BOM Components Section */}
       <div>
         <div className="flex justify-between items-center mb-3">
-          <label className="text-sm text-gray-400 font-medium">BOM Components</label>
+          <label className="text-sm text-gray-400 font-medium">{t("items.wizard.bomComponents")}</label>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => onShowMaterialWizard(true)}
               className="text-xs px-2 py-1 bg-pink-600/20 border border-pink-500/30 text-pink-400 rounded hover:bg-pink-600/30"
             >
-              + Add Filament
+              {t("items.wizard.addFilament")}
             </button>
             <button
               type="button"
               onClick={onStartSubComponent}
               className="text-xs px-2 py-1 bg-purple-600/20 border border-purple-500/30 text-purple-400 rounded hover:bg-purple-600/30"
             >
-              + Create Component
+              {t("items.wizard.createComponent")}
             </button>
           </div>
         </div>
@@ -122,18 +125,18 @@ export default function BomBuilderStep({
           }}
           className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
         >
-          <option value="">-- Select component or material to add --</option>
-          <optgroup label="Components & Supplies">
+          <option value="">{t("items.wizard.selectComponent")}</option>
+          <optgroup label={t("items.wizard.optgroupComponents")}>
             {components.filter(c => !c.is_material && !bomLines.find(bl => bl.component_id === c.id)).map(c => (
               <option key={c.id} value={c.id}>
                 {c.sku} - {c.name} (${parseFloat(c.standard_cost || c.average_cost || c.cost || 0).toFixed(2)}/{c.unit})
               </option>
             ))}
           </optgroup>
-          <optgroup label="Filament / Materials">
+          <optgroup label={t("items.wizard.optgroupMaterials")}>
             {components.filter(c => c.is_material && !bomLines.find(bl => bl.component_id === c.id)).map(c => (
               <option key={c.id} value={c.id}>
-                {c.name} {c.in_stock ? "" : "(Out of Stock)"} (${parseFloat(c.standard_cost || 0).toFixed(3)}/{c.unit})
+                {c.name} {c.in_stock ? "" : t("items.wizard.outOfStock")} (${parseFloat(c.standard_cost || 0).toFixed(3)}/{c.unit})
               </option>
             ))}
           </optgroup>
@@ -149,13 +152,13 @@ export default function BomBuilderStep({
                 <div className="flex items-center gap-2">
                   <span className="text-white font-medium">{line.component_name}</span>
                   {line.is_material && (
-                    <span className="text-xs bg-purple-600/30 text-purple-300 px-1.5 py-0.5 rounded">Filament</span>
+                    <span className="text-xs bg-purple-600/30 text-purple-300 px-1.5 py-0.5 rounded">{t("items.wizard.filamentBadge")}</span>
                   )}
                 </div>
                 <div className="text-gray-500 text-xs font-mono">{line.component_sku}</div>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-gray-400 text-sm">Qty:</label>
+                <label className="text-gray-400 text-sm">{t("items.wizard.qty")}</label>
                 <input
                   type="number"
                   min="0.001"
@@ -184,7 +187,7 @@ export default function BomBuilderStep({
             </div>
           ))}
           <div className="p-3 flex justify-between items-center bg-gray-800/80">
-            <span className="text-white font-medium">Material Cost</span>
+            <span className="text-white font-medium">{t("items.wizard.materialCost")}</span>
             <span className="text-green-400 font-bold">${calculatedCost.toFixed(2)}</span>
           </div>
         </div>
@@ -192,14 +195,14 @@ export default function BomBuilderStep({
 
       {bomLines.length === 0 && (
         <div className="text-center py-8 text-gray-500 border border-dashed border-gray-700 rounded-lg">
-          No components added yet. Select from the dropdown above or create new ones.
+          {t("items.wizard.bomEmpty")}
         </div>
       )}
 
       {/* Routing Templates */}
       {routingTemplates.length > 0 && (
         <div className="border-t border-gray-700 pt-4">
-          <label className="text-sm text-gray-400 font-medium mb-2 block">Routing Template (optional)</label>
+          <label className="text-sm text-gray-400 font-medium mb-2 block">{t("items.wizard.routingTemplate")}</label>
           <select
             value={selectedTemplate?.id || ""}
             onChange={(e) => {
@@ -208,14 +211,17 @@ export default function BomBuilderStep({
             }}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
           >
-            <option value="">-- No routing --</option>
-            {routingTemplates.map(t => (
-              <option key={t.id} value={t.id}>{t.name || t.code}</option>
+            <option value="">{t("items.wizard.noRouting")}</option>
+            {routingTemplates.map(rt => (
+              <option key={rt.id} value={rt.id}>{rt.name || rt.code}</option>
             ))}
           </select>
           {routingOperations.length > 0 && (
             <div className="mt-2 text-sm text-gray-400">
-              {routingOperations.length} operations, est. labor: ${laborCost.toFixed(2)}
+              {t("items.wizard.opsLabor", {
+                count: routingOperations.length,
+                cost: laborCost.toFixed(2),
+              })}
             </div>
           )}
         </div>

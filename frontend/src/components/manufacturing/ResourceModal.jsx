@@ -4,8 +4,10 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api";
 import { RESOURCE_STATUSES } from "./constants";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ResourceModal({ resource, workCenter, onClose, onSave }) {
+  const { t } = useI18n();
   const [form, setForm] = useState({
     code: resource?.code || "",
     name: resource?.name || "",
@@ -110,14 +112,19 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div
+      className="fixed inset-0 bg-black/70 flex items-center justify-center z-50"
+      data-zh-skip
+    >
       <div className="bg-gray-900 rounded-lg border border-gray-700 w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-6 border-b border-gray-800">
           <h2 className="text-xl font-bold text-white">
-            {resource ? "Edit Resource" : "New Resource"}
+            {resource
+              ? t("manufacturing.resModal.titleEdit")
+              : t("manufacturing.resModal.titleNew")}
           </h2>
           <p className="text-sm text-gray-400 mt-1">
-            Adding to: {workCenter?.name}
+            {t("manufacturing.resModal.addingTo", { name: workCenter?.name })}
           </p>
         </div>
 
@@ -128,7 +135,7 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
             availablePrinters.length > 0 && (
               <div className="pb-4 border-b border-gray-800">
                 <label className="block text-sm text-gray-400 mb-1">
-                  Quick Add from Assigned Printer
+                  {t("manufacturing.resModal.quickAdd")}
                 </label>
                 <select
                   onChange={(e) => handlePrinterSelect(e.target.value)}
@@ -136,17 +143,17 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
                   defaultValue=""
                 >
                   <option value="">
-                    -- Select a printer or enter manually --
+                    {t("manufacturing.resModal.selectPrinter")}
                   </option>
                   {availablePrinters.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.code} - {p.name} ({p.model || "Unknown model"})
+                      {p.code} - {p.name} (
+                      {p.model || t("manufacturing.resModal.unknownModel")})
                     </option>
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Select a printer to auto-fill the form, or leave blank for
-                  manual entry
+                  {t("manufacturing.resModal.quickAddHint")}
                 </p>
               </div>
             )}
@@ -157,8 +164,7 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
             availablePrinters.length === 0 &&
             !loadingPrinters && (
               <div className="p-3 bg-green-900/30 border border-green-700 rounded text-green-400 text-sm">
-                ✓ All assigned printers have been added as resources. Enter
-                details manually below if needed.
+                {t("manufacturing.resModal.allAdded")}
               </div>
             )}
 
@@ -167,14 +173,15 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
             printers.length === 0 &&
             !loadingPrinters && (
               <div className="p-3 bg-yellow-900/30 border border-yellow-700 rounded text-yellow-400 text-sm">
-                No printers assigned to this work center. Assign printers from
-                the Printers page first, or enter details manually below.
+                {t("manufacturing.resModal.noPrinters")}
               </div>
             )}
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Code *</label>
+              <label className="block text-sm text-gray-400 mb-1">
+                {t("manufacturing.resModal.code")}
+              </label>
               <input
                 type="text"
                 value={form.code}
@@ -187,7 +194,9 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Status</label>
+              <label className="block text-sm text-gray-400 mb-1">
+                {t("manufacturing.resModal.status")}
+              </label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -195,7 +204,7 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
               >
                 {RESOURCE_STATUSES.map((s) => (
                   <option key={s.value} value={s.value}>
-                    {s.label}
+                    {t(s.labelKey)}
                   </option>
                 ))}
               </select>
@@ -203,7 +212,9 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
           </div>
 
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Name *</label>
+            <label className="block text-sm text-gray-400 mb-1">
+              {t("manufacturing.resModal.name")}
+            </label>
             <input
               type="text"
               value={form.name}
@@ -217,7 +228,7 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Machine Type
+                {t("manufacturing.resModal.machineType")}
               </label>
               <input
                 type="text"
@@ -231,7 +242,7 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Serial Number
+                {t("manufacturing.resModal.serial")}
               </label>
               <input
                 type="text"
@@ -246,12 +257,12 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
 
           <div className="border-t border-gray-800 pt-4">
             <h3 className="text-sm font-medium text-purple-400 mb-3">
-              Bambu Integration
+              {t("manufacturing.resModal.bambuSection")}
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Device ID
+                  {t("manufacturing.resModal.deviceId")}
                 </label>
                 <input
                   type="text"
@@ -260,12 +271,12 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
                     setForm({ ...form, bambu_device_id: e.target.value })
                   }
                   className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
-                  placeholder="From Bambu Studio"
+                  placeholder={t("manufacturing.resModal.deviceIdPlaceholder")}
                 />
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  IP Address
+                  {t("manufacturing.resModal.ip")}
                 </label>
                 <input
                   type="text"
@@ -283,7 +294,7 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
           <div className="flex items-center gap-4">
             <div className="flex-1">
               <label className="block text-sm text-gray-400 mb-1">
-                Capacity Hours/Day
+                {t("manufacturing.resModal.capacityHours")}
               </label>
               <input
                 type="number"
@@ -293,7 +304,7 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
                   setForm({ ...form, capacity_hours_per_day: e.target.value })
                 }
                 className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
-                placeholder="Inherit from work center"
+                placeholder={t("manufacturing.resModal.capacityPlaceholder")}
               />
             </div>
             <label className="flex items-center gap-2 text-sm text-gray-300 pt-6">
@@ -305,7 +316,7 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
                 }
                 className="rounded bg-gray-800 border-gray-700"
               />
-              Active
+              {t("manufacturing.resModal.active")}
             </label>
           </div>
 
@@ -315,13 +326,15 @@ export default function ResourceModal({ resource, workCenter, onClose, onSave })
               onClick={onClose}
               className="px-4 py-2 text-gray-400 hover:text-white"
             >
-              Cancel
+              {t("manufacturing.resModal.cancel")}
             </button>
             <button
               type="submit"
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
             >
-              {resource ? "Save Changes" : "Add Resource"}
+              {resource
+                ? t("manufacturing.resModal.save")
+                : t("manufacturing.resModal.add")}
             </button>
           </div>
         </form>

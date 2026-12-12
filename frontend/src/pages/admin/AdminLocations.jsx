@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useToast } from "../../components/Toast";
 import { useCRUD } from "../../hooks/useCRUD";
+import { useI18n } from "../../hooks/useI18n";
 import { Badge, Button, Input, Select } from "../../components/ui";
 import {
   Table,
@@ -12,27 +13,17 @@ import {
   TableEmpty,
 } from "../../components/ui";
 
-const TYPE_OPTIONS = [
-  { value: "warehouse", label: "Warehouse", badge: "info" },
-  { value: "shelf", label: "Shelf", badge: "success" },
-  { value: "bin", label: "Bin", badge: "warning" },
-  { value: "staging", label: "Staging Area", badge: "purple" },
-  { value: "quality", label: "Quality/QC", badge: "warning" },
+const TYPE_VALUES = [
+  { value: "warehouse", badge: "info", key: "locations.type.warehouse" },
+  { value: "shelf", badge: "success", key: "locations.type.shelf" },
+  { value: "bin", badge: "warning", key: "locations.type.bin" },
+  { value: "staging", badge: "purple", key: "locations.type.staging" },
+  { value: "quality", badge: "warning", key: "locations.type.quality" },
 ];
 
-const TYPE_SELECT_OPTIONS = TYPE_OPTIONS.map(({ value, label }) => ({
-  value,
-  label,
-}));
-
 function getTypeBadgeVariant(type) {
-  const found = TYPE_OPTIONS.find((t) => t.value === type);
+  const found = TYPE_VALUES.find((t) => t.value === type);
   return found ? found.badge : "neutral";
-}
-
-function getTypeLabel(type) {
-  const found = TYPE_OPTIONS.find((t) => t.value === type);
-  return found ? found.label : type;
 }
 
 const PlusIcon = () => (
@@ -76,6 +67,7 @@ const RefreshIcon = () => (
 
 export default function AdminLocations() {
   const toast = useToast();
+  const { t } = useI18n();
   const [showModal, setShowModal] = useState(false);
   const [editingLocation, setEditingLocation] = useState(null);
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -97,10 +89,10 @@ export default function AdminLocations() {
     try {
       if (editingLocation) {
         await update(editingLocation.id, locationData);
-        toast.success("Location updated");
+        toast.success(t("locations.toast.updated"));
       } else {
         await create(locationData);
-        toast.success("Location created");
+        toast.success(t("locations.toast.created"));
       }
       setShowModal(false);
       setEditingLocation(null);
@@ -112,14 +104,14 @@ export default function AdminLocations() {
 
   const handleDelete = async (location) => {
     if (location.code === "MAIN") {
-      toast.error("Cannot delete the main warehouse");
+      toast.error(t("locations.toast.cannotDeleteMain"));
       return;
     }
-    if (!confirm(`Deactivate location "${location.name}"?`)) return;
+    if (!confirm(t("locations.confirm.deactivate", { name: location.name }))) return;
 
     try {
       await remove(location.id);
-      toast.success("Location deactivated");
+      toast.success(t("locations.toast.deactivated"));
       refetch();
     } catch (err) {
       toast.error(err.message);
@@ -129,11 +121,16 @@ export default function AdminLocations() {
   const handleReactivate = async (location) => {
     try {
       await update(location.id, { active: true });
-      toast.success("Location reactivated");
+      toast.success(t("locations.toast.reactivated"));
       refetch();
     } catch (err) {
       toast.error(err.message);
     }
+  };
+
+  const getTypeLabel = (type) => {
+    const found = TYPE_VALUES.find((t) => t.value === type);
+    return found ? t(found.key) : type;
   };
 
   if (loading) {
@@ -153,13 +150,13 @@ export default function AdminLocations() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Inventory Locations</h1>
+          <h1 className="text-2xl font-bold text-white">{t("locations.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Manage warehouses, shelves, and storage locations
+            {t("locations.subtitle")}
           </p>
         </div>
         <Button
@@ -170,7 +167,7 @@ export default function AdminLocations() {
             setShowModal(true);
           }}
         >
-          Add Location
+          {t("locations.add")}
         </Button>
       </div>
 
@@ -187,7 +184,7 @@ export default function AdminLocations() {
             }}
             className="rounded bg-gray-800 border-gray-700 text-blue-500 focus:ring-blue-500"
           />
-          Show inactive locations
+          {t("locations.showInactive")}
         </label>
       </div>
 
@@ -196,18 +193,18 @@ export default function AdminLocations() {
       <Table className="min-w-[640px]">
         <TableHeader>
           <TableRow>
-            <TableHead>Code</TableHead>
-            <TableHead>Name</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Parent</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead>{t("locations.col.code")}</TableHead>
+            <TableHead>{t("locations.col.name")}</TableHead>
+            <TableHead>{t("locations.col.type")}</TableHead>
+            <TableHead>{t("locations.col.parent")}</TableHead>
+            <TableHead>{t("locations.col.status")}</TableHead>
+            <TableHead className="text-right">{t("locations.col.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {locations.length === 0 ? (
             <TableEmpty colSpan={6}>
-              No locations found. Click &quot;Add Location&quot; to create one.
+              {t("locations.empty")}
             </TableEmpty>
           ) : (
             locations.map((location) => {
@@ -229,7 +226,9 @@ export default function AdminLocations() {
                   </TableCell>
                   <TableCell>
                     <Badge variant={location.active ? "success" : "neutral"}>
-                      {location.active ? "Active" : "Inactive"}
+                      {location.active
+                        ? t("locations.status.active")
+                        : t("locations.status.inactive")}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
@@ -240,7 +239,7 @@ export default function AdminLocations() {
                           setShowModal(true);
                         }}
                         className="text-gray-400 hover:text-white p-1"
-                        title="Edit"
+                        title={t("locations.action.edit")}
                       >
                         <EditIcon />
                       </button>
@@ -248,7 +247,7 @@ export default function AdminLocations() {
                         <button
                           onClick={() => handleDelete(location)}
                           className="text-gray-400 hover:text-red-400 p-1"
-                          title="Deactivate"
+                          title={t("locations.action.deactivate")}
                           disabled={location.code === "MAIN"}
                         >
                           <TrashIcon />
@@ -257,7 +256,7 @@ export default function AdminLocations() {
                         <button
                           onClick={() => handleReactivate(location)}
                           className="text-gray-400 hover:text-green-400 p-1"
-                          title="Reactivate"
+                          title={t("locations.action.reactivate")}
                         >
                           <RefreshIcon />
                         </button>
@@ -289,12 +288,18 @@ export default function AdminLocations() {
 }
 
 function LocationModal({ location, locations, onSave, onClose }) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     code: location?.code || "",
     name: location?.name || "",
     type: location?.type || "warehouse",
     parent_id: location?.parent_id || null,
   });
+
+  const typeOptions = TYPE_VALUES.map(({ value, key }) => ({
+    value,
+    label: t(key),
+  }));
 
   const parentOptions = locations
     .filter((l) => l.id !== location?.id)
@@ -309,44 +314,44 @@ function LocationModal({ location, locations, onSave, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" data-zh-skip>
       <div className="bg-gray-900 rounded-lg border border-gray-800 w-full max-w-md mx-4 p-6">
         <h2 className="text-xl font-bold text-white mb-4">
-          {location ? "Edit Location" : "Add Location"}
+          {location ? t("locations.modal.editTitle") : t("locations.modal.addTitle")}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Code *"
+            label={t("locations.modal.code")}
             type="text"
             value={formData.code}
             onChange={(e) =>
               setFormData({ ...formData, code: e.target.value.toUpperCase() })
             }
-            placeholder="e.g., SHELF-A"
+            placeholder={t("locations.modal.codePlaceholder")}
             required
           />
           <Input
-            label="Name *"
+            label={t("locations.modal.name")}
             type="text"
             value={formData.name}
             onChange={(e) =>
               setFormData({ ...formData, name: e.target.value })
             }
-            placeholder="e.g., Shelf A - Filament Storage"
+            placeholder={t("locations.modal.namePlaceholder")}
             required
           />
           <Select
-            label="Type"
-            options={TYPE_SELECT_OPTIONS}
+            label={t("locations.modal.type")}
+            options={typeOptions}
             value={formData.type}
             onChange={(e) =>
               setFormData({ ...formData, type: e.target.value })
             }
           />
           <Select
-            label="Parent Location"
+            label={t("locations.modal.parent")}
             options={parentOptions}
-            placeholder="None (Top Level)"
+            placeholder={t("locations.modal.parentNone")}
             value={formData.parent_id ? String(formData.parent_id) : ""}
             onChange={(e) =>
               setFormData({
@@ -357,10 +362,10 @@ function LocationModal({ location, locations, onSave, onClose }) {
           />
           <div className="flex justify-end gap-3 pt-4">
             <Button variant="ghost" onClick={onClose}>
-              Cancel
+              {t("locations.modal.cancel")}
             </Button>
             <Button variant="primary" type="submit">
-              {location ? "Save Changes" : "Create Location"}
+              {location ? t("locations.modal.save") : t("locations.modal.create")}
             </Button>
           </div>
         </form>

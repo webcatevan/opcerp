@@ -24,16 +24,7 @@ import {
 } from 'lucide-react';
 import api from '../../api/axios';
 import { useLocale } from '../../contexts/LocaleContext';
-
-// Document type options with icons
-const DOCUMENT_TYPES = [
-  { value: 'invoice', label: 'Invoice', icon: '📄' },
-  { value: 'packing_slip', label: 'Packing Slip', icon: '📦' },
-  { value: 'receipt', label: 'Receipt', icon: '🧾' },
-  { value: 'quote', label: 'Quote', icon: '📋' },
-  { value: 'shipping_label', label: 'Shipping Label', icon: '🏷️' },
-  { value: 'other', label: 'Other', icon: '📎' },
-];
+import { useI18n } from '../../hooks/useI18n';
 
 // File type icons
 const getFileIcon = (mimeType) => {
@@ -43,8 +34,8 @@ const getFileIcon = (mimeType) => {
 };
 
 // Format file size
-const formatFileSize = (bytes) => {
-  if (!bytes) return 'Unknown size';
+const formatFileSize = (bytes, unknownLabel = 'Unknown size') => {
+  if (!bytes) return unknownLabel;
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -61,7 +52,16 @@ const formatDate = (dateString, locale = "zh-CN") => {
 };
 
 export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
+  const { t } = useI18n();
   const { locale } = useLocale();
+  const DOCUMENT_TYPES = [
+    { value: 'invoice', label: t('purchasing.docs.type.invoice'), icon: '📄' },
+    { value: 'packing_slip', label: t('purchasing.docs.type.packingSlip'), icon: '📦' },
+    { value: 'receipt', label: t('purchasing.docs.type.receipt'), icon: '🧾' },
+    { value: 'quote', label: t('purchasing.docs.type.quote'), icon: '📋' },
+    { value: 'shipping_label', label: t('purchasing.docs.type.shippingLabel'), icon: '🏷️' },
+    { value: 'other', label: t('purchasing.docs.type.other'), icon: '📎' },
+  ];
   const [documents, setDocuments] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -84,7 +84,7 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
       onDocumentsChange?.(response.data || []);
     } catch (err) {
       console.error('Failed to load documents:', err);
-      setError('Failed to load documents');
+      setError(t('purchasing.docs.loadFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -127,7 +127,7 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
         return {
           success: false,
           fileName: file.name,
-          error: err.response?.data?.detail || 'Upload failed',
+          error: err.response?.data?.detail || t('purchasing.docs.uploadFailed'),
         };
       }
     });
@@ -141,14 +141,14 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
       // Handle results
       const failures = results.filter((r) => !r.success);
       if (failures.length > 0) {
-        setError(`Failed to upload: ${failures.map((f) => f.fileName).join(', ')}`);
+        setError(t('purchasing.docs.uploadFailedFiles', { files: failures.map((f) => f.fileName).join(', ') }));
       }
 
       // Reload documents
       await loadDocuments();
     } catch (err) {
       console.error("Failed to upload documents:", err);
-      setError("Failed to upload one or more documents");
+      setError(t('purchasing.docs.uploadFailedGeneric'));
     } finally {
       setUploadProgress({});
       setIsUploading(false);
@@ -186,14 +186,14 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
 
   // Handle delete
   const handleDelete = async (docId) => {
-    if (!confirm('Delete this document?')) return;
+    if (!confirm(t('purchasing.docs.confirmDelete'))) return;
 
     try {
       await api.delete(`/purchase-orders/${poId}/documents/${docId}`);
       await loadDocuments();
     } catch (err) {
       console.error('Failed to delete document:', err);
-      setError('Failed to delete document');
+      setError(t('purchasing.docs.deleteFailed'));
     }
   };
 
@@ -213,12 +213,12 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
   };
 
   return (
-    <div className="bg-gray-800 rounded-lg border border-gray-700">
+    <div className="bg-gray-800 rounded-lg border border-gray-700" data-zh-skip>
       {/* Header */}
       <div className="px-4 py-3 border-b border-gray-700 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-lg">📎</span>
-          <h3 className="font-medium text-white">Documents</h3>
+          <h3 className="font-medium text-white">{t("purchasing.docs.title")}</h3>
           {documents.length > 0 && (
             <span className="text-xs bg-gray-700 px-2 py-0.5 rounded-full text-gray-300">
               {documents.length}
@@ -250,7 +250,7 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
             ) : (
               <Plus className="w-4 h-4" />
             )}
-            Upload
+            {t("purchasing.docs.upload")}
           </button>
 
           <input
@@ -312,14 +312,14 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
         {isLoading ? (
           <div className="flex items-center justify-center py-8 text-gray-400">
             <Loader2 className="w-6 h-6 animate-spin mr-2" />
-            Loading documents...
+            {t("purchasing.docs.loading")}
           </div>
         ) : documents.length === 0 ? (
           <div className="text-center py-8 text-gray-500">
             <Upload className="w-10 h-10 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No documents attached</p>
+            <p className="text-sm">{t("purchasing.docs.empty")}</p>
             <p className="text-xs mt-1">
-              Drag & drop files here or click Upload
+              {t("purchasing.docs.emptyHint")}
             </p>
           </div>
         ) : (
@@ -347,7 +347,7 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
                       {doc.original_file_name || doc.file_name}
                     </p>
                     <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <span>{formatFileSize(doc.file_size)}</span>
+                      <span>{formatFileSize(doc.file_size, t("purchasing.docs.unknownSize"))}</span>
                       <span>•</span>
                       <span>{formatDate(doc.uploaded_at, locale || "zh-CN")}</span>
                     </div>
@@ -359,7 +359,7 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
                     <button
                       onClick={() => handleDownload(doc)}
                       className="p-1.5 hover:bg-gray-700 rounded text-gray-400 hover:text-green-400"
-                      title="Download"
+                      title={t("purchasing.docs.download")}
                     >
                       <Download className="w-4 h-4" />
                     </button>
@@ -368,7 +368,7 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
                     <button
                       onClick={() => handleDelete(doc.id)}
                       className="p-1.5 hover:bg-gray-700 rounded text-gray-400 hover:text-red-400"
-                      title="Delete"
+                      title={t("purchasing.docs.delete")}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -384,7 +384,7 @@ export default function DocumentUploadPanel({ poId, onDocumentsChange }) {
           <div className="absolute inset-0 flex items-center justify-center bg-gray-900/80 rounded-lg z-10">
             <div className="text-center">
               <Upload className="w-12 h-12 mx-auto mb-2 text-blue-400" />
-              <p className="text-blue-400 font-medium">Drop files here</p>
+              <p className="text-blue-400 font-medium">{t("purchasing.docs.drop")}</p>
             </div>
           </div>
         )}

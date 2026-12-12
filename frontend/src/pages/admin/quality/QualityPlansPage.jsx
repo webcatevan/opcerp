@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "../../../hooks/useApi";
 import { useToast } from "../../../components/Toast";
+import { useI18n } from "../../../hooks/useI18n";
 import Modal from "../../../components/Modal";
 import QualityPlanEditor from "../../../components/QualityPlanEditor";
 
@@ -15,6 +16,7 @@ import QualityPlanEditor from "../../../components/QualityPlanEditor";
 export default function QualityPlansPage() {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
 
   const [plans, setPlans] = useState([]);
   const [productLabels, setProductLabels] = useState({});
@@ -68,11 +70,11 @@ export default function QualityPlansPage() {
       }
     } catch (err) {
       if (myId !== reqIdRef.current) return;
-      setError(err?.message || "Failed to load quality plans.");
+      setError(err?.message || t("quality.plans.loadFailed"));
     } finally {
       if (myId === reqIdRef.current) setLoading(false);
     }
-  }, [api, includeInactive]);
+  }, [api, includeInactive, t]);
 
   useEffect(() => {
     fetchPlans();
@@ -98,11 +100,11 @@ export default function QualityPlansPage() {
     setDeactivating(true);
     try {
       await api.del(`/api/v1/quality-plans/${confirmPlan.id}`);
-      toast.success("Quality plan deactivated");
+      toast.success(t("quality.plans.toast.deactivated"));
       setConfirmPlan(null);
       fetchPlans();
     } catch (err) {
-      toast.error(err?.message || "Failed to deactivate plan");
+      toast.error(err?.message || t("quality.plans.toast.deactivateFailed"));
     } finally {
       setDeactivating(false);
     }
@@ -110,20 +112,20 @@ export default function QualityPlansPage() {
 
   const scopeLabel = (p) =>
     p.is_template
-      ? "Template"
-      : productLabels[p.product_id] || `Product #${p.product_id}`;
+      ? t("quality.plans.scope.template")
+      : productLabels[p.product_id] ||
+        t("quality.plans.scope.product", { id: p.product_id });
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-            Quality Plans
+            {t("quality.plans.title")}
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Define the characteristics inspected for a product or as a reusable
-            template.
+            {t("quality.plans.subtitle")}
           </p>
         </div>
         <button
@@ -131,21 +133,22 @@ export default function QualityPlansPage() {
           onClick={() => setEditing({})}
           className="px-4 py-2 rounded-md text-sm font-medium bg-cyan-600 text-white hover:bg-cyan-500"
         >
-          + New plan
+          {t("quality.plans.new")}
         </button>
       </div>
 
       {/* Mode banner — plans only drive inspection in "full" mode */}
       {policy && !policy.plan_driven && (
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-amber-300 text-sm">
-          Quality mode is{" "}
-          <span className="font-semibold">{policy.mode}</span>. Plans drive the
-          inspection form only in <span className="font-semibold">Full</span>{" "}
-          mode — you can author them now and switch on{" "}
+          {t("quality.plans.modeBannerBefore")}{" "}
+          <span className="font-semibold">{policy.mode}</span>
+          {t("quality.plans.modeBannerMid")}{" "}
+          <span className="font-semibold">{t("quality.plans.modeBannerFull")}</span>{" "}
+          {t("quality.plans.modeBannerAfter")}{" "}
           <Link to="/admin/settings" className="underline">
-            System Settings
+            {t("quality.plans.systemSettings")}
           </Link>{" "}
-          when ready.
+          {t("quality.plans.modeBannerEnd")}
         </div>
       )}
 
@@ -158,10 +161,12 @@ export default function QualityPlansPage() {
             onChange={(e) => setIncludeInactive(e.target.checked)}
             className="rounded border-[var(--border-subtle)]"
           />
-          Show inactive
+          {t("quality.plans.showInactive")}
         </label>
         <span className="text-xs text-[var(--text-muted)]">
-          {plans.length} plan{plans.length === 1 ? "" : "s"}
+          {plans.length === 1
+            ? t("quality.plans.count", { count: plans.length })
+            : t("quality.plans.countPlural", { count: plans.length })}
         </span>
       </div>
 
@@ -178,11 +183,11 @@ export default function QualityPlansPage() {
       <div className="bg-[var(--bg-card)] rounded-lg border border-[var(--border-subtle)] overflow-hidden">
         {loading ? (
           <div className="p-8 text-center text-[var(--text-muted)] text-sm">
-            Loading…
+            {t("quality.plans.loading")}
           </div>
         ) : plans.length === 0 ? (
           <div className="p-8 text-center text-[var(--text-muted)] text-sm">
-            No quality plans yet. Create one to start inspecting against a spec.
+            {t("quality.plans.empty")}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -190,22 +195,22 @@ export default function QualityPlansPage() {
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] text-left">
                   <th className="px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Code
+                    {t("quality.plans.col.code")}
                   </th>
                   <th className="px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Name
+                    {t("quality.plans.col.name")}
                   </th>
                   <th className="px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Scope
+                    {t("quality.plans.col.scope")}
                   </th>
                   <th className="px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Rev
+                    {t("quality.plans.col.rev")}
                   </th>
                   <th className="px-4 py-2 text-[var(--text-muted)] font-medium text-right">
-                    Characteristics
+                    {t("quality.plans.col.characteristics")}
                   </th>
                   <th className="px-4 py-2 text-[var(--text-muted)] font-medium">
-                    Status
+                    {t("quality.plans.col.status")}
                   </th>
                   <th className="px-4 py-2" />
                 </tr>
@@ -222,7 +227,7 @@ export default function QualityPlansPage() {
                     <td className="px-4 py-2">
                       {p.is_template ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                          Template
+                          {t("quality.plans.scope.template")}
                         </span>
                       ) : (
                         <span className="text-[var(--text-secondary)]">
@@ -231,7 +236,10 @@ export default function QualityPlansPage() {
                       )}
                     </td>
                     <td className="px-4 py-2 text-[var(--text-secondary)]">
-                      v{p.version} · {p.revision}
+                      {t("quality.plans.versionRev", {
+                        version: p.version,
+                        revision: p.revision,
+                      })}
                     </td>
                     <td className="px-4 py-2 text-right text-[var(--text-secondary)]">
                       {p.characteristics?.length ?? 0}
@@ -239,11 +247,11 @@ export default function QualityPlansPage() {
                     <td className="px-4 py-2">
                       {p.is_active ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-500/20 text-green-400 border border-green-500/30">
-                          Active
+                          {t("quality.plans.status.active")}
                         </span>
                       ) : (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30">
-                          Inactive
+                          {t("quality.plans.status.inactive")}
                         </span>
                       )}
                     </td>
@@ -253,7 +261,7 @@ export default function QualityPlansPage() {
                         onClick={() => setEditing(p)}
                         className="text-xs px-2 py-1 rounded-md text-cyan-400 hover:bg-[var(--bg-secondary)]"
                       >
-                        Edit
+                        {t("quality.plans.action.edit")}
                       </button>
                       {p.is_active && (
                         <button
@@ -261,7 +269,7 @@ export default function QualityPlansPage() {
                           onClick={() => setConfirmPlan(p)}
                           className="text-xs px-2 py-1 rounded-md text-[var(--text-muted)] hover:text-red-400"
                         >
-                          Deactivate
+                          {t("quality.plans.action.deactivate")}
                         </button>
                       )}
                     </td>
@@ -289,17 +297,18 @@ export default function QualityPlansPage() {
           isOpen
           onClose={() => !deactivating && setConfirmPlan(null)}
           disableClose={deactivating}
-          title="Deactivate quality plan"
+          title={t("quality.plans.confirm.title")}
           className="w-full max-w-md"
         >
-          <div className="p-6 space-y-4">
+          <div className="p-6 space-y-4" data-zh-skip>
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-              Deactivate plan?
+              {t("quality.plans.confirm.heading")}
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">
-              <span className="font-mono">{confirmPlan.code}</span> —{" "}
-              {confirmPlan.name} will be hidden from active lists. You can
-              reactivate it later by editing it.
+              {t("quality.plans.confirm.body", {
+                code: confirmPlan.code,
+                name: confirmPlan.name,
+              })}
             </p>
             <div className="flex items-center justify-end gap-3">
               <button
@@ -308,7 +317,7 @@ export default function QualityPlansPage() {
                 disabled={deactivating}
                 className="px-4 py-2 rounded-md text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] disabled:opacity-50"
               >
-                Cancel
+                {t("quality.plans.confirm.cancel")}
               </button>
               <button
                 type="button"
@@ -316,7 +325,9 @@ export default function QualityPlansPage() {
                 disabled={deactivating}
                 className="px-4 py-2 rounded-md text-sm font-medium bg-red-600 text-white hover:bg-red-500 disabled:opacity-50"
               >
-                {deactivating ? "Deactivating…" : "Deactivate"}
+                {deactivating
+                  ? t("quality.plans.confirm.deactivating")
+                  : t("quality.plans.confirm.deactivate")}
               </button>
             </div>
           </div>

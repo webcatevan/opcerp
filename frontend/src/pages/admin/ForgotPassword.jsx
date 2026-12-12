@@ -9,9 +9,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { API_URL } from "../../config/api";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ForgotPassword() {
   const toast = useToast();
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -20,7 +22,7 @@ export default function ForgotPassword() {
     e.preventDefault();
 
     if (!email) {
-      toast.error("Please enter your email address");
+      toast.error(t("forgotPassword.toast.enterEmail"));
       return;
     }
 
@@ -38,16 +40,16 @@ export default function ForgotPassword() {
 
       if (res.ok) {
         setSubmitted(true);
-        toast.success("Password reset request submitted");
+        toast.success(t("forgotPassword.toast.submitted"));
       } else {
         const errorMsg =
           data.detail ||
           data.message ||
-          "Failed to submit password reset request";
+          t("forgotPassword.toast.failed");
         toast.error(errorMsg);
       }
     } catch {
-      toast.error("Network error. Please check your connection and try again.");
+      toast.error(t("forgotPassword.toast.network"));
     } finally {
       setLoading(false);
     }
@@ -55,7 +57,7 @@ export default function ForgotPassword() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+      <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }} data-zh-skip>
         <div className="w-full max-w-md">
           {/* Logo */}
           <div className="text-center mb-8">
@@ -86,24 +88,20 @@ export default function ForgotPassword() {
                 </svg>
               </div>
               <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
-                Request Submitted
+                {t("forgotPassword.success.title")}
               </h2>
               <p className="mb-4" style={{ color: 'var(--text-secondary)' }}>
-                If an account exists with this email, a password reset
-                request has been submitted. An administrator must approve the
-                reset before you can set a new password. If it is approved,
-                you will receive an email with a reset link.
+                {t("forgotPassword.success.body")}
               </p>
               <p className="mb-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                No email after a while? Contact your administrator. They can
-                also reset your password for you.
+                {t("forgotPassword.success.hint")}
               </p>
               <Link
                 to="/admin/login"
                 className="inline-block px-6 py-2 rounded-lg transition-all"
                 style={{ background: 'linear-gradient(90deg, var(--primary), var(--primary-light))', color: 'white' }}
               >
-                Back to Login
+                {t("forgotPassword.backToLogin")}
               </Link>
             </div>
           </div>
@@ -113,7 +111,7 @@ export default function ForgotPassword() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+    <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)' }} data-zh-skip>
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -123,9 +121,9 @@ export default function ForgotPassword() {
           >
             FilaOps
           </Link>
-          <h1 className="text-xl mt-4" style={{ color: 'var(--text-primary)' }}>Reset Password</h1>
+          <h1 className="text-xl mt-4" style={{ color: 'var(--text-primary)' }}>{t("forgotPassword.title")}</h1>
           <p className="mt-2" style={{ color: 'var(--text-secondary)' }}>
-            Enter your email to request a password reset
+            {t("forgotPassword.subtitle")}
           </p>
         </div>
 
@@ -138,7 +136,7 @@ export default function ForgotPassword() {
                 className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                Email Address
+                {t("forgotPassword.email")}
               </label>
               <input
                 id="email"
@@ -188,10 +186,10 @@ export default function ForgotPassword() {
                       d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                     />
                   </svg>
-                  Submitting...
+                  {t("forgotPassword.submitting")}
                 </span>
               ) : (
-                "Submit Request"
+                t("forgotPassword.submit")
               )}
             </button>
 
@@ -201,7 +199,7 @@ export default function ForgotPassword() {
                 className="text-sm transition-colors"
                 style={{ color: 'var(--primary)' }}
               >
-                Back to Login
+                {t("forgotPassword.backToLogin")}
               </Link>
             </div>
           </form>
@@ -225,13 +223,10 @@ export default function ForgotPassword() {
               </svg>
               <div>
                 <h3 className="font-medium mb-1" style={{ color: 'var(--primary)' }}>
-                  How It Works
+                  {t("forgotPassword.howItWorks")}
                 </h3>
                 <p className="text-sm" style={{ color: 'var(--primary-light)' }}>
-                  Your request is sent to an administrator. An administrator
-                  must approve the reset before you can set a new password.
-                  The reset link is sent to your email, never shown on this
-                  page.
+                  {t("forgotPassword.howItWorksBody")}
                 </p>
               </div>
             </div>

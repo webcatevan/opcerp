@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
+import { useI18n } from "../../hooks/useI18n";
 
 const AdminAnalytics = () => {
   const api = useApi();
+  const { t } = useI18n();
   const { hasFeature } = useFeatureFlags();
   const hasAnalytics = hasFeature("reports_advanced");
   const [analytics, setAnalytics] = useState(null);
@@ -21,11 +23,11 @@ const AdminAnalytics = () => {
       setAnalytics(data);
     } catch (err) {
       console.error("Analytics fetch error:", err);
-      setError(err.message || "Failed to connect to analytics service");
+      setError(err.message || t("analytics.error.connectFailed"));
     } finally {
       setLoading(false);
     }
-  }, [api, days]);
+  }, [api, days, t]);
 
   useEffect(() => {
     // Don't call the (now gated) endpoint without the feature — the locked
@@ -45,11 +47,11 @@ const AdminAnalytics = () => {
   // AdminIntakeStudio.
   if (!hasAnalytics) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" data-zh-skip>
         <div>
-          <h1 className="text-2xl font-bold text-white">Advanced Analytics</h1>
+          <h1 className="text-2xl font-bold text-white">{t("analytics.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Revenue, customer, product, and profit insights for your business
+            {t("analytics.subtitle")}
           </p>
         </div>
         <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-6 text-center">
@@ -66,17 +68,15 @@ const AdminAnalytics = () => {
               d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
             />
           </svg>
-          <h3 className="text-lg font-semibold text-white mb-2">PRO Feature</h3>
+          <h3 className="text-lg font-semibold text-white mb-2">{t("analytics.proFeature")}</h3>
           <p className="text-gray-400 mb-4">
-            Advanced Analytics gives you revenue metrics with growth tracking,
-            top-customer and top-product analysis, profit margin calculations,
-            and customizable date ranges — all in one dashboard.
+            {t("analytics.proBody")}
           </p>
           <a
             href="/pricing"
             className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition-colors"
           >
-            Upgrade to PRO
+            {t("analytics.upgradePro")}
           </a>
         </div>
       </div>
@@ -84,25 +84,25 @@ const AdminAnalytics = () => {
   }
 
   if (loading) {
-    return <div className="p-6 text-white">Loading analytics...</div>;
+    return <div className="p-6 text-white" data-zh-skip>{t("analytics.loading")}</div>;
   }
 
   if (error) {
     return (
-      <div className="p-6">
+      <div className="p-6" data-zh-skip>
         <div className="bg-red-900/30 border border-red-500/50 rounded-lg p-6">
           <h2 className="text-xl font-bold text-red-400 mb-2">
-            Analytics Error
+            {t("analytics.error.title")}
           </h2>
           <p className="text-gray-300 mb-2">{error}</p>
           <p className="text-gray-400 text-sm">
-            Check browser console for details. If problem persists, verify the backend is running.
+            {t("analytics.error.hint")}
           </p>
           <button
             onClick={() => fetchAnalytics()}
             className="mt-4 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded transition-colors"
           >
-            Retry
+            {t("analytics.error.retry")}
           </button>
         </div>
       </div>
@@ -111,14 +111,13 @@ const AdminAnalytics = () => {
 
   if (!analytics) {
     return (
-      <div className="p-6">
+      <div className="p-6" data-zh-skip>
         <div className="bg-yellow-900/20 border border-yellow-500/30 rounded-lg p-6">
           <h2 className="text-xl font-bold text-yellow-400 mb-2">
-            No Analytics Data Available
+            {t("analytics.empty.title")}
           </h2>
           <p className="text-gray-300">
-            There's no data to display yet. Analytics will appear once you have
-            completed orders in the system.
+            {t("analytics.empty.body")}
           </p>
         </div>
       </div>
@@ -126,31 +125,31 @@ const AdminAnalytics = () => {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-6" data-zh-skip>
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-white">Analytics Dashboard</h1>
+        <h1 className="text-3xl font-bold text-white">{t("analytics.dashboardTitle")}</h1>
         <select
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
           className="bg-gray-800 text-white px-4 py-2 rounded border border-gray-700"
         >
-          <option value={7}>Last 7 days</option>
-          <option value={30}>Last 30 days</option>
-          <option value={90}>Last 90 days</option>
-          <option value={365}>Last year</option>
+          <option value={7}>{t("analytics.period.7")}</option>
+          <option value={30}>{t("analytics.period.30")}</option>
+          <option value={90}>{t("analytics.period.90")}</option>
+          <option value={365}>{t("analytics.period.365")}</option>
         </select>
       </div>
 
       {/* Revenue Section */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-gray-800 p-4 rounded">
-          <div className="text-gray-400 text-sm">Total Revenue</div>
+          <div className="text-gray-400 text-sm">{t("analytics.totalRevenue")}</div>
           <div className="text-2xl font-bold text-white">
             ${parseFloat(analytics.revenue.total_revenue).toFixed(2)}
           </div>
         </div>
         <div className="bg-gray-800 p-4 rounded">
-          <div className="text-gray-400 text-sm">30-Day Revenue</div>
+          <div className="text-gray-400 text-sm">{t("analytics.revenue30")}</div>
           <div className="text-2xl font-bold text-green-400">
             ${parseFloat(analytics.revenue.revenue_30_days).toFixed(2)}
           </div>
@@ -168,13 +167,13 @@ const AdminAnalytics = () => {
           )}
         </div>
         <div className="bg-gray-800 p-4 rounded">
-          <div className="text-gray-400 text-sm">Avg Order Value</div>
+          <div className="text-gray-400 text-sm">{t("analytics.avgOrderValue")}</div>
           <div className="text-2xl font-bold text-white">
             ${parseFloat(analytics.revenue.average_order_value).toFixed(2)}
           </div>
         </div>
         <div className="bg-gray-800 p-4 rounded">
-          <div className="text-gray-400 text-sm">Gross Margin</div>
+          <div className="text-gray-400 text-sm">{t("analytics.grossMargin")}</div>
           <div className="text-2xl font-bold text-blue-400">
             {analytics.profit.gross_margin.toFixed(1)}%
           </div>
@@ -184,16 +183,16 @@ const AdminAnalytics = () => {
       {/* Top Products */}
       <div className="bg-gray-800 p-6 rounded">
         <h2 className="text-xl font-bold text-white mb-4">
-          Top Selling Products
+          {t("analytics.topProducts")}
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-gray-700">
-                <th className="pb-2 text-gray-400">SKU</th>
-                <th className="pb-2 text-gray-400">Name</th>
-                <th className="pb-2 text-gray-400">Qty Sold</th>
-                <th className="pb-2 text-gray-400">Revenue</th>
+                <th className="pb-2 text-gray-400">{t("analytics.col.sku")}</th>
+                <th className="pb-2 text-gray-400">{t("analytics.col.name")}</th>
+                <th className="pb-2 text-gray-400">{t("analytics.col.qtySold")}</th>
+                <th className="pb-2 text-gray-400">{t("analytics.col.revenue")}</th>
               </tr>
             </thead>
             <tbody>
@@ -214,13 +213,13 @@ const AdminAnalytics = () => {
 
       {/* Top Customers */}
       <div className="bg-gray-800 p-6 rounded">
-        <h2 className="text-xl font-bold text-white mb-4">Top Customers</h2>
+        <h2 className="text-xl font-bold text-white mb-4">{t("analytics.topCustomers")}</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-gray-700">
-                <th className="pb-2 text-gray-400">Company</th>
-                <th className="pb-2 text-gray-400">Revenue</th>
+                <th className="pb-2 text-gray-400">{t("analytics.col.company")}</th>
+                <th className="pb-2 text-gray-400">{t("analytics.col.revenue")}</th>
               </tr>
             </thead>
             <tbody>

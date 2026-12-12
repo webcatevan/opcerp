@@ -2,17 +2,26 @@
  * ItemsTable - Table view for items with sorting, inline editing, bulk selection, and pagination.
  */
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
-// Item type options (for display labels)
+// Item type options (for display labels / colors)
 const ITEM_TYPES = [
-  { value: "finished_good", label: "Finished Good", color: "blue" },
-  { value: "component", label: "Component", color: "purple" },
-  { value: "material", label: "Material", color: "orange" },
-  { value: "filament", label: "Filament (Legacy)", color: "orange" },
-  { value: "packaging", label: "Packaging", color: "teal" },
-  { value: "supply", label: "Supply", color: "yellow" },
-  { value: "service", label: "Service", color: "green" },
+  { value: "finished_good", color: "blue" },
+  { value: "component", color: "purple" },
+  { value: "material", color: "orange" },
+  { value: "filament", color: "orange" },
+  { value: "packaging", color: "teal" },
+  { value: "supply", color: "yellow" },
+  { value: "service", color: "green" },
 ];
+
+function itemTypeLabel(t, itemType, hasFilament = false) {
+  if (hasFilament) return t("items.type.filament");
+  if (itemType === "filament") return t("items.type.filamentLegacy");
+  const key = `items.type.${itemType}`;
+  const translated = t(key);
+  return translated === key ? itemType : translated;
+}
 
 const getItemTypeStyle = (type, hasFilament = false) => {
   if (hasFilament) {
@@ -65,22 +74,24 @@ function QtyCell({ formatted, fallback = "-" }) {
 
 /**
  * Build tooltip + aria-label copy for a variant rollup cell.
- * `kind` is "On-hand" or "Available". Defensive: when `count` is somehow 0
- * (shouldn't happen since the rollup cell only renders when at least one
- * active variant exists), we fall back to neutral copy rather than the
- * awkward "Sum across 0 variants".
+ * `kindKey` is "onHand" | "reserved" | "available". Defensive: when `count`
+ * is somehow 0 (shouldn't happen since the rollup cell only renders when at
+ * least one active variant exists), we fall back to neutral copy rather than
+ * the awkward "Sum across 0 variants".
  */
-function rollupCopy(kind, count) {
+function rollupCopy(t, kindKey, count) {
+  const kind = t(`items.rollup.kind.${kindKey}`);
   const c = count ?? 0;
   if (c <= 0) {
+    const empty = t("items.rollup.titleEmpty", { kind });
     return {
-      title: `${kind} variant rollup`,
-      ariaLabel: `${kind} variant rollup`,
+      title: empty,
+      ariaLabel: empty,
     };
   }
   return {
-    title: `Sum across ${c} variants`,
-    ariaLabel: `${kind} rolled up from ${c} variants`,
+    title: t("items.rollup.title", { count: c }),
+    ariaLabel: t("items.rollup.aria", { kind, count: c }),
   };
 }
 
@@ -131,9 +142,10 @@ export default function ItemsTable({
   onManageVariants,
 }) {
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
 
   return (
-    <div className={`bg-gray-900 border border-gray-800 rounded-xl overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}>
+    <div className={`bg-gray-900 border border-gray-800 rounded-xl overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`} data-zh-skip>
       <table className="w-full">
         <thead className="bg-gray-800/50">
           <tr>
@@ -152,73 +164,73 @@ export default function ItemsTable({
               className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("sku")}
             >
-              SKU <SortIndicator columnKey="sku" sortConfig={sortConfig} />
+              {t("items.col.sku")} <SortIndicator columnKey="sku" sortConfig={sortConfig} />
             </th>
             <th
               className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("name")}
             >
-              Name <SortIndicator columnKey="name" sortConfig={sortConfig} />
+              {t("items.col.name")} <SortIndicator columnKey="name" sortConfig={sortConfig} />
             </th>
             <th
               className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("item_type")}
             >
-              Type <SortIndicator columnKey="item_type" sortConfig={sortConfig} />
+              {t("items.col.type")} <SortIndicator columnKey="item_type" sortConfig={sortConfig} />
             </th>
             <th
               className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("category_name")}
             >
-              Category <SortIndicator columnKey="category_name" sortConfig={sortConfig} />
+              {t("items.col.category")} <SortIndicator columnKey="category_name" sortConfig={sortConfig} />
             </th>
             <th
               className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("standard_cost")}
             >
-              Std Cost <SortIndicator columnKey="standard_cost" sortConfig={sortConfig} />
+              {t("items.col.stdCost")} <SortIndicator columnKey="standard_cost" sortConfig={sortConfig} />
             </th>
             <th
               className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("selling_price")}
             >
-              Price <SortIndicator columnKey="selling_price" sortConfig={sortConfig} />
+              {t("items.col.price")} <SortIndicator columnKey="selling_price" sortConfig={sortConfig} />
             </th>
             <th
               className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("on_hand_qty")}
             >
-              On Hand <SortIndicator columnKey="on_hand_qty" sortConfig={sortConfig} />
+              {t("items.col.onHand")} <SortIndicator columnKey="on_hand_qty" sortConfig={sortConfig} />
             </th>
             <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Reserved
+              {t("items.col.reserved")}
             </th>
             <th
               className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("available_qty")}
             >
-              Available <SortIndicator columnKey="available_qty" sortConfig={sortConfig} />
+              {t("items.col.available")} <SortIndicator columnKey="available_qty" sortConfig={sortConfig} />
             </th>
             <th
               className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("stocking_policy")}
             >
-              Policy <SortIndicator columnKey="stocking_policy" sortConfig={sortConfig} />
+              {t("items.col.policy")} <SortIndicator columnKey="stocking_policy" sortConfig={sortConfig} />
             </th>
             <th
               className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("reorder_point")}
             >
-              Reorder Pt <SortIndicator columnKey="reorder_point" sortConfig={sortConfig} />
+              {t("items.col.reorderPt")} <SortIndicator columnKey="reorder_point" sortConfig={sortConfig} />
             </th>
             <th
               className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase cursor-pointer hover:text-white select-none"
               onClick={() => onSort("active")}
             >
-              Status <SortIndicator columnKey="active" sortConfig={sortConfig} />
+              {t("items.col.status")} <SortIndicator columnKey="active" sortConfig={sortConfig} />
             </th>
             <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Actions
+              {t("items.col.actions")}
             </th>
           </tr>
         </thead>
@@ -243,7 +255,7 @@ export default function ItemsTable({
                 {item.name}
                 {item.is_template && (
                   <span className="ml-2 px-2 py-0.5 rounded-full text-xs bg-purple-500/20 text-purple-400 border border-purple-500/30">
-                    Template · {item.variant_count ?? 0}
+                    {t("items.templateBadge", { count: item.variant_count ?? 0 })}
                   </span>
                 )}
               </td>
@@ -254,10 +266,7 @@ export default function ItemsTable({
                     !!item.material_type_id
                   )}`}
                 >
-                  {item.material_type_id
-                    ? "Filament"
-                    : ITEM_TYPES.find((t) => t.value === item.item_type)
-                        ?.label || item.item_type}
+                  {itemTypeLabel(t, item.item_type, !!item.material_type_id)}
                 </span>
               </td>
               <td className="py-3 px-4 text-gray-400">
@@ -325,14 +334,14 @@ export default function ItemsTable({
                       }}
                       disabled={adjustingQty}
                       className="text-green-400 hover:text-green-300 text-sm disabled:opacity-50"
-                      title="Save"
+                      title={t("items.qty.save")}
                     >
                       ✓
                     </button>
                     <button
                       onClick={onCancelEditQty}
                       className="text-red-400 hover:text-red-300 text-sm"
-                      title="Cancel"
+                      title={t("items.qty.cancel")}
                     >
                       ✕
                     </button>
@@ -343,7 +352,7 @@ export default function ItemsTable({
                   // cell with the SUM across child variants. If templates ever gain
                   // their own stock, revisit this — we may need to show both values.
                   (() => {
-                    const copy = rollupCopy("On-hand", item.variant_count);
+                    const copy = rollupCopy(t, "onHand", item.variant_count);
                     return (
                       <span className="px-2 py-1 text-gray-300" title={copy.title}>
                         <QtyCell
@@ -364,7 +373,7 @@ export default function ItemsTable({
                     className={`text-right hover:bg-gray-800 px-2 py-1 rounded ${
                       item.needs_reorder ? "text-red-400" : "text-gray-300"
                     } hover:text-white`}
-                    title="Click to edit on-hand quantity"
+                    title={t("items.qty.editTitle")}
                   >
                     <QtyCell
                       formatted={formatQtyWithUnit(item, item.on_hand_qty)}
@@ -384,7 +393,7 @@ export default function ItemsTable({
                     const reserved =
                       parseFloat(item.variants_on_hand_qty) -
                       parseFloat(item.variants_available_qty);
-                    const copy = rollupCopy("Reserved", item.variant_count);
+                    const copy = rollupCopy(t, "reserved", item.variant_count);
                     return (
                       <span title={copy.title}>
                         <QtyCell formatted={formatQtyWithUnit(item, reserved)} />
@@ -409,7 +418,7 @@ export default function ItemsTable({
               <td className="py-3 px-4 text-right">
                 {item.is_template && item.variants_available_qty != null ? (
                   (() => {
-                    const copy = rollupCopy("Available", item.variant_count);
+                    const copy = rollupCopy(t, "available", item.variant_count);
                     return (
                       <span
                         className={
@@ -456,7 +465,7 @@ export default function ItemsTable({
                       : "text-gray-500"
                   }`}
                 >
-                  {item.stocking_policy === "stocked" ? "Stocked" : "MRP"}
+                  {item.stocking_policy === "stocked" ? t("items.policy.stocked") : t("items.policy.mrp")}
                 </span>
               </td>
               <td className="py-3 px-4 text-right text-gray-400">
@@ -479,7 +488,7 @@ export default function ItemsTable({
                       : "bg-gray-500/20 text-gray-400"
                   }`}
                 >
-                  {item.active ? "Active" : "Inactive"}
+                  {item.active ? t("items.status.active") : t("items.status.inactive")}
                 </span>
               </td>
               <td className="py-3 px-4 text-right">
@@ -488,20 +497,20 @@ export default function ItemsTable({
                     onClick={() => onEditItem(item)}
                     className="text-blue-400 hover:text-blue-300 text-sm"
                   >
-                    Edit
+                    {t("items.action.edit")}
                   </button>
                   <button
                     onClick={() => onDuplicateItem?.(item)}
                     className="text-amber-400 hover:text-amber-300 text-sm"
-                    title="Duplicate item with optional BOM component swap"
+                    title={t("items.action.duplicateTitle")}
                   >
-                    Duplicate
+                    {t("items.action.duplicate")}
                   </button>
                   {!item.parent_product_id && (
                     <button
                       onClick={() => onManageVariants?.(item)}
-                      title="Manage Variants"
-                      aria-label="Manage Variants"
+                      title={t("items.action.manageVariants")}
+                      aria-label={t("items.action.manageVariants")}
                       className="p-1.5 rounded text-gray-400 hover:text-purple-400 hover:bg-purple-500/10 transition-colors"
                     >
                       {/* 2×2 grid icon */}
@@ -519,9 +528,9 @@ export default function ItemsTable({
                       <button
                         onClick={() => onEditRouting(item)}
                         className="text-green-400 hover:text-green-300 text-sm"
-                        title="Edit Routing & Materials (BOM is now integrated into Routing)"
+                        title={t("items.action.routeBomTitle")}
                       >
-                        Route/BOM
+                        {t("items.action.routeBom")}
                       </button>
                     </>
                   )}
@@ -535,7 +544,7 @@ export default function ItemsTable({
                 colSpan={14}
                 className="py-12 text-center text-gray-500"
               >
-                No items found
+                {t("items.empty.tableNoItems")}
               </td>
             </tr>
           )}
@@ -557,7 +566,11 @@ export default function ItemsTable({
                     pagination.page * pagination.pageSize,
                     pagination.total
                   );
-            return `Showing ${start} - ${end} of ${pagination.total} items`;
+            return t("items.pagination.showing", {
+              start,
+              end,
+              total: pagination.total,
+            });
           })()}
         </div>
         <div className="flex items-center gap-2">
@@ -566,27 +579,27 @@ export default function ItemsTable({
             onChange={(e) => onPageSizeChange(parseInt(e.target.value))}
             className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm"
           >
-            <option value={25}>25 per page</option>
-            <option value={50}>50 per page</option>
-            <option value={100}>100 per page</option>
-            <option value={200}>200 per page</option>
+            <option value={25}>{t("items.pagination.perPage", { size: 25 })}</option>
+            <option value={50}>{t("items.pagination.perPage", { size: 50 })}</option>
+            <option value={100}>{t("items.pagination.perPage", { size: 100 })}</option>
+            <option value={200}>{t("items.pagination.perPage", { size: 200 })}</option>
           </select>
           <button
             onClick={() => onPageChange(pagination.page - 1)}
             disabled={!canGoPrev}
             className="px-3 py-1 bg-gray-700 border border-gray-600 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-600"
           >
-            Previous
+            {t("items.pagination.previous")}
           </button>
           <span className="text-sm text-gray-400">
-            Page {pagination.page} of {totalPages || 1}
+            {t("items.pagination.pageOf", { page: pagination.page, total: totalPages || 1 })}
           </span>
           <button
             onClick={() => onPageChange(pagination.page + 1)}
             disabled={!canGoNext}
             className="px-3 py-1 bg-gray-700 border border-gray-600 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-600"
           >
-            Next
+            {t("items.pagination.next")}
           </button>
         </div>
       </div>

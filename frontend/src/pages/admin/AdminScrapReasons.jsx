@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useCRUD } from "../../hooks/useCRUD";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function AdminScrapReasons() {
   const toast = useToast();
   const api = useApi();
+  const { t } = useI18n();
   const {
     items: reasons,
     loading,
@@ -33,7 +35,7 @@ export default function AdminScrapReasons() {
       }
 
       toast.success(
-        editingReason ? "Scrap reason updated" : "Scrap reason created"
+        editingReason ? t("scrapReasons.toast.updated") : t("scrapReasons.toast.created")
       );
       setShowModal(false);
       setEditingReason(null);
@@ -55,7 +57,7 @@ export default function AdminScrapReasons() {
       );
 
       toast.success(
-        reason.active ? "Scrap reason deactivated" : "Scrap reason activated"
+        reason.active ? t("scrapReasons.toast.deactivated") : t("scrapReasons.toast.activated")
       );
       await refresh();
     } catch (err) {
@@ -80,13 +82,13 @@ export default function AdminScrapReasons() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Scrap Reasons</h1>
+          <h1 className="text-2xl font-bold text-white">{t("scrapReasons.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Configure failure modes for scrapping production orders
+            {t("scrapReasons.subtitle")}
           </p>
         </div>
         <button
@@ -109,7 +111,7 @@ export default function AdminScrapReasons() {
               d="M12 4v16m8-8H4"
             />
           </svg>
-          Add Reason
+          {t("scrapReasons.add")}
         </button>
       </div>
 
@@ -131,9 +133,7 @@ export default function AdminScrapReasons() {
           </svg>
           <div>
             <p className="text-blue-400 text-sm">
-              Scrap reasons are used when a production order fails and needs to
-              be remade. Define failure modes specific to your 3D printing
-              processes to track quality issues.
+              {t("scrapReasons.info")}
             </p>
           </div>
         </div>
@@ -146,22 +146,22 @@ export default function AdminScrapReasons() {
           <thead className="bg-gray-800/50">
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                Order
+                {t("scrapReasons.col.order")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                Code
+                {t("scrapReasons.col.code")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                Name
+                {t("scrapReasons.col.name")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                Description
+                {t("scrapReasons.col.description")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                Status
+                {t("scrapReasons.col.status")}
               </th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">
-                Actions
+                {t("scrapReasons.col.actions")}
               </th>
             </tr>
           </thead>
@@ -169,7 +169,7 @@ export default function AdminScrapReasons() {
             {reasons.length === 0 ? (
               <tr>
                 <td colSpan="6" className="px-4 py-8 text-center text-gray-500">
-                  No scrap reasons found. Click "Add Reason" to create one.
+                  {t("scrapReasons.empty")}
                 </td>
               </tr>
             ) : (
@@ -198,7 +198,7 @@ export default function AdminScrapReasons() {
                           : "bg-gray-500/20 text-gray-400"
                       }`}
                     >
-                      {reason.active ? "Active" : "Inactive"}
+                      {reason.active ? t("scrapReasons.status.active") : t("scrapReasons.status.inactive")}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -209,7 +209,7 @@ export default function AdminScrapReasons() {
                           setShowModal(true);
                         }}
                         className="text-gray-400 hover:text-white p-1"
-                        title="Edit"
+                        title={t("scrapReasons.action.edit")}
                       >
                         <svg
                           className="w-4 h-4"
@@ -232,7 +232,7 @@ export default function AdminScrapReasons() {
                             ? "text-gray-400 hover:text-red-400"
                             : "text-gray-400 hover:text-green-400"
                         }`}
-                        title={reason.active ? "Deactivate" : "Activate"}
+                        title={reason.active ? t("scrapReasons.action.deactivate") : t("scrapReasons.action.activate")}
                       >
                         {reason.active ? (
                           <svg
@@ -290,6 +290,7 @@ export default function AdminScrapReasons() {
 }
 
 function ScrapReasonModal({ reason, onSave, onClose }) {
+  const { t } = useI18n();
   const firstInputRef = useRef(null);
   const [formData, setFormData] = useState({
     code: reason?.code || "",
@@ -318,10 +319,10 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
   const validate = () => {
     const newErrors = {};
     if (!formData.code.trim()) {
-      newErrors.code = "Code is required";
+      newErrors.code = t("scrapReasons.modal.codeRequired");
     }
     if (!formData.name.trim()) {
-      newErrors.name = "Name is required";
+      newErrors.name = t("scrapReasons.modal.nameRequired");
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -354,18 +355,19 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
     >
       <div
         className="bg-gray-900 rounded-lg border border-gray-800 w-full max-w-md mx-4 p-6"
+        data-zh-skip
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
       >
         <h2 id="modal-title" className="text-xl font-bold text-white mb-4">
-          {reason ? "Edit Scrap Reason" : "Add Scrap Reason"}
+          {reason ? t("scrapReasons.modal.editTitle") : t("scrapReasons.modal.addTitle")}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Code *
+              {t("scrapReasons.modal.code")}
             </label>
             <input
               ref={firstInputRef}
@@ -392,12 +394,12 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
               <p className="text-red-400 text-sm mt-1">{errors.code}</p>
             )}
             <p className="text-gray-500 text-xs mt-1">
-              Unique identifier (lowercase, underscores)
+              {t("scrapReasons.modal.codeHint")}
             </p>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Name *
+              {t("scrapReasons.modal.name")}
             </label>
             <input
               type="text"
@@ -420,12 +422,12 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
               <p className="text-red-400 text-sm mt-1">{errors.name}</p>
             )}
             <p className="text-gray-500 text-xs mt-1">
-              Display name shown in dropdown
+              {t("scrapReasons.modal.nameHint")}
             </p>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Description
+              {t("scrapReasons.modal.description")}
             </label>
             <textarea
               value={formData.description}
@@ -437,12 +439,12 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
               placeholder="e.g., Nozzle clogged mid-print causing under-extrusion or failure"
             />
             <p className="text-gray-500 text-xs mt-1">
-              Helpful explanation shown when selected
+              {t("scrapReasons.modal.descriptionHint")}
             </p>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">
-              Sort Order
+              {t("scrapReasons.modal.sequence")}
             </label>
             <input
               type="number"
@@ -458,7 +460,7 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
               min="0"
             />
             <p className="text-gray-500 text-xs mt-1">
-              Lower numbers appear first in dropdown
+              {t("scrapReasons.modal.sequenceHint")}
             </p>
           </div>
           <div className="flex justify-end gap-3 pt-4">
@@ -468,7 +470,7 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
               className="px-4 py-2 text-gray-400 hover:text-white transition-colors"
               disabled={isSubmitting}
             >
-              Cancel
+              {t("scrapReasons.modal.cancel")}
             </button>
             <button
               type="submit"
@@ -476,10 +478,10 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
               disabled={isSubmitting}
             >
               {isSubmitting
-                ? "Saving..."
+                ? t("scrapReasons.modal.saving")
                 : reason
-                ? "Save Changes"
-                : "Create Reason"}
+                ? t("scrapReasons.modal.save")
+                : t("scrapReasons.modal.create")}
             </button>
           </div>
         </form>

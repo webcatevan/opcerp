@@ -9,10 +9,12 @@ import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function LegacyFulfillmentBanner({ order, orderId, onResolved }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
 
   // LEGACY-1: legacy fulfillment resolution state
   // legacyResolveAction is "close_out" | "reopen" | null (null = modal closed)
@@ -30,13 +32,13 @@ export default function LegacyFulfillmentBanner({ order, orderId, onResolved }) 
       );
       toast.success(
         legacyResolveAction === "close_out"
-          ? `Order ${order.order_number} closed out — fulfillment recorded`
-          : `Order ${order.order_number} reopened — ready to ship`
+          ? t("orderDetail.legacy.toast.closed", { number: order.order_number })
+          : t("orderDetail.legacy.toast.reopened", { number: order.order_number })
       );
       setLegacyResolveAction(null);
       onResolved();
     } catch (err) {
-      toast.error(err.message || "Failed to resolve legacy fulfillment");
+      toast.error(err.message || t("orderDetail.legacy.toast.failed"));
     } finally {
       setResolvingLegacy(false);
     }
@@ -44,21 +46,18 @@ export default function LegacyFulfillmentBanner({ order, orderId, onResolved }) 
 
   return (
     <>
-        <div className="rounded-xl border border-[var(--status-amber)]/40 bg-[var(--status-amber-tint)] p-4">
+        <div className="rounded-xl border border-[var(--status-amber)]/40 bg-[var(--status-amber-tint)] p-4" data-zh-skip>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-5 w-5 shrink-0 text-[var(--status-amber)] mt-0.5" />
               <div>
                 <p className="text-sm font-semibold text-[var(--status-amber)]">
-                  Legacy data issue: no shipment on record
+                  {t("orderDetail.legacy.title")}
                 </p>
                 <p className="mt-1 text-sm text-[var(--status-amber)]/80">
-                  This order&apos;s status says{" "}
-                  <span className="font-medium capitalize">
-                    {order.status.replace(/_/g, " ")}
-                  </span>
-                  , but no shipment was ever recorded — likely data from an
-                  older FilaOps version.
+                  {t("orderDetail.legacy.body", {
+                    status: order.status.replace(/_/g, " "),
+                  })}
                 </p>
               </div>
             </div>
@@ -67,13 +66,13 @@ export default function LegacyFulfillmentBanner({ order, orderId, onResolved }) 
                 onClick={() => setLegacyResolveAction("close_out")}
                 className="rounded-lg bg-[var(--orange)] px-3 py-2 text-sm font-medium text-white hover:bg-[var(--orange-press)]"
               >
-                Close Out as Fulfilled
+                {t("orderDetail.legacy.closeOut")}
               </button>
               <button
                 onClick={() => setLegacyResolveAction("reopen")}
                 className="rounded-lg border border-[var(--rule-hair)] bg-[var(--paper-sunk)] px-3 py-2 text-sm font-medium text-[var(--ink-2)] hover:bg-[var(--rule-hair)]"
               >
-                Reopen for Shipping
+                {t("orderDetail.legacy.reopen")}
               </button>
             </div>
           </div>
@@ -84,6 +83,7 @@ export default function LegacyFulfillmentBanner({ order, orderId, onResolved }) 
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => !resolvingLegacy && setLegacyResolveAction(null)}
+          data-zh-skip
         >
           <div
             className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 max-w-md w-full mx-4 shadow-[var(--shadow-pop)]"
@@ -91,22 +91,16 @@ export default function LegacyFulfillmentBanner({ order, orderId, onResolved }) 
           >
             <h3 className="text-lg font-semibold text-[var(--ink)] mb-2">
               {legacyResolveAction === "close_out"
-                ? "Close Out as Fulfilled"
-                : "Reopen for Shipping"}
+                ? t("orderDetail.legacy.closeOut")
+                : t("orderDetail.legacy.reopen")}
             </h3>
             {legacyResolveAction === "close_out" ? (
               <p className="text-[var(--ink-3)] text-sm mb-4">
-                This records the order as fully shipped (paperwork only). No
-                inventory movements or accounting entries are created — the
-                goods already left under an older FilaOps version. An audit
-                note is added to the order.
+                {t("orderDetail.legacy.closeOutBody")}
               </p>
             ) : (
               <p className="text-[var(--ink-3)] text-sm mb-4">
-                This sets the order back to Ready to Ship so you can ship it
-                through the normal flow (which records inventory and
-                accounting). Invoice and payment are left untouched. An audit
-                note is added to the order.
+                {t("orderDetail.legacy.reopenBody")}
               </p>
             )}
             <div className="flex justify-end gap-3">
@@ -115,7 +109,7 @@ export default function LegacyFulfillmentBanner({ order, orderId, onResolved }) 
                 disabled={resolvingLegacy}
                 className="px-4 py-2 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded-lg hover:bg-[var(--rule-hair)] disabled:opacity-50"
               >
-                Cancel
+                {t("orderDetail.legacy.cancel")}
               </button>
               <button
                 onClick={handleResolveLegacyFulfillment}
@@ -123,10 +117,10 @@ export default function LegacyFulfillmentBanner({ order, orderId, onResolved }) 
                 className="px-4 py-2 bg-[var(--orange)] text-white rounded-lg hover:bg-[var(--orange-press)] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {resolvingLegacy
-                  ? "Working..."
+                  ? t("orderDetail.legacy.working")
                   : legacyResolveAction === "close_out"
-                  ? "Close Out"
-                  : "Reopen Order"}
+                  ? t("orderDetail.legacy.confirmClose")
+                  : t("orderDetail.legacy.confirmReopen")}
               </button>
             </div>
           </div>

@@ -10,16 +10,18 @@
 import { Link } from 'react-router-dom';
 import { useItemDemand } from '../../hooks/useItemDemand';
 import { getStockStatus, getStatusColors } from '../../types/itemDemand';
+import { useI18n } from '../../hooks/useI18n';
 
 /**
  * Status indicator with label
  */
 function StatusBadge({ status }) {
+  const { t } = useI18n();
   const labels = {
-    critical: 'Shortage',
-    short: 'Out of Stock',
-    tight: 'Low Stock',
-    healthy: 'In Stock',
+    critical: t('items.card.shortage'),
+    short: t('items.card.outOfStock'),
+    tight: t('items.card.lowStock'),
+    healthy: t('items.card.inStock'),
   };
   const colors = getStatusColors(status);
 
@@ -75,15 +77,19 @@ function SecondaryMetric({ label, value }) {
  * Shortage warning section
  */
 function ShortageWarning({ shortage }) {
+  const { t } = useI18n();
   return (
     <div className="mt-3 p-2 bg-red-900/40 border border-red-700 rounded text-sm">
       <p className="font-medium text-red-400">
-        Shortage: {shortage.quantity.toLocaleString()} units
+        {t('items.card.shortageUnits', { qty: shortage.quantity.toLocaleString() })}
       </p>
       {shortage.blocking_orders.length > 0 && (
         <p className="text-red-300 mt-1 text-xs">
-          Blocking: {shortage.blocking_orders.slice(0, 3).join(', ')}
-          {shortage.blocking_orders.length > 3 && ` +${shortage.blocking_orders.length - 3} more`}
+          {t('items.card.blocking', {
+            orders: shortage.blocking_orders.slice(0, 3).join(', '),
+          })}
+          {shortage.blocking_orders.length > 3 &&
+            ` ${t('items.card.more', { count: shortage.blocking_orders.length - 3 })}`}
         </p>
       )}
     </div>
@@ -94,10 +100,11 @@ function ShortageWarning({ shortage }) {
  * List of allocations
  */
 function AllocationList({ allocations }) {
+  const { t } = useI18n();
   return (
     <div className="mt-3 border-t border-gray-700 pt-3">
       <h4 className="text-xs font-medium text-gray-500 uppercase mb-2">
-        Allocated To
+        {t('items.card.allocatedTo')}
       </h4>
       <ul className="space-y-1">
         {allocations.slice(0, 5).map((alloc) => (
@@ -120,7 +127,7 @@ function AllocationList({ allocations }) {
         ))}
         {allocations.length > 5 && (
           <li className="text-xs text-gray-500">
-            +{allocations.length - 5} more allocations
+            {t('items.card.moreAllocations', { count: allocations.length - 5 })}
           </li>
         )}
       </ul>
@@ -132,9 +139,11 @@ function AllocationList({ allocations }) {
  * Compact mode view - single line
  */
 function ItemCardCompact({ data, status, colors, onClick, className }) {
+  const { t } = useI18n();
   return (
     <div
       data-testid="item-card"
+      data-zh-skip
       className={`
         flex items-center justify-between p-2 border rounded
         ${colors.border} ${colors.bg} ${className || ''}
@@ -152,7 +161,7 @@ function ItemCardCompact({ data, status, colors, onClick, className }) {
       <div className="flex items-center gap-3 text-sm flex-shrink-0 ml-2">
         <span className="text-gray-400">{data.quantities.on_hand}</span>
         <span className={`font-semibold ${status === 'critical' ? colors.text : 'text-white'}`}>
-          {data.quantities.available} avail
+          {t('items.card.availShort', { qty: data.quantities.available })}
         </span>
       </div>
     </div>
@@ -212,6 +221,7 @@ export function ItemCard({
   onClick,
   className = ''
 }) {
+  const { t } = useI18n();
   // Use provided data or fetch
   const { data: fetchedData, loading, error } = useItemDemand(
     demandData ? null : itemId
@@ -237,10 +247,10 @@ export function ItemCard({
 
   if (error || !data) {
     return (
-      <div {...wrapperProps} className={onClick ? 'cursor-pointer' : ''}>
+      <div {...wrapperProps} className={onClick ? 'cursor-pointer' : ''} data-zh-skip>
         <div className={`p-4 border border-red-700 bg-red-900/30 rounded-lg ${className}`}>
           <p className="text-red-400 text-sm">
-            {error || 'Failed to load item'}
+            {error || t('items.card.loadFailed')}
           </p>
         </div>
       </div>
@@ -265,6 +275,7 @@ export function ItemCard({
   return (
     <div
       data-testid="item-card"
+      data-zh-skip
       className={`
         p-4 border-2 rounded-lg transition-all hover:shadow-lg
         ${colors.border} ${colors.bg} ${className}
@@ -287,7 +298,7 @@ export function ItemCard({
       {/* Primary Metric - Available (what matters most) */}
       <div className="py-3 border-y border-gray-700/50 my-3">
         <PrimaryMetric
-          label="Available"
+          label={t('items.card.available')}
           value={data.quantities.available}
           status={status}
         />
@@ -295,9 +306,9 @@ export function ItemCard({
 
       {/* Secondary Metrics - On Hand / Allocated */}
       <div className="flex justify-around">
-        <SecondaryMetric label="On Hand" value={data.quantities.on_hand} />
+        <SecondaryMetric label={t('items.card.onHand')} value={data.quantities.on_hand} />
         <div className="w-px bg-gray-700" />
-        <SecondaryMetric label="Allocated" value={data.quantities.allocated} />
+        <SecondaryMetric label={t('items.card.allocated')} value={data.quantities.allocated} />
       </div>
 
       {/* Info Badges - Stocking Policy & On Order */}
@@ -316,9 +327,11 @@ export function ItemCard({
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                 </svg>
-                Stocked
+                {t('items.card.stocked')}
                 {reorderPoint > 0 && (
-                  <span className="text-purple-300 ml-1">ROP: {reorderPoint.toLocaleString()}</span>
+                  <span className="text-purple-300 ml-1">
+                    {t('items.card.rop', { value: reorderPoint.toLocaleString() })}
+                  </span>
                 )}
               </span>
             )}
@@ -329,7 +342,7 @@ export function ItemCard({
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
                 </svg>
-                +{incoming.toLocaleString()} on order
+                {t('items.card.onOrder', { count: incoming.toLocaleString() })}
               </span>
             )}
           </div>

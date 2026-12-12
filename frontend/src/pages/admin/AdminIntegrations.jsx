@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
 import AiSettingsSection from "../../components/settings/AiSettingsSection";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * AdminIntegrations — settings page for third-party integrations.
@@ -21,6 +22,7 @@ import AiSettingsSection from "../../components/settings/AiSettingsSection";
  */
 export default function AdminIntegrations() {
   const api = useApi();
+  const { t } = useI18n();
   const { isPro, hasFeature, loading: featuresLoading } = useFeatureFlags();
   const [aiStatus, setAiStatus] = useState("loading");
   const [bambuddyStatus, setBambuddyStatus] = useState("loading");
@@ -70,12 +72,12 @@ export default function AdminIntegrations() {
   }, [refreshAiStatus, refreshBambuddyStatus]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       <Header />
 
       <IntegrationCard
-        title="AI 助手"
-        description="配置 AI 功能（如发票识别）。API 密钥会加密存储。"
+        title={t("integrations.ai.title")}
+        description={t("integrations.ai.desc")}
         status={aiStatus}
         testId="integration-card-ai"
       >
@@ -83,11 +85,11 @@ export default function AdminIntegrations() {
       </IntegrationCard>
 
       <IntegrationCard
-        title="Bambuddy"
+        title={t("integrations.bambuddy.title")}
         description={
           bambuddyAvailable
-            ? "将托管的 Bambuddy 服务连接到打印机作业。"
-            : "Bambu 打印机支持包含在 PRO 版本中。"
+            ? t("integrations.bambuddy.descAvailable")
+            : t("integrations.bambuddy.descLocked")
         }
         status={bambuddyStatus}
         testId="integration-card-bambuddy"
@@ -95,58 +97,58 @@ export default function AdminIntegrations() {
         {bambuddyAvailable ? (
           <div className="bg-gray-900/40 border border-gray-700/60 rounded-md p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-gray-400">
-              配置 Bambuddy 地址、API 密钥、打印机同步和设备视图。
+              {t("integrations.bambuddy.configHint")}
             </p>
             <Link
               to="/admin/bambuddy"
               className="inline-flex justify-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium whitespace-nowrap"
             >
-              打开 Bambuddy
+              {t("integrations.bambuddy.open")}
             </Link>
           </div>
         ) : (
           <div className="bg-gray-900/40 border border-gray-700/60 rounded-md p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-gray-400">
-              开通 PRO 后可启用 Bambuddy，连接 API 密钥，并把 Bambu 设备关联到现有打印机。
+              {t("integrations.bambuddy.upgradeHint")}
             </p>
             <Link
               to="/admin/license"
               className="inline-flex justify-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium whitespace-nowrap"
             >
-              升级到 PRO
+              {t("integrations.bambuddy.upgrade")}
             </Link>
           </div>
         )}
       </IntegrationCard>
 
       <IntegrationCard
-        title="Shopify"
-        description="与 Shopify 店铺同步订单、库存和客户。"
+        title={t("integrations.shopify.title")}
+        description={t("integrations.shopify.desc")}
         status="not_configured"
         testId="integration-card-shopify"
       >
         <ComingSoonBody
-          headline="将在后续版本提供。"
+          headline={t("integrations.shopify.comingSoon")}
           bullets={[
-            "将已付款的 Shopify 订单导入为生产订单",
-            "生产完成后把库存数量回写到 Shopify",
-            "将 Shopify 客户映射到本系统客户档案",
+            t("integrations.shopify.b1"),
+            t("integrations.shopify.b2"),
+            t("integrations.shopify.b3"),
           ]}
         />
       </IntegrationCard>
 
       <IntegrationCard
-        title="QuickBooks Online"
-        description="同步发票、收款和会计科目。"
+        title={t("integrations.qbo.title")}
+        description={t("integrations.qbo.desc")}
         status="not_configured"
         testId="integration-card-qbo"
       >
         <ComingSoonBody
-          headline="将在后续版本提供。"
+          headline={t("integrations.qbo.comingSoon")}
           bullets={[
-            "将本系统发票推送到 QuickBooks Online",
-            "把 QuickBooks 收款核销回本系统发票",
-            "将本系统会计科目映射到 QuickBooks 科目表",
+            t("integrations.qbo.b1"),
+            t("integrations.qbo.b2"),
+            t("integrations.qbo.b3"),
           ]}
         />
       </IntegrationCard>
@@ -155,13 +157,14 @@ export default function AdminIntegrations() {
 }
 
 function Header() {
+  const { t } = useI18n();
   return (
-    <div>
+    <div data-zh-skip>
       <h1 className="text-2xl font-bold text-white">
-        集成与连接
+        {t("integrations.title")}
       </h1>
       <p className="text-gray-400 mt-1">
-        将系统连接到外部服务。各集成的凭据都会加密存储。
+        {t("integrations.subtitle")}
       </p>
     </div>
   );
@@ -202,25 +205,26 @@ export function IntegrationCard({
 }
 
 function StatusBadge({ status }) {
+  const { t } = useI18n();
   const variants = {
     configured: {
-      label: "已配置",
+      label: t("integrations.status.configured"),
       classes: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
     },
     not_configured: {
-      label: "未配置",
+      label: t("integrations.status.notConfigured"),
       classes: "bg-gray-500/15 text-gray-300 border-gray-500/30",
     },
     error: {
-      label: "错误",
+      label: t("integrations.status.error"),
       classes: "bg-red-500/15 text-red-300 border-red-500/30",
     },
     loading: {
-      label: "加载中…",
+      label: t("integrations.status.loading"),
       classes: "bg-gray-500/15 text-gray-400 border-gray-500/30",
     },
     locked: {
-      label: "PRO 功能",
+      label: t("integrations.status.locked"),
       classes: "bg-blue-500/15 text-blue-300 border-blue-500/30",
     },
   };
@@ -228,7 +232,7 @@ function StatusBadge({ status }) {
   return (
     <span
       role="status"
-      aria-label={`状态：${v.label}`}
+      aria-label={t("integrations.status.aria", { label: v.label })}
       className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${v.classes}`}
     >
       {v.label}

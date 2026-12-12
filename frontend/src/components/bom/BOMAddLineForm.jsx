@@ -1,4 +1,5 @@
 import SearchableSelect from "../SearchableSelect";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * BOMAddLineForm - Form for adding a new component to a BOM.
@@ -13,6 +14,7 @@ export default function BOMAddLineForm({
   onAddLine,
   onCancel,
 }) {
+  const { t } = useI18n();
   const selectedProduct = products.find(
     (p) => String(p.id) === String(newLine.component_id)
   );
@@ -24,8 +26,8 @@ export default function BOMAddLineForm({
     : 0;
 
   return (
-    <div className="bg-gray-800 rounded-lg p-4 space-y-4">
-      <h4 className="font-medium text-white">Add Component</h4>
+    <div className="bg-gray-800 rounded-lg p-4 space-y-4" data-zh-skip>
+      <h4 className="font-medium text-white">{t("bom.addLine.title")}</h4>
       {/* Selected component info */}
       {selectedProduct && (
         <div className="bg-gray-900 rounded-lg p-3 flex items-center justify-between">
@@ -48,7 +50,7 @@ export default function BOMAddLineForm({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Component
+            {t("bom.addLine.component")}
           </label>
           <SearchableSelect
             options={products}
@@ -63,21 +65,24 @@ export default function BOMAddLineForm({
                 unit: selected?.unit || newLine.unit,
               });
             }}
-            placeholder="Select component..."
+            placeholder={t("bom.addLine.selectComponent")}
             displayKey="name"
             valueKey="id"
             formatOption={(p) => {
               const cost =
                 p.standard_cost || p.average_cost || p.selling_price || 0;
-              return `${p.name} (${p.sku}) - $${parseFloat(cost).toFixed(
-                2
-              )}/${p.unit || "EA"}`;
+              return t("bom.addLine.optionFormat", {
+                name: p.name,
+                sku: p.sku,
+                cost: `$${parseFloat(cost).toFixed(2)}`,
+                unit: p.unit || "EA",
+              });
             }}
           />
         </div>
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Quantity
+            {t("bom.addLine.quantity")}
           </label>
           <div className="flex">
             <input
@@ -96,7 +101,7 @@ export default function BOMAddLineForm({
         </div>
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Unit Override
+            {t("bom.addLine.unitOverride")}
           </label>
           <select
             value={newLine.unit}
@@ -105,17 +110,17 @@ export default function BOMAddLineForm({
             }
             className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white"
           >
-            <option value="">Use component default</option>
+            <option value="">{t("bom.addLine.useDefault")}</option>
             {uoms.map((u) => (
               <option key={u.code} value={u.code}>
-                {u.code} - {u.name}
+                {t("bom.addLine.uomOption", { code: u.code, name: u.name })}
               </option>
             ))}
           </select>
         </div>
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Scrap Factor %
+            {t("bom.addLine.scrapFactor")}
           </label>
           <input
             type="number"
@@ -128,7 +133,9 @@ export default function BOMAddLineForm({
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-400 mb-1">Notes</label>
+          <label className="block text-sm text-gray-400 mb-1">
+            {t("bom.addLine.notes")}
+          </label>
           <input
             type="text"
             value={newLine.notes}
@@ -145,13 +152,13 @@ export default function BOMAddLineForm({
           disabled={loading || !newLine.component_id}
           className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
         >
-          Add Component
+          {t("bom.addLine.submit")}
         </button>
         <button
           onClick={onCancel}
           className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
         >
-          Cancel
+          {t("bom.addLine.cancel")}
         </button>
       </div>
     </div>

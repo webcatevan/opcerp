@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
+import { useI18n } from "../../hooks/useI18n";
 import { API_URL } from "../../config/api";
 import {
   INTAKE_UNIFIED_FLOW,
@@ -59,11 +60,12 @@ function Spinner() {
 }
 
 function StepHeader({ step, total, label }) {
+  const { t } = useI18n();
   return (
-    <div className="mb-6">
+    <div className="mb-6" data-zh-skip>
       <div className="flex items-center gap-3 mb-2">
         <span className="text-sm text-gray-400 font-medium">
-          Step {step} of {total}
+          {t("intake.step.of", { step, total })}
         </span>
         <span className="text-gray-600">·</span>
         <span className="text-sm font-semibold text-white">{label}</span>
@@ -100,9 +102,12 @@ const PREPARSE_KIND_LABELS = {
  * @returns {JSX.Element|null}
  */
 function PreParsePanel({ preparse }) {
+  const { t } = useI18n();
   if (!preparse) return null;
   const slots = Array.isArray(preparse.slots) ? preparse.slots : [];
-  const kindLabel = PREPARSE_KIND_LABELS[preparse.kind] || preparse.kind || "Detected";
+  const kindLabel = (
+    { bare: t("intake.preparse.bare"), raw3mf: t("intake.preparse.raw3mf"), sliced: t("intake.preparse.sliced") }[preparse.kind]
+  ) || preparse.kind || t("intake.preparse.detected");
   return (
     <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 mb-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -111,12 +116,12 @@ function PreParsePanel({ preparse }) {
         </span>
         {preparse.slot_count != null && (
           <span className="px-3 py-1 rounded-full bg-gray-800 border border-gray-700 text-sm text-gray-300">
-            {preparse.slot_count} slot{preparse.slot_count === 1 ? "" : "s"}
+            {t("intake.preparse.slots", { count: preparse.slot_count })}
           </span>
         )}
         {preparse.is_multi_material && (
           <span className="px-3 py-1 rounded-full bg-blue-500/20 border border-blue-500/40 text-sm text-blue-300">
-            Multi-material
+            {t("intake.preparse.multiMaterial")}
           </span>
         )}
         {preparse.model_name && (
@@ -171,6 +176,7 @@ function PreParsePanel({ preparse }) {
  * @returns {JSX.Element|null}
  */
 function PlatePicker({ plates, isRaw, selectedPlateIndex, onSelect }) {
+  const { t } = useI18n();
   if (!Array.isArray(plates) || plates.length === 0) return null;
   // Only plates with a usable plate_index are selectable; derive the header
   // count from these so it always matches the number of rendered rows (a plate
@@ -182,7 +188,7 @@ function PlatePicker({ plates, isRaw, selectedPlateIndex, onSelect }) {
   return (
     <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 mb-5">
       <h2 className="text-base font-semibold text-white mb-1">
-        Choose a plate
+        {t("intake.plate.choose")}
       </h2>
       <p className="text-gray-500 text-sm mb-4">
         {isRaw
@@ -249,7 +255,7 @@ function PlatePicker({ plates, isRaw, selectedPlateIndex, onSelect }) {
                       )}
                       {p.is_multi_material && (
                         <span className="px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-500/40 text-xs text-blue-300">
-                          Multi-material
+                          {t("intake.preparse.multiMaterial")}
                         </span>
                       )}
                     </>
@@ -292,6 +298,7 @@ function PlatePicker({ plates, isRaw, selectedPlateIndex, onSelect }) {
  * @returns {JSX.Element}
  */
 function MaterialSelectRow({ slot, slotId, items, chosen, onPick }) {
+  const { t } = useI18n();
   // Distinct material types present in the catalog.
   const typeOptions = [];
   const seenTypes = new Set();
@@ -333,7 +340,7 @@ function MaterialSelectRow({ slot, slotId, items, chosen, onPick }) {
           style={{ backgroundColor: slot?.color_hex || "#888" }}
         />
         <span className="text-white font-medium">
-          {slot?.filament_type || `Slot ${slotId}`}
+          {slot?.filament_type || t("intake.slot.label", { id: slotId })}
         </span>
         <span className="text-gray-400 text-sm">
           {slot?.used_g != null ? `${slot.used_g.toFixed(1)} g` : ""}
@@ -347,19 +354,19 @@ function MaterialSelectRow({ slot, slotId, items, chosen, onPick }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Material</label>
+          <label className="block text-xs text-gray-400 mb-1">{t("intake.field.material")}</label>
           <SearchableSelect
             options={typeOptions}
             value={selectedType}
             onChange={(val) => pickFirstColorForType(val)}
-            placeholder="Select material…"
+            placeholder={t("intake.ph.selectMaterial")}
             displayKey="name"
             valueKey="id"
             formatOption={(opt) => opt.name}
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Color</label>
+          <label className="block text-xs text-gray-400 mb-1">{t("intake.field.color")}</label>
           <SearchableSelect
             options={colorOptions}
             value={chosen?.product_id != null ? String(chosen.product_id) : ""}
@@ -367,7 +374,7 @@ function MaterialSelectRow({ slot, slotId, items, chosen, onPick }) {
               const it = items.find((x) => String(x.id) === val);
               if (it) onPick(it);
             }}
-            placeholder={selectedType ? "Select color…" : "Pick a material first"}
+            placeholder={selectedType ? t("intake.ph.selectColor") : t("intake.ph.pickMaterialFirst")}
             displayKey="name"
             valueKey="id"
             formatOption={(opt) => (
@@ -400,6 +407,7 @@ function MaterialSelectRow({ slot, slotId, items, chosen, onPick }) {
  * @returns {JSX.Element}
  */
 function BareMeshMaterialPicker({ items, chosen, onPick }) {
+  const { t } = useI18n();
   // Distinct material types present in the catalog.
   const typeOptions = [];
   const seenTypes = new Set();
@@ -431,13 +439,13 @@ function BareMeshMaterialPicker({ items, chosen, onPick }) {
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-1">
-          Material
+          {t("intake.field.material")}
         </label>
         <SearchableSelect
           options={typeOptions}
           value={selectedType}
           onChange={(val) => pickFirstColorForType(val)}
-          placeholder="Select material…"
+          placeholder={t("intake.ph.selectMaterial")}
           displayKey="name"
           valueKey="id"
           formatOption={(opt) => opt.name}
@@ -445,7 +453,7 @@ function BareMeshMaterialPicker({ items, chosen, onPick }) {
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-1">
-          Color
+          {t("intake.field.color")}
         </label>
         <SearchableSelect
           options={colorOptions}
@@ -454,7 +462,7 @@ function BareMeshMaterialPicker({ items, chosen, onPick }) {
             const it = items.find((x) => String(x.id) === val);
             if (it) onPick(it);
           }}
-          placeholder={selectedType ? "Select color…" : "Pick a material first"}
+          placeholder={selectedType ? t("intake.ph.selectColor") : t("intake.ph.pickMaterialFirst")}
           displayKey="name"
           valueKey="id"
           formatOption={(opt) => (
@@ -704,6 +712,7 @@ const catalogMaterialToSliceProfile = (item) => {
 // ---------------------------------------------------------------------------
 
 export default function AdminIntakeStudio() {
+  const { t } = useI18n();
   const toast = useToast();
   const api = useApi();
   const { isPro, hasFeature, loading: flagsLoading } = useFeatureFlags();
@@ -875,11 +884,11 @@ export default function AdminIntakeStudio() {
 
   if (!isPro) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" data-zh-skip>
         <div>
-          <h1 className="text-2xl font-bold text-white">Intake Studio</h1>
+          <h1 className="text-2xl font-bold text-white">{t("intake.studio.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Drop a sliced file and create a sellable SKU in minutes
+            {t("intake.studio.subtitle")}
           </p>
         </div>
         <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-6 text-center">
@@ -896,19 +905,15 @@ export default function AdminIntakeStudio() {
               d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
             />
           </svg>
-          <h3 className="text-lg font-semibold text-white mb-2">PRO Feature</h3>
+          <h3 className="text-lg font-semibold text-white mb-2">{t("intake.studio.proFeature")}</h3>
           <p className="text-gray-400 mb-4">
-            Intake Studio lets you drop a 3D model (.3mf, sliced on the server)
-            or a pre-sliced .gcode.3mf, automatically match filament spools from
-            your inventory, configure print work centers and finishing operations,
-            and instantly create a sellable SKU with a fully costed routing — all
-            in one guided workflow.
+            {t("intake.studio.proBody")}
           </p>
           <a
             href="/pricing"
             className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition-colors"
           >
-            Upgrade to PRO
+            {t("intake.studio.upgrade")}
           </a>
         </div>
       </div>
@@ -1026,7 +1031,7 @@ export default function AdminIntakeStudio() {
       !name.endsWith(".gcode.3mf") &&
       !isBareMesh(name)
     ) {
-      toast.error("Please select a .stl, .obj, .3mf or .gcode.3mf file");
+      toast.error(t("intake.toast.selectFile"));
       return;
     }
     // A new file invalidates everything downstream — start from a clean slate.
@@ -1248,7 +1253,7 @@ export default function AdminIntakeStudio() {
           if (willSlice && (res.status === 504 || res.status === 524)) {
             sliceTimeoutToast();
           } else {
-            toast.error(body.detail || `Parse failed (${res.status})`);
+            toast.error(body.detail || t("intake.toast.parseFailed", { status: res.status }));
           }
           return null;
         }
@@ -1298,9 +1303,9 @@ export default function AdminIntakeStudio() {
             if (res.status === 504) {
               sliceTimeoutToast();
             } else if (res.status === 404) {
-              toast.error("Slice job expired — please retry.");
+              toast.error(t("intake.toast.sliceExpired"));
             } else {
-              toast.error(body.detail || `Slice failed (${res.status})`);
+              toast.error(body.detail || t("intake.toast.sliceFailed", { status: res.status }));
             }
             return null;
           }
@@ -1361,7 +1366,7 @@ export default function AdminIntakeStudio() {
           // picker/staged state intact (same early-return semantics as any
           // other parse failure) so the operator can simply try again.
           toast.error(
-            "Slice queue is full — the server is busy. Try again in a minute.",
+            t("intake.toast.sliceQueueFull"),
             8000,
           );
           return;
@@ -1474,7 +1479,7 @@ export default function AdminIntakeStudio() {
     } catch (err) {
       // Suppress a stale upload's error toast (its file was already superseded).
       if (isStaleUpload()) return;
-      toast.error(err.message || "Upload failed");
+      toast.error(err.message || t("intake.toast.uploadFailed"));
     } finally {
       // Only the live upload owns the busy spinner; a stale one clearing it
       // would prematurely hide the spinner for the upload that replaced it.
@@ -1590,7 +1595,7 @@ export default function AdminIntakeStudio() {
         // at the create step; the picker stays intact (early return) so the
         // operator can intake per plate or retry after the deploy.
         toast.error(
-          "Assembly intake needs the updated backend — deploy the latest wheel.",
+          t("intake.toast.assemblyBackend"),
           10000,
         );
         return;
@@ -1599,13 +1604,13 @@ export default function AdminIntakeStudio() {
         // Worker busy — the slice queue is full. Retryable: picker state stays
         // intact so the operator can simply try again.
         toast.error(
-          "Slice queue is full — the server is busy. Try again in a minute.",
+          t("intake.toast.sliceQueueFull"),
           8000,
         );
         return;
       }
       if (submitRes.status !== 202 || !submitBody.job_id) {
-        toast.error(submitBody.detail || `Slice failed (${submitRes.status})`);
+        toast.error(submitBody.detail || t("intake.toast.sliceFailed", { status: submitRes.status }));
         return;
       }
       // Poll GET /slice-status/{job_id} to done — identical loop shape to
@@ -1634,9 +1639,9 @@ export default function AdminIntakeStudio() {
           if (res.status === 504) {
             sliceTimeoutToast();
           } else if (res.status === 404) {
-            toast.error("Slice job expired — please retry.");
+            toast.error(t("intake.toast.sliceExpired"));
           } else {
-            toast.error(body.detail || `Slice failed (${res.status})`);
+            toast.error(body.detail || t("intake.toast.sliceFailed", { status: res.status }));
           }
           return;
         }
@@ -1667,7 +1672,7 @@ export default function AdminIntakeStudio() {
             Number.isFinite(p.plate_index)
         );
       if (!platesUsable) {
-        toast.error("Slicing returned no usable plate data — please retry.");
+        toast.error(t("intake.toast.sliceNoData"));
         return;
       }
       // Work centers for the panel's pickers. Awaited here (not fire-and-
@@ -1686,7 +1691,7 @@ export default function AdminIntakeStudio() {
     } catch (err) {
       // Suppress a stale upload's error toast (already superseded).
       if (isStaleUpload()) return;
-      toast.error(err.message || "Upload failed");
+      toast.error(err.message || t("intake.toast.uploadFailed"));
     } finally {
       // Only the live upload owns the busy spinner (same rule as uploadIntakeFile).
       if (!isStaleUpload()) {
@@ -1773,7 +1778,7 @@ export default function AdminIntakeStudio() {
       setStep(3);
     } catch (err) {
       if (isStale()) return;
-      toast.error(err.message || "Spool match failed");
+      toast.error(err.message || t("intake.toast.spoolMatchFailed"));
     } finally {
       if (!isStale()) {
         setMatchBusy(false);
@@ -1841,11 +1846,11 @@ export default function AdminIntakeStudio() {
         setMaterialsError(mode);
         if (fetchFailed) {
           toast.error(
-            "Couldn't load the purchasable materials catalog. Check your connection and try again."
+            t("intake.toast.materialsCatalogFailed")
           );
         } else {
           toast.error(
-            "No purchasable materials found. Add materials to your catalog, then retry."
+            t("intake.toast.noMaterials")
           );
         }
         // Render Step 3 in its error/empty state rather than a trap.
@@ -1928,7 +1933,7 @@ export default function AdminIntakeStudio() {
       setStep(3);
     } catch (err) {
       if (isStale()) return;
-      toast.error(err.message || "Failed to load materials");
+      toast.error(err.message || t("intake.toast.loadMaterialsFailed"));
     } finally {
       if (!isStale()) {
         setMatchBusy(false);
@@ -1957,7 +1962,7 @@ export default function AdminIntakeStudio() {
       if (mappedWcId) {
         setPrintWorkCenterId(mappedWcId);
       }
-      // Seed SKU code from product name unless the operator has edited it
+      // Seed {t("intake.field.skuCode")} from product name unless the operator has edited it
       if (!skuEdited && productName) {
         setSkuCode(buildSuggestedSku(productName));
       }
@@ -1975,7 +1980,7 @@ export default function AdminIntakeStudio() {
         runPreview({ printWorkCenterId: mappedWcId });
       }
     } catch (err) {
-      toast.error(err.message || "Failed to load context");
+      toast.error(err.message || t("intake.toast.loadContextFailed"));
     } finally {
       setContextBusy(false);
     }
@@ -1999,7 +2004,7 @@ export default function AdminIntakeStudio() {
         if (upload.ok) {
           imageUrl = upload.url;
         } else {
-          toast.warning(`Plate preview not saved as product image: ${upload.error}`);
+          toast.warning(t("intake.toast.imageNotSaved", { error: upload.error }));
         }
       }
       const body = {
@@ -2075,9 +2080,9 @@ export default function AdminIntakeStudio() {
       }
       setSkuResult(data);
       setStep(5);
-      toast.success(`SKU ${data.product?.sku} created`);
+      toast.success(t("intake.toast.skuCreated", { sku: data.product?.sku }));
     } catch (err) {
-      toast.error(err.message || "SKU creation failed");
+      toast.error(err.message || t("intake.toast.skuFailed"));
       // The server refused the product, so nothing uses the uploaded image.
       // (On a network error the product may exist, so keep the file.)
       if (imageUrl && err?.status >= 400) discardUploadedProductImage(imageUrl);
@@ -2295,12 +2300,12 @@ export default function AdminIntakeStudio() {
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-6" data-zh-skip>
       {/* Page header */}
       <div>
-        <h1 className="text-2xl font-bold text-white">Intake Studio</h1>
+        <h1 className="text-2xl font-bold text-white">{t("intake.studio.title")}</h1>
         <p className="text-gray-400 mt-1">
-          Drop a sliced file and create a sellable SKU in minutes
+          {t("intake.studio.subtitle")}
         </p>
       </div>
 
@@ -2313,15 +2318,15 @@ export default function AdminIntakeStudio() {
               5-step single-plate wizard — reflect that in the header so the
               progress bar doesn't promise steps that never come. */}
           {unifiedFlow && assemblyParse ? (
-            <StepHeader step={2} total={2} label="Create assembly" />
+            <StepHeader step={2} total={2} label={t("intake.step.createAssembly")} />
           ) : unifiedFlow &&
             intakeMode === "assembly" &&
             isMultiPlatePending ? (
-            <StepHeader step={1} total={2} label="Slice all plates" />
+            <StepHeader step={1} total={2} label={t("intake.step.sliceAll")} />
           ) : isMultiPlatePending && intakeMode === "plateLayouts" ? (
-            <StepHeader step={1} total={1} label="Parts and plate layouts" />
+            <StepHeader step={1} total={1} label={t("intake.step.plateLayouts")} />
           ) : (
-            <StepHeader step={1} total={5} label="Upload file" />
+            <StepHeader step={1} total={5} label={t("intake.step.upload")} />
           )}
 
           {uploadBusy ? (
@@ -2331,23 +2336,22 @@ export default function AdminIntakeStudio() {
                 <>
                   <p className="text-gray-400">
                     {preparseResult?.plate_count
-                      ? `Slicing all ${preparseResult.plate_count} plates — this can take several minutes.`
-                      : "Slicing all plates — this can take several minutes."}
+                      ? t("intake.busy.slicingAllCount", { count: preparseResult.plate_count })
+                      : t("intake.busy.slicingAll")}
                   </p>
                   <p className="text-gray-600 text-sm">
-                    Every plate is sliced in one server job; the assembly form
-                    opens when it finishes.
+                    {t("intake.busy.slicingAllHint")}
                   </p>
                 </>
               ) : busyMode === "slicing" ? (
                 <>
-                  <p className="text-gray-400">Slicing your model…</p>
+                  <p className="text-gray-400">{t("intake.busy.slicing")}</p>
                   <p className="text-gray-600 text-sm">
-                    Bambu Studio is slicing on the server — large files can take several minutes.
+                    {t("intake.busy.slicingHint")}
                   </p>
                 </>
               ) : (
-                <p className="text-gray-400">Parsing file…</p>
+                <p className="text-gray-400">{t("intake.busy.parsing")}</p>
               )}
             </div>
           ) : pendingMesh ? (
@@ -2371,21 +2375,12 @@ export default function AdminIntakeStudio() {
                 <span className="font-medium text-white">{pendingMesh.name}</span>
               </div>
               <h2 className="text-base font-semibold text-white">
-                Slicing options
+                {t("intake.slice.options")}
               </h2>
               {unifiedFlow ? (
-                <p className="text-gray-500 text-sm">
-                  A bare model has no embedded profile. Pick the purchasable
-                  material you&apos;ll print it in — that one choice drives both
-                  how it&apos;s sliced and its cost. Choose a printer and quality
-                  to slice against.
-                </p>
+<p className="text-gray-500 text-sm">{t("intake.slice.bareHintUnified")}</p>
               ) : (
-                <p className="text-gray-500 text-sm">
-                  A bare model has no embedded profile, so it&apos;s sliced on the
-                  server using a reference profile. Pick the material, printer and
-                  quality to slice against.
-                </p>
+<p className="text-gray-500 text-sm">{t("intake.slice.bareHint")}</p>
               )}
 
               {unifiedFlow && bomMaterials.length === 0 ? (
@@ -2396,14 +2391,14 @@ export default function AdminIntakeStudio() {
                 bomMaterialsLoading ? (
                   <div className="text-gray-400 text-sm bg-gray-800/50 border border-gray-700 rounded-lg p-3 flex items-center gap-3">
                     <span className="inline-block w-3 h-3 rounded-full border-2 border-gray-500 border-t-transparent animate-spin" />
-                    <span>Loading your purchasable materials…</span>
+                    <span>{t("intake.materials.loading")}</span>
                   </div>
                 ) : (
                   <div className="text-yellow-400/90 text-sm bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 flex items-center gap-3">
                     <span>
                       {bomMaterialsError === "failed"
-                        ? "Couldn't load your purchasable materials catalog. Check your connection and retry."
-                        : "No purchasable materials in your catalog. Add materials, then retry."}
+                        ? t("intake.materials.loadFailed")
+                        : t("intake.materials.empty")}
                     </span>
                     <button
                       onClick={() => {
@@ -2415,7 +2410,7 @@ export default function AdminIntakeStudio() {
                       }}
                       className="ml-auto border border-yellow-500/40 text-yellow-300 hover:bg-yellow-500/10 px-3 py-1 rounded-lg text-xs transition-colors"
                     >
-                      Retry
+                      {t("intake.common.retry")}
                     </button>
                   </div>
                 )
@@ -2448,7 +2443,7 @@ export default function AdminIntakeStudio() {
                   return (
                     <div className="space-y-2">
                       <p className="text-gray-400 text-xs">
-                        Slice profile:{" "}
+                        {t("intake.slice.profile")}:{" "}
                         <span className="text-gray-200 font-medium">
                           {effective}
                         </span>
@@ -2456,20 +2451,20 @@ export default function AdminIntakeStudio() {
                           <>
                             <span className="text-yellow-500/90">
                               {" "}
-                              (overridden)
+                              {t("intake.slice.overridden")}
                             </span>
                             <button
                               type="button"
                               onClick={() => setSliceProfileOverride("")}
                               className="ml-2 text-blue-400 hover:text-blue-300 underline"
                             >
-                              Reset to auto
+                              {t("intake.slice.resetAuto")}
                             </button>
                           </>
                         ) : derived.exact ? (
-                          <span className="text-gray-600"> (matched)</span>
+                          <span className="text-gray-600"> {t("intake.slice.matched")}</span>
                         ) : (
-                          <span className="text-gray-600"> (auto)</span>
+                          <span className="text-gray-600"> {t("intake.slice.auto")}</span>
                         )}
                       </p>
                       {!sliceProfileOverride && !derived.exact && (
@@ -2481,7 +2476,7 @@ export default function AdminIntakeStudio() {
                       )}
                       <details className="text-xs">
                         <summary className="cursor-pointer text-gray-500 hover:text-gray-400">
-                          Advanced: override slice profile
+                          {t("intake.slice.advanced")}
                         </summary>
                         <div className="mt-2">
                           <select
@@ -2515,7 +2510,7 @@ export default function AdminIntakeStudio() {
                     htmlFor="slice-material"
                     className="block text-sm font-medium text-gray-300 mb-1"
                   >
-                    Material
+                    {t("intake.field.material")}
                   </label>
                   <select
                     id="slice-material"
@@ -2536,7 +2531,7 @@ export default function AdminIntakeStudio() {
                     htmlFor="slice-printer"
                     className="block text-sm text-gray-400 mb-1"
                   >
-                    Printer
+                    {t("intake.field.printer")}
                   </label>
                   <select
                     id="slice-printer"
@@ -2556,7 +2551,7 @@ export default function AdminIntakeStudio() {
                     htmlFor="slice-quality"
                     className="block text-sm text-gray-400 mb-1"
                   >
-                    Quality
+                    {t("intake.field.quality")}
                   </label>
                   <select
                     id="slice-quality"
@@ -2579,18 +2574,18 @@ export default function AdminIntakeStudio() {
                   disabled={unifiedFlow && !stagedMaterial}
                   className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2 rounded-lg font-medium transition-colors"
                 >
-                  Slice &amp; continue
+                  {t("intake.slice.continue")}
                 </button>
                 {unifiedFlow && !stagedMaterial && (
                   <span className="text-gray-500 text-sm">
-                    Pick a material to continue
+                    {t("intake.slice.pickMaterial")}
                   </span>
                 )}
                 <button
                   onClick={() => setPendingMesh(null)}
                   className="border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-gray-300 px-4 py-2 rounded-lg transition-colors"
                 >
-                  Choose a different file
+                  {t("intake.common.chooseDifferentFile")}
                 </button>
               </div>
             </div>
@@ -2667,7 +2662,7 @@ export default function AdminIntakeStudio() {
                       onClick={handleReset}
                       className="border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-gray-300 px-4 py-2 rounded-lg transition-colors"
                     >
-                      Choose a different file
+                      {t("intake.common.chooseDifferentFile")}
                     </button>
                   </div>
                 </>
@@ -2685,18 +2680,18 @@ export default function AdminIntakeStudio() {
                       disabled={selectedPlateIndex == null}
                       className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2 rounded-lg font-medium transition-colors"
                     >
-                      {isRawPreparse ? "Slice & continue" : "Continue"}
+                      {isRawPreparse ? t("intake.slice.continue") : t("intake.common.continue")}
                     </button>
                     {selectedPlateIndex == null && (
                       <span className="text-gray-500 text-sm">
-                        Pick a plate to continue
+                        {t("intake.plate.pickContinue")}
                       </span>
                     )}
                     <button
                       onClick={handleReset}
                       className="border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-gray-300 px-4 py-2 rounded-lg transition-colors"
                     >
-                      Choose a different file
+                      {t("intake.common.chooseDifferentFile")}
                     </button>
                   </div>
                 </>
@@ -2728,11 +2723,11 @@ export default function AdminIntakeStudio() {
                 />
               </svg>
               <p className="text-lg font-medium text-white mb-2">
-                Drop a 3D model (.stl/.obj) or a Bambu .3mf here
+                {t("intake.upload.drop")}
               </p>
               <p className="text-gray-400 text-sm mb-4">or</p>
               <label className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium cursor-pointer transition-colors">
-                Browse Files
+                {t("intake.upload.browse")}
                 <input
                   type="file"
                   accept=".3mf,.gcode.3mf,.stl,.obj"
@@ -2755,7 +2750,7 @@ export default function AdminIntakeStudio() {
       {/* ------------------------------------------------------------------ */}
       {step === 2 && parseResult && (
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
-          <StepHeader step={2} total={5} label="Review" />
+          <StepHeader step={2} total={5} label={t("intake.step.review")} />
 
           <div className="flex flex-col lg:flex-row gap-6 mb-6">
             {/* Thumbnail */}
@@ -2774,7 +2769,7 @@ export default function AdminIntakeStudio() {
               {/* Product name */}
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">
-                  Product name
+                  {t("intake.field.productName")}
                 </label>
                 <input
                   type="text"
@@ -2813,7 +2808,7 @@ export default function AdminIntakeStudio() {
                 )}
                 {parseResult.is_multi_material && (
                   <span className="px-3 py-1 rounded-full bg-blue-500/20 border border-blue-500/40 text-sm text-blue-300">
-                    Multi-material
+                    {t("intake.preparse.multiMaterial")}
                   </span>
                 )}
               </div>
@@ -2829,19 +2824,19 @@ export default function AdminIntakeStudio() {
                     AMS
                   </th>
                   <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">
-                    Color
+                    {t("intake.field.color")}
                   </th>
                   <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">
-                    Type
+                    {t("intake.field.type")}
                   </th>
                   <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">
-                    Material
+                    {t("intake.field.material")}
                   </th>
                   <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">
-                    Grams
+                    {t("intake.field.grams")}
                   </th>
                   <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">
-                    Meters
+                    {t("intake.field.meters")}
                   </th>
                 </tr>
               </thead>
@@ -2896,12 +2891,12 @@ export default function AdminIntakeStudio() {
           {/* Where the slice file goes: a new product, or an existing one */}
           <div
             role="radiogroup"
-            aria-label="Slice file destination"
+            aria-label={t("intake.step.destination")}
             className="inline-flex mb-4 rounded-lg border border-gray-700 overflow-hidden"
           >
             {[
-              ["new", "New product"],
-              ["existing", "Existing product"],
+              ["new", t("intake.dest.new")],
+              ["existing", t("intake.dest.existing")],
             ].map(([value, label]) => (
               <button
                 key={value}
@@ -2942,13 +2937,13 @@ export default function AdminIntakeStudio() {
                 onClick={() => setStep(1)}
                 className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-4 py-2 rounded-lg transition-colors"
               >
-                Back
+                {t("intake.common.back")}
               </button>
               <button
                 onClick={handleReset}
                 className="border border-gray-700 text-gray-500 hover:bg-gray-800 hover:text-gray-300 px-4 py-2 rounded-lg transition-colors"
               >
-                Start over
+                {t("intake.common.startOver")}
               </button>
             </div>
             {attachTarget === "new" && (
@@ -2958,7 +2953,7 @@ export default function AdminIntakeStudio() {
                 className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
               >
                 {matchBusy && <Spinner />}
-                {unifiedFlow ? "Next: select material" : "Next: match spools"}
+                {unifiedFlow ? t("intake.materials.next") : t("intake.match.next")}
               </button>
             )}
           </div>
@@ -2973,7 +2968,7 @@ export default function AdminIntakeStudio() {
           <StepHeader
             step={3}
             total={5}
-            label={unifiedFlow ? "Select material" : "Match spools"}
+            label={unifiedFlow ? t("intake.materials.select") : t("intake.match.spools")}
           />
 
           {matchBusy || matchResults == null ? (
@@ -3008,7 +3003,7 @@ export default function AdminIntakeStudio() {
                     disabled={matchBusy}
                     className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg transition-colors"
                   >
-                    Retry
+                    {t("intake.common.retry")}
                   </button>
                 </div>
               ) : (
@@ -3062,7 +3057,7 @@ export default function AdminIntakeStudio() {
                           }}
                         />
                         <span className="text-white font-medium">
-                          {slot?.filament_type || `Slot ${result.slot_id}`}
+                          {slot?.filament_type || t("intake.slot.label", { id: result.slot_id })}
                         </span>
                         <span className="text-gray-400 text-sm">
                           {result.used_g != null
@@ -3078,7 +3073,7 @@ export default function AdminIntakeStudio() {
 
                       {result.suggestions.length === 0 ? (
                         <p className="text-yellow-400 text-sm">
-                          No match — pick manually
+                          {t("intake.match.noMatch")}
                         </p>
                       ) : (
                         <SearchableSelect
@@ -3099,7 +3094,7 @@ export default function AdminIntakeStudio() {
                               }));
                             }
                           }}
-                          placeholder="Select spool…"
+                          placeholder={t("intake.ph.selectSpool")}
                           displayKey="name"
                           valueKey="id"
                           formatOption={(opt) => opt.name}
@@ -3116,7 +3111,7 @@ export default function AdminIntakeStudio() {
                   onClick={() => setStep(2)}
                   className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-4 py-2 rounded-lg transition-colors"
                 >
-                  Back
+                  {t("intake.common.back")}
                 </button>
                 <button
                   onClick={() => {
@@ -3147,7 +3142,7 @@ export default function AdminIntakeStudio() {
       {/* ------------------------------------------------------------------ */}
       {step === 4 && (
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
-          <StepHeader step={4} total={5} label="Configure & price" />
+          <StepHeader step={4} total={5} label={t("intake.step.configure")} />
 
           {contextBusy || context == null ? (
             <div className="flex items-center justify-center py-12">
@@ -3155,15 +3150,15 @@ export default function AdminIntakeStudio() {
             </div>
           ) : (
             <>
-              {/* Print work center */}
+              {/* {t("intake.field.printWc")} */}
               <div className="mb-6">
                 <h2 className="text-base font-semibold text-white mb-3">
-                  Print work center
+                  {t("intake.field.printWc")}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Work center
+                      {t("intake.field.workCenter")}
                     </label>
                     <SearchableSelect
                       options={(context.work_centers || [])
@@ -3178,7 +3173,7 @@ export default function AdminIntakeStudio() {
                         setPrintWorkCenterId(v);
                         runPreview({ printWorkCenterId: v });
                       }}
-                      placeholder="Select work center…"
+                      placeholder={t("intake.ph.selectWc")}
                       displayKey="name"
                       valueKey="id"
                       formatOption={(opt) => opt.name}
@@ -3186,7 +3181,7 @@ export default function AdminIntakeStudio() {
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Print time
+                      {t("intake.field.printTime")}
                     </label>
                     <div className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white">
                       {secondsToHms(parseResult.print_time_seconds)}
@@ -3194,7 +3189,7 @@ export default function AdminIntakeStudio() {
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Parts on this plate
+                      {t("intake.field.partsOnPlate")}
                     </label>
                     <input
                       type="number"
@@ -3208,12 +3203,12 @@ export default function AdminIntakeStudio() {
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
                     />
                     <p className="text-gray-600 text-xs mt-1">
-                      Per-unit cost = plate &divide; parts.
+                      {t("intake.field.perUnitCost")}
                     </p>
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      SKU code
+                      {t("intake.field.skuCode")}
                     </label>
                     <input
                       type="text"
@@ -3226,37 +3221,37 @@ export default function AdminIntakeStudio() {
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
                     />
                     <p className="text-gray-600 text-xs mt-1">
-                      Letters, numbers, hyphens — auto-uppercased on save.
+                      {t("intake.field.skuHint")}
                     </p>
                   </div>
                 </div>
               </div>
 
-              {/* Product details */}
+              {/* {t("intake.field.productDetails")} */}
               <div className="mb-6">
                 <h2 className="text-base font-semibold text-white mb-3">
-                  Product details
+                  {t("intake.field.productDetails")}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Item type
+                      {t("intake.field.itemType")}
                     </label>
                     <select
                       value={itemType}
                       onChange={(e) => setItemType(e.target.value)}
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
                     >
-                      {INTAKE_ITEM_TYPES.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
+                      {INTAKE_ITEM_TYPES.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {t(`intake.itemType.${opt.value}`)}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Category
+                      {t("intake.field.category")}
                       <span className="text-gray-600 font-normal ml-1">
                         (optional)
                       </span>
@@ -3266,7 +3261,7 @@ export default function AdminIntakeStudio() {
                           onClick={() => setCategoryId(null)}
                           className="ml-2 text-xs text-blue-400 hover:text-blue-300"
                         >
-                          Clear
+                          {t("intake.common.clear")}
                         </button>
                       )}
                     </label>
@@ -3277,7 +3272,7 @@ export default function AdminIntakeStudio() {
                       }))}
                       value={categoryId != null ? String(categoryId) : ""}
                       onChange={(val) => setCategoryId(val || null)}
-                      placeholder="No category…"
+                      placeholder={t("intake.ph.noCategory")}
                       displayKey="name"
                       valueKey="id"
                       formatOption={(opt) => opt.name}
@@ -3290,7 +3285,7 @@ export default function AdminIntakeStudio() {
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-base font-semibold text-white">
-                    Finishing operations
+                    {t("intake.finishing.title")}
                     <span className="text-gray-500 font-normal text-sm ml-2">
                       (optional)
                     </span>
@@ -3312,13 +3307,13 @@ export default function AdminIntakeStudio() {
                         d="M12 4v16m8-8H4"
                       />
                     </svg>
-                    Add operation
+                    {t("intake.finishing.add")}
                   </button>
                 </div>
 
                 {finishingOps.length === 0 ? (
                   <p className="text-gray-600 text-sm">
-                    No finishing operations — click "Add operation" to include
+                    {t("intake.finishing.empty")}
                     post-print steps like support removal or painting.
                   </p>
                 ) : (
@@ -3332,7 +3327,7 @@ export default function AdminIntakeStudio() {
                         <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
                           <div>
                             <label className="block text-xs text-gray-400 mb-1">
-                              Work center
+                              {t("intake.field.workCenter")}
                             </label>
                             <SearchableSelect
                               options={(context.work_centers || [])
@@ -3346,7 +3341,7 @@ export default function AdminIntakeStudio() {
                               onChange={(val) =>
                                 updateFinishingOp(idx, "work_center_id", val)
                               }
-                              placeholder="Work center…"
+                              placeholder={t("intake.ph.workCenter")}
                               displayKey="name"
                               valueKey="id"
                               formatOption={(opt) => opt.name}
@@ -3354,7 +3349,7 @@ export default function AdminIntakeStudio() {
                           </div>
                           <div>
                             <label className="block text-xs text-gray-400 mb-1">
-                              Operation name
+                              {t("intake.finishing.opName")}
                             </label>
                             <input
                               type="text"
@@ -3366,13 +3361,13 @@ export default function AdminIntakeStudio() {
                                   e.target.value
                                 )
                               }
-                              placeholder="e.g. Support removal"
+                              placeholder={t("intake.ph.supportRemoval")}
                               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
                             />
                           </div>
                           <div>
                             <label className="block text-xs text-gray-400 mb-1">
-                              Type
+                              {t("intake.field.type")}
                             </label>
                             <select
                               value={op.operation_type || ""}
@@ -3385,16 +3380,16 @@ export default function AdminIntakeStudio() {
                               }
                               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
                             >
-                              {FINISHING_OPERATION_TYPES.map((t) => (
-                                <option key={t.value} value={t.value}>
-                                  {t.label}
+                              {FINISHING_OPERATION_TYPES.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.value ? t(`intake.finishing.type.${opt.value}`) : t("intake.finishing.type.none")}
                                 </option>
                               ))}
                             </select>
                           </div>
                           <div>
                             <label className="block text-xs text-gray-400 mb-1">
-                              Run time (min)
+                              {t("intake.finishing.runMin")}
                             </label>
                             <input
                               type="number"
@@ -3413,7 +3408,7 @@ export default function AdminIntakeStudio() {
                           <div className="flex gap-2 items-end">
                             <div className="flex-1">
                               <label className="block text-xs text-gray-400 mb-1">
-                                Setup (min)
+                                {t("intake.finishing.setupMin")}
                               </label>
                               <input
                                 type="number"
@@ -3432,7 +3427,7 @@ export default function AdminIntakeStudio() {
                             <button
                               onClick={() => removeFinishingOp(idx)}
                               className="text-gray-500 hover:text-red-400 p-2 transition-colors flex-shrink-0"
-                              title="Remove"
+                              title={t("intake.common.remove")}
                             >
                               <svg
                                 className="w-4 h-4"
@@ -3455,7 +3450,7 @@ export default function AdminIntakeStudio() {
                         <div className="border-t border-gray-700 pt-2">
                           <div className="flex items-center justify-between mb-1">
                             <span className="text-xs text-gray-500">
-                              Materials
+                              {t("intake.field.materials")}
                             </span>
                             <button
                               onClick={() => setMatModalOpIdx(idx)}
@@ -3498,7 +3493,7 @@ export default function AdminIntakeStudio() {
                                       runPreview({ finishingOps: next });
                                     }}
                                     className="text-gray-500 hover:text-red-400 ml-2 transition-colors"
-                                    title="Remove material"
+                                    title={t("intake.common.removeMaterial")}
                                   >
                                     ×
                                   </button>
@@ -3516,17 +3511,17 @@ export default function AdminIntakeStudio() {
               {/* Pricing */}
               <div className="mb-6">
                 <h2 className="text-base font-semibold text-white mb-3">
-                  Pricing
+                  {t("intake.pricing.title")}
                 </h2>
 
                 {/* Estimated cost panel — shown BEFORE the price input */}
                 <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 mb-4">
                   {previewBusy && (
-                    <p className="text-gray-400 text-sm">Calculating…</p>
+                    <p className="text-gray-400 text-sm">{t("intake.pricing.calculating")}</p>
                   )}
                   {!previewBusy && estimatedCost == null && (
                     <p className="text-gray-500 text-sm">
-                      Pick a work center to estimate cost.
+                      {t("intake.pricing.pickWc")}
                     </p>
                   )}
                   {!previewBusy && estimatedCost != null && (
@@ -3550,14 +3545,14 @@ export default function AdminIntakeStudio() {
                     disabled={previewBusy || !printWorkCenterId}
                     className="text-xs text-blue-400 hover:text-blue-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    Recalculate cost
+                    {t("intake.pricing.recalc")}
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Selling price ($)
+                      {t("intake.pricing.sellingPrice")}
                     </label>
                     <input
                       type="number"
@@ -3619,7 +3614,7 @@ export default function AdminIntakeStudio() {
                       {/* Cost row */}
                       <div className="flex justify-between items-center px-4 py-3 bg-gray-800/60">
                         <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                          Cost
+                          {t("intake.pricing.cost")}
                         </span>
                         {hasCost ? (
                           <span className="font-semibold text-white">
@@ -3638,7 +3633,7 @@ export default function AdminIntakeStudio() {
                         <>
                           <div className="px-4 py-2 bg-gray-800/30 border-t border-gray-700">
                             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                              Retail
+                              {t("intake.pricing.retail")}
                               <span className="font-normal normal-case ml-1 text-gray-600">
                                 (suggested by margin)
                               </span>
@@ -3665,7 +3660,7 @@ export default function AdminIntakeStudio() {
                                     {m}% margin
                                   </span>
                                   {isDefault && (
-                                    <span className="text-yellow-400 text-xs" title="default">
+                                    <span className="text-yellow-400 text-xs" title={t("intake.common.default")}>
                                       ★
                                     </span>
                                   )}
@@ -3691,7 +3686,7 @@ export default function AdminIntakeStudio() {
                                       }}
                                       className="text-xs text-blue-400 hover:text-blue-300 border border-blue-500/40 hover:border-blue-400 px-2 py-0.5 rounded transition-colors"
                                     >
-                                      Use
+                                      {t("intake.pricing.use")}
                                     </button>
                                   )}
                                 </div>
@@ -3706,7 +3701,7 @@ export default function AdminIntakeStudio() {
                         <>
                           <div className="px-4 py-2 bg-gray-800/30 border-t border-gray-700">
                             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                              Wholesale
+                              {t("intake.pricing.wholesale")}
                               <span className="font-normal normal-case ml-1 text-gray-600">
                                 (price levels — live off selling price)
                               </span>
@@ -3772,7 +3767,7 @@ export default function AdminIntakeStudio() {
                   onClick={() => setStep(3)}
                   className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-4 py-2 rounded-lg transition-colors"
                 >
-                  Back
+                  {t("intake.common.back")}
                 </button>
                 <button
                   onClick={runCreateSku}
@@ -3817,7 +3812,7 @@ export default function AdminIntakeStudio() {
       {/* ------------------------------------------------------------------ */}
       {step === 5 && skuResult && (
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
-          <StepHeader step={5} total={5} label="Done" />
+          <StepHeader step={5} total={5} label={t("intake.step.done")} />
 
           <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 mb-6 flex items-center gap-3">
             <svg
@@ -3834,7 +3829,7 @@ export default function AdminIntakeStudio() {
               />
             </svg>
             <div>
-              <p className="text-green-400 font-semibold">SKU created</p>
+              <p className="text-green-400 font-semibold">{t("intake.result.skuCreated")}</p>
               <p className="text-gray-300 text-sm">
                 {skuResult.product?.name}
               </p>
@@ -3845,7 +3840,7 @@ export default function AdminIntakeStudio() {
             {/* Product */}
             <div className="bg-gray-800/50 rounded-lg p-4 space-y-2">
               <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
-                Product
+                {t("intake.result.product")}
               </h3>
               <p className="text-white font-mono text-lg">
                 {skuResult.product?.sku}
@@ -3856,7 +3851,7 @@ export default function AdminIntakeStudio() {
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <span className="px-2 py-0.5 rounded-full bg-gray-700 border border-gray-600 text-xs text-gray-300">
-                  {INTAKE_ITEM_TYPES.find((t) => t.value === itemType)?.label ?? itemType}
+                  {t(`intake.itemType.${itemType}`) !== `intake.itemType.${itemType}` ? t(`intake.itemType.${itemType}`) : (INTAKE_ITEM_TYPES.find((opt) => opt.value === itemType)?.label ?? itemType)}
                 </span>
                 {categoryId && categories.length > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-gray-700 border border-gray-600 text-xs text-gray-300">
@@ -3868,21 +3863,21 @@ export default function AdminIntakeStudio() {
               </div>
             </div>
 
-            {/* Cost breakdown */}
+            {/* {t("intake.result.costBreakdown")} */}
             <div className="bg-gray-800/50 rounded-lg p-4 space-y-2">
               <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
-                Cost breakdown
+                {t("intake.result.costBreakdown")}
               </h3>
               {skuResult.cost && (
                 <>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-400">Routing cost (materials + labor)</span>
+                    <span className="text-gray-400">{t("intake.result.routingCost")}</span>
                     <span className="text-white">
                       ${Number(skuResult.cost.routing_cost || 0).toFixed(2)}
                     </span>
                   </div>
                   <div className="flex justify-between text-sm border-t border-gray-700 pt-2">
-                    <span className="text-gray-400">Total cost</span>
+                    <span className="text-gray-400">{t("intake.result.totalCost")}</span>
                     <span className="text-white font-semibold">
                       ${Number(skuResult.cost.total_cost || 0).toFixed(2)}
                     </span>
@@ -3895,7 +3890,7 @@ export default function AdminIntakeStudio() {
                 </>
               )}
               <div className="flex justify-between text-sm pt-1">
-                <span className="text-gray-400">Margin vs cost</span>
+                <span className="text-gray-400">{t("intake.result.margin")}</span>
                 <span className="text-blue-300">
                   {skuResult.margin_vs_cost_percent != null
                     ? `${Number(skuResult.margin_vs_cost_percent).toFixed(1)}%`
@@ -3907,7 +3902,7 @@ export default function AdminIntakeStudio() {
             {/* Routing (materials live on the operations) */}
             <div className="bg-gray-800/50 rounded-lg p-4 space-y-1">
               <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
-                Routing
+                {t("intake.result.routing")}
               </h3>
               <p className="text-white font-mono">
                 {skuResult.routing?.code}
@@ -3935,14 +3930,14 @@ export default function AdminIntakeStudio() {
               onClick={handleReset}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
             >
-              Create another
+              {t("intake.result.createAnother")}
             </button>
             {skuResult.product?.id && (
               <a
                 href="/admin/items"
                 className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-4 py-2 rounded-lg transition-colors"
               >
-                View / edit product
+                {t("intake.result.viewEdit")}
               </a>
             )}
             {sliceFileSaved && skuResult.product?.id && (
@@ -3951,7 +3946,7 @@ export default function AdminIntakeStudio() {
                 className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-4 py-2 rounded-lg transition-colors"
                 download
               >
-                Download slice file
+                {t("intake.attach.download")}
               </a>
             )}
           </div>

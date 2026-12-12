@@ -6,6 +6,7 @@
  * When the load fails the user can try again or close; there is nothing to save.
  */
 import Modal from "../Modal";
+import { useI18n } from "../../hooks/useI18n";
 
 /**
  * @param {object} props
@@ -15,20 +16,22 @@ import Modal from "../Modal";
  * @param {() => void} props.onRetry Loads the item again; only used when `status` is "error".
  */
 export default function ItemFormLoadState({ isOpen, onClose, status, onRetry }) {
+  const { t } = useI18n();
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Edit Item"
+      title={t("items.form.editTitle")}
       className="w-full max-w-2xl max-h-[90vh] overflow-y-auto"
     >
-      <div className="p-6">
+      <div className="p-6" data-zh-skip>
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-white">Edit Item</h2>
+          <h2 className="text-2xl font-bold text-white">{t("items.form.editTitle")}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("items.form.close")}
             className="text-gray-400 hover:text-white"
           >
             ✕
@@ -40,27 +43,27 @@ export default function ItemFormLoadState({ isOpen, onClose, status, onRetry }) 
             role="alert"
             className="p-3 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl"
           >
-            <p>Could not load this item, so it cannot be edited right now. Nothing was changed.</p>
+            <p>{t("items.form.loadFailed")}</p>
             <div className="flex gap-3 mt-3">
               <button
                 type="button"
                 onClick={onRetry}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700"
               >
-                Try again
+                {t("items.form.tryAgain")}
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-300 hover:bg-gray-700"
               >
-                Close
+                {t("items.form.close")}
               </button>
             </div>
           </div>
         ) : (
           <p role="status" className="text-gray-400">
-            Loading item…
+            {t("items.form.loadingItem")}
           </p>
         )}
       </div>

@@ -22,23 +22,34 @@ import ItemFormLoadState from "./items/ItemFormLoadState";
 import ProductSourcesSection from "./items/ProductSourcesSection";
 import useItemEditSource from "../hooks/useItemEditSource";
 import { useLocale } from "../contexts/LocaleContext";
-import { weightFieldLabel } from "../lib/weightUnit";
+import { useI18n } from "../hooks/useI18n";
+import { normalizeWeightUnit } from "../lib/weightUnit";
 
 const PROCUREMENT_TYPES = [
-  { value: "make", label: "Make (Manufactured)" },
-  { value: "buy", label: "Buy (Purchased)" },
-  { value: "make_or_buy", label: "Make or Buy" },
+  { value: "make", labelKey: "items.form.procurement.make" },
+  { value: "buy", labelKey: "items.form.procurement.buy" },
+  { value: "make_or_buy", labelKey: "items.form.procurement.makeOrBuy" },
 ];
 
 const STOCKING_POLICIES = [
-  { value: "on_demand", label: "On-Demand (MRP-driven)" },
-  { value: "stocked", label: "Stocked (Reorder Point)" },
+  { value: "on_demand", labelKey: "items.form.stocking.onDemand" },
+  { value: "stocked", labelKey: "items.form.stocking.stocked" },
 ];
 
 const DIMENSION_FIELDS = [
-  { name: "length_in", label: "Length (in)" },
-  { name: "width_in", label: "Width (in)" },
-  { name: "height_in", label: "Height (in)" },
+  { name: "length_in", labelKey: "items.form.lengthIn" },
+  { name: "width_in", labelKey: "items.form.widthIn" },
+  { name: "height_in", labelKey: "items.form.heightIn" },
+];
+
+const UOM_FALLBACK = [
+  { value: "EA", labelKey: "items.form.uom.ea" },
+  { value: "KG", labelKey: "items.form.uom.kg" },
+  { value: "G", labelKey: "items.form.uom.g" },
+  { value: "LB", labelKey: "items.form.uom.lb" },
+  { value: "M", labelKey: "items.form.uom.m" },
+  { value: "FT", labelKey: "items.form.uom.ft" },
+  { value: "HR", labelKey: "items.form.uom.hr" },
 ];
 
 const optionalNumber = (value) =>
@@ -75,13 +86,20 @@ export default function ItemForm({
   onSuccess,
   editingItem = null,
 }) {
+  const { t } = useI18n();
   const { weight_unit: weightUnit = "oz" } = useLocale();
   const physicalFields = useMemo(
     () => [
-      { name: "weight_oz", label: weightFieldLabel(weightUnit) },
-      ...DIMENSION_FIELDS,
+      {
+        name: "weight_oz",
+        label:
+          normalizeWeightUnit(weightUnit) === "g"
+            ? t("items.form.weightG")
+            : t("items.form.weightOz"),
+      },
+      ...DIMENSION_FIELDS.map((f) => ({ name: f.name, label: t(f.labelKey) })),
     ],
-    [weightUnit],
+    [weightUnit, t],
   );
 
   const [loading, setLoading] = useState(false);
@@ -181,10 +199,10 @@ export default function ItemForm({
   const validateFormData = () => {
     const isPackaging = formData.item_type === "packaging";
     const validationRules = {
-      name: [(v) => validateRequired(v, "Item name")],
-      unit: [(v) => validateRequired(v, "Unit of measure")],
-      item_type: [(v) => validateRequired(v, "Item type")],
-      procurement_type: [(v) => validateRequired(v, "Procurement type")],
+      name: [(v) => validateRequired(v, t("items.form.validation.itemName"))],
+      unit: [(v) => validateRequired(v, t("items.form.validation.unit"))],
+      item_type: [(v) => validateRequired(v, t("items.form.validation.itemType"))],
+      procurement_type: [(v) => validateRequired(v, t("items.form.validation.procurement"))],
     };
 
     // Only validate SKU if it's provided (it's optional - can be auto-generated)
@@ -195,13 +213,13 @@ export default function ItemForm({
     // Validate numeric fields if they have values
     if (formData.standard_cost !== "" && formData.standard_cost !== null) {
       validationRules.standard_cost = [
-        (v) => validatePrice(v, "Standard cost"),
+        (v) => validatePrice(v, t("items.form.validation.standardCost")),
       ];
     }
 
     if (formData.selling_price !== "" && formData.selling_price !== null) {
       validationRules.selling_price = [
-        (v) => validatePrice(v, "Selling price"),
+        (v) => validatePrice(v, t("items.form.validation.sellingPrice")),
       ];
     }
 
@@ -287,7 +305,7 @@ export default function ItemForm({
 
       if (!res.ok) {
         const errorData = await res.json();
-        throw new Error(errorData.detail || "Failed to save item");
+        throw new Error(errorData.detail || t("items.form.saveFailed"));
       }
 
       const data = await res.json();
@@ -304,18 +322,20 @@ export default function ItemForm({
     return <ItemFormLoadState isOpen={isOpen} onClose={onClose} status={sourceStatus} onRetry={retrySource} />;
   }
 
+  const formTitle = editingItem ? t("items.form.editTitle") : t("items.form.createTitle");
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={editingItem ? "Edit Item" : "Create New Item"}
+      title={formTitle}
       className="w-full max-w-2xl max-h-[90vh] overflow-y-auto"
       disableClose={loading}
     >
-      <div className="p-6">
+      <div className="p-6" data-zh-skip>
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-bold text-white">
-              {editingItem ? "Edit Item" : "Create New Item"}
+              {formTitle}
             </h2>
             <button
               onClick={onClose}
@@ -339,9 +359,9 @@ export default function ItemForm({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="item-sku" className="block text-sm font-medium text-gray-300 mb-1">
-                  SKU{" "}
+                  {t("items.form.sku")}{" "}
                   <span className="text-gray-500 text-xs">
-                    (auto-generated if empty)
+                    {t("items.form.skuHint")}
                   </span>
                 </label>
                 <input
@@ -361,7 +381,7 @@ export default function ItemForm({
                       ? "border-red-500 focus:border-red-500"
                       : "border-gray-700 focus:border-blue-500"
                   }`}
-                  placeholder="Leave empty for auto-generation"
+                  placeholder={t("items.form.skuPlaceholder")}
                 />
                 {errors.sku && (
                   <p id="item-sku-error" role="alert" className="text-red-400 text-sm mt-1">{errors.sku}</p>
@@ -370,7 +390,7 @@ export default function ItemForm({
 
               <div>
                 <label htmlFor="item-unit" className="block text-sm font-medium text-gray-300 mb-1">
-                  Unit <RequiredIndicator />
+                  {t("items.form.unit")} <RequiredIndicator />
                 </label>
                 <select
                   id="item-unit"
@@ -404,15 +424,11 @@ export default function ItemForm({
                     ))
                   ) : (
                     // Fallback if UOM API not available
-                    <>
-                      <option value="EA">EA - Each</option>
-                      <option value="KG">KG - Kilogram</option>
-                      <option value="G">G - Gram</option>
-                      <option value="LB">LB - Pound</option>
-                      <option value="M">M - Meter</option>
-                      <option value="FT">FT - Foot</option>
-                      <option value="HR">HR - Hour</option>
-                    </>
+                    UOM_FALLBACK.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {t(u.labelKey)}
+                      </option>
+                    ))
                   )}
                 </select>
                 {errors.unit && (
@@ -423,7 +439,7 @@ export default function ItemForm({
 
             <div>
               <label htmlFor="item-name" className="block text-sm font-medium text-gray-300 mb-1">
-                Name <RequiredIndicator />
+                {t("items.form.name")} <RequiredIndicator />
               </label>
               <input
                 id="item-name"
@@ -439,7 +455,7 @@ export default function ItemForm({
                     ? "border-red-500 focus:border-red-500"
                     : "border-gray-700 focus:border-blue-500"
                 }`}
-                placeholder="Item name"
+                placeholder={t("items.form.namePlaceholder")}
               />
               {errors.name && (
                 <p id="item-name-error" role="alert" className="text-red-400 text-sm mt-1">{errors.name}</p>
@@ -448,7 +464,7 @@ export default function ItemForm({
 
             <div>
               <label htmlFor="item-description" className="block text-sm font-medium text-gray-300 mb-1">
-                Description
+                {t("items.form.description")}
               </label>
               <textarea
                 id="item-description"
@@ -458,14 +474,14 @@ export default function ItemForm({
                 }
                 className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
                 rows="3"
-                placeholder="Item description"
+                placeholder={t("items.form.descriptionPlaceholder")}
               />
             </div>
 
             {/* Image URL / Upload */}
             <div>
               <label htmlFor="item-image-url" className="block text-sm font-medium text-gray-300 mb-1">
-                Product Image
+                {t("items.form.image")}
               </label>
               <div className="flex gap-3 items-start">
                 <div className="flex-1">
@@ -478,7 +494,7 @@ export default function ItemForm({
                         setFormData({ ...formData, image_url: e.target.value })
                       }
                       className="flex-1 px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
-                      placeholder="https://example.com/image.jpg"
+                      placeholder={t("items.form.imagePlaceholder")}
                     />
                     <input
                       type="file"
@@ -491,7 +507,7 @@ export default function ItemForm({
 
                         // Validate file size (5MB max)
                         if (file.size > 5 * 1024 * 1024) {
-                          setError("Image must be less than 5MB");
+                          setError(t("items.form.imageTooLarge"));
                           return;
                         }
 
@@ -513,14 +529,14 @@ export default function ItemForm({
 
                           if (!res.ok) {
                             const err = await res.json();
-                            throw new Error(err.detail || "Upload failed");
+                            throw new Error(err.detail || t("items.form.uploadFailedShort"));
                           }
 
                           const data = await res.json();
                           // Always store the relative path — nginx/proxy handles routing
                           setFormData((prev) => ({ ...prev, image_url: data.url }));
                         } catch (err) {
-                          setError("Image upload failed. Please try again or paste a URL instead.");
+                          setError(t("items.form.uploadFailed"));
                         } finally {
                           setUploading(false);
                           // Reset file input
@@ -536,18 +552,18 @@ export default function ItemForm({
                       disabled={uploading}
                       className="px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-gray-300 hover:bg-gray-600 disabled:opacity-50 whitespace-nowrap"
                     >
-                      {uploading ? "Uploading..." : "Upload"}
+                      {uploading ? t("items.form.uploading") : t("items.form.upload")}
                     </button>
                   </div>
                   <p className="text-xs text-gray-500 mt-1">
-                    Paste a URL or upload an image (JPG, PNG, WebP, GIF - max 5MB)
+                    {t("items.form.imageHint")}
                   </p>
                 </div>
                 {formData.image_url && (
                   <div className="flex-shrink-0">
                     <img
                       src={formData.image_url}
-                      alt="Product preview"
+                      alt={t("items.form.imagePreviewAlt")}
                       className="h-16 w-16 object-cover rounded border border-gray-600"
                       onError={(e) => {
                         e.target.style.display = "none";
@@ -562,7 +578,7 @@ export default function ItemForm({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="item-type" className="block text-sm font-medium text-gray-300 mb-1">
-                  Item Type <RequiredIndicator />
+                  {t("items.form.itemType")} <RequiredIndicator />
                 </label>
                 <select
                   id="item-type"
@@ -580,13 +596,13 @@ export default function ItemForm({
                 >
                   {ITEM_TYPES.map((type) => (
                     <option key={type.value} value={type.value}>
-                      {type.label}
+                      {t(type.labelKey)}
                     </option>
                   ))}
                 </select>
                 {formData.item_type === 'material' && (
                   <p className="text-xs text-blue-400 mt-1">
-                    Materials use: Unit=G (grams), Purchase=KG (kilograms)
+                    {t("items.form.materialHint")}
                   </p>
                 )}
                 {errors.item_type && (
@@ -598,7 +614,7 @@ export default function ItemForm({
 
               <div>
                 <label htmlFor="item-procurement-type" className="block text-sm font-medium text-gray-300 mb-1">
-                  Procurement Type <RequiredIndicator />
+                  {t("items.form.procurement")} <RequiredIndicator />
                 </label>
                 <select
                   id="item-procurement-type"
@@ -619,7 +635,7 @@ export default function ItemForm({
                 >
                   {PROCUREMENT_TYPES.map((type) => (
                     <option key={type.value} value={type.value}>
-                      {type.label}
+                      {t(type.labelKey)}
                     </option>
                   ))}
                 </select>
@@ -635,7 +651,7 @@ export default function ItemForm({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="item-stocking-policy" className="block text-sm font-medium text-gray-300 mb-1">
-                  Stocking Policy
+                  {t("items.form.stocking")}
                 </label>
                 <select
                   id="item-stocking-policy"
@@ -650,21 +666,21 @@ export default function ItemForm({
                 >
                   {STOCKING_POLICIES.map((policy) => (
                     <option key={policy.value} value={policy.value}>
-                      {policy.label}
+                      {t(policy.labelKey)}
                     </option>
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
                   {formData.stocking_policy === "stocked"
-                    ? "Item will show as low stock when below reorder point"
-                    : "Item is only ordered when MRP shows demand"}
+                    ? t("items.form.stocking.hintStocked")
+                    : t("items.form.stocking.hintOnDemand")}
                 </p>
               </div>
 
               {formData.stocking_policy === "stocked" && (
                 <div>
                   <label htmlFor="item-reorder-point" className="block text-sm font-medium text-gray-300 mb-1">
-                    Reorder Point
+                    {t("items.form.reorderPoint")}
                   </label>
                   <input
                     id="item-reorder-point"
@@ -676,7 +692,7 @@ export default function ItemForm({
                       setFormData({ ...formData, reorder_point: e.target.value })
                     }
                     className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
-                    placeholder="Min quantity to keep on hand"
+                    placeholder={t("items.form.reorderPlaceholder")}
                   />
                 </div>
               )}
@@ -686,7 +702,7 @@ export default function ItemForm({
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
                 <label htmlFor="item-safety-stock" className="block text-sm font-medium text-gray-300 mb-1">
-                  安全库存
+                  {t("items.form.safetyStock")}
                 </label>
                 <input
                   id="item-safety-stock"
@@ -703,7 +719,7 @@ export default function ItemForm({
               </div>
               <div>
                 <label htmlFor="item-min-order-qty" className="block text-sm font-medium text-gray-300 mb-1">
-                  最小订购量
+                  {t("items.form.minOrderQty")}
                 </label>
                 <input
                   id="item-min-order-qty"
@@ -720,7 +736,7 @@ export default function ItemForm({
               </div>
               <div>
                 <label htmlFor="item-lead-time" className="block text-sm font-medium text-gray-300 mb-1">
-                  交期（天）
+                  {t("items.form.leadTimeDays")}
                 </label>
                 <input
                   id="item-lead-time"
@@ -737,7 +753,7 @@ export default function ItemForm({
               </div>
               <div>
                 <label htmlFor="item-preferred-vendor" className="block text-sm font-medium text-gray-300 mb-1">
-                  首选供应商
+                  {t("items.form.preferredVendor")}
                 </label>
                 <select
                   id="item-preferred-vendor"
@@ -752,7 +768,7 @@ export default function ItemForm({
                   }
                   className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
                 >
-                  <option value="">无</option>
+                  <option value="">{t("items.form.vendorNone")}</option>
                   {vendors.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.name}
@@ -764,7 +780,7 @@ export default function ItemForm({
 
             <div>
               <label htmlFor="item-category" className="block text-sm font-medium text-gray-300 mb-1">
-                Category
+                {t("items.form.category")}
               </label>
               <select
                 id="item-category"
@@ -779,7 +795,7 @@ export default function ItemForm({
                 }
                 className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"
               >
-                <option value="">No category</option>
+                <option value="">{t("items.form.noCategory")}</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
@@ -791,7 +807,7 @@ export default function ItemForm({
             {/* Physical / Shipping */}
             <div className="border border-gray-700 rounded-lg p-4">
               <h3 className="text-sm font-semibold text-gray-200 mb-3">
-                Physical / Shipping
+                {t("items.form.physical")}
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 {physicalFields.map((field) => (
@@ -827,7 +843,8 @@ export default function ItemForm({
                     />
                     {errors[field.name] && (
                       <p
-                        id={`item-${field.name.replace("_", "-")}-error`}                        role="alert"
+                        id={`item-${field.name.replace("_", "-")}-error`}
+                        role="alert"
                         className="text-red-400 text-sm mt-1"
                       >
                         {errors[field.name]}
@@ -842,7 +859,7 @@ export default function ItemForm({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="item-standard-cost" className="block text-sm font-medium text-gray-300 mb-1">
-                  Standard Cost
+                  {t("items.form.standardCost")}
                 </label>
                 <input
                   id="item-standard-cost"
@@ -870,7 +887,7 @@ export default function ItemForm({
 
               <div>
                 <label htmlFor="item-selling-price" className="block text-sm font-medium text-gray-300 mb-1">
-                  Selling Price
+                  {t("items.form.sellingPrice")}
                 </label>
                 <input
                   id="item-selling-price"
@@ -910,7 +927,7 @@ export default function ItemForm({
                 className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-300 hover:bg-gray-700"
                 disabled={loading}
               >
-                Cancel
+                {t("items.form.cancel")}
               </button>
               <button
                 type="submit"
@@ -918,19 +935,17 @@ export default function ItemForm({
                 disabled={loading}
               >
                 {loading
-                  ? "Saving..."
+                  ? t("items.form.saving")
                   : editingItem
-                  ? "Update Item"
-                  : "Create Item"}
+                  ? t("items.form.update")
+                  : t("items.form.create")}
               </button>
             </div>
           </form>
 
           {formData.procurement_type === "make" && (
             <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-xl text-sm text-blue-300">
-              <strong>Note:</strong> This item requires a BOM and Routing.
-              Create the item first, then add BOM and Routing from the item
-              detail page.
+              {t("items.form.makeNote")}
             </div>
           )}
         </div>

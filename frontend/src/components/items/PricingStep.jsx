@@ -15,6 +15,7 @@
  * - onTargetMarginChange: (margin) => void
  */
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function PricingStep({
   item,
@@ -27,28 +28,31 @@ export default function PricingStep({
   onTargetMarginChange,
 }) {
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Cost Summary */}
       <div className="bg-gray-800/50 rounded-lg border border-gray-700 p-4 space-y-3">
         <div className="flex justify-between">
-          <span className="text-gray-400">Material Cost</span>
+          <span className="text-gray-400">{t("items.wizard.materialCost")}</span>
           <span className="text-white">{formatCurrency(calculatedCost)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-gray-400">Labor Cost</span>
+          <span className="text-gray-400">{t("items.wizard.laborCost")}</span>
           <span className="text-white">{formatCurrency(laborCost)}</span>
         </div>
         <div className="flex justify-between border-t border-gray-700 pt-3">
-          <span className="text-white font-medium">Total Cost</span>
+          <span className="text-white font-medium">{t("items.wizard.totalCost")}</span>
           <span className="text-green-400 font-bold">{formatCurrency(totalCost)}</span>
         </div>
       </div>
 
       {/* Margin Calculator */}
       <div>
-        <label className="block text-sm text-gray-400 mb-2">Target Margin: {targetMargin}%</label>
+        <label className="block text-sm text-gray-400 mb-2">
+          {t("items.wizard.targetMargin", { margin: targetMargin })}
+        </label>
         <input
           type="range"
           min="10"
@@ -65,7 +69,7 @@ export default function PricingStep({
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm text-gray-400 mb-1">Standard Cost</label>
+          <label className="block text-sm text-gray-400 mb-1">{t("items.wizard.standardCost")}</label>
           <input
             type="number"
             step="0.01"
@@ -73,10 +77,10 @@ export default function PricingStep({
             onChange={(e) => onItemChange({ ...item, standard_cost: parseFloat(e.target.value) || null })}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
           />
-          <p className="text-xs text-gray-500 mt-1">Auto-filled from BOM + Labor</p>
+          <p className="text-xs text-gray-500 mt-1">{t("items.wizard.standardCostHint")}</p>
         </div>
         <div>
-          <label className="block text-sm text-gray-400 mb-1">Selling Price</label>
+          <label className="block text-sm text-gray-400 mb-1">{t("items.wizard.sellingPrice")}</label>
           <div className="flex gap-2">
             <input
               type="number"
@@ -93,20 +97,20 @@ export default function PricingStep({
               {formatCurrency(suggestedPrice)}
             </button>
           </div>
-          <p className="text-xs text-gray-500 mt-1">Click suggested price to apply</p>
+          <p className="text-xs text-gray-500 mt-1">{t("items.wizard.applySuggested")}</p>
         </div>
       </div>
 
       {item.selling_price && totalCost > 0 && (
         <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
           <div className="flex justify-between items-center">
-            <span className="text-blue-400">Actual Margin</span>
+            <span className="text-blue-400">{t("items.wizard.actualMargin")}</span>
             <span className="text-white font-bold">
               {(((item.selling_price - totalCost) / item.selling_price) * 100).toFixed(1)}%
             </span>
           </div>
           <div className="flex justify-between items-center mt-1">
-            <span className="text-blue-400">Profit per Unit</span>
+            <span className="text-blue-400">{t("items.wizard.profitPerUnit")}</span>
             <span className="text-green-400 font-bold">{formatCurrency(item.selling_price - totalCost)}</span>
           </div>
         </div>

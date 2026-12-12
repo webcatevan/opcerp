@@ -4,8 +4,10 @@
  *
  * Extracted from OrderDetail.jsx (ARCHITECT-002)
  */
+import { useI18n } from "../../hooks/useI18n";
 
 export function ProductionProgressSummary({ orders }) {
+  const { t } = useI18n();
   const completed = orders.filter(o => o.status === "complete").length;
   const inProgress = orders.filter(o => o.status === "in_progress").length;
   const short = orders.filter(o => o.status === "short").length;
@@ -14,10 +16,10 @@ export function ProductionProgressSummary({ orders }) {
   const completionPercent = total > 0 ? (completed / total) * 100 : 0;
 
   return (
-    <div className="bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg p-4 mb-2">
+    <div className="bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg p-4 mb-2" data-zh-skip>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-sm text-[var(--ink-3)]">Overall Progress</span>
-        <span className="text-sm text-[var(--ink)] font-medium">{completed}/{total} Complete</span>
+        <span className="text-sm text-[var(--ink-3)]">{t("orderDetail.prod.overall")}</span>
+        <span className="text-sm text-[var(--ink)] font-medium">{t("orderDetail.prod.completeOf", { completed, total })}</span>
       </div>
       <div className="w-full bg-[var(--rule-hair)] rounded-full h-2 mb-2">
         <div
@@ -27,16 +29,16 @@ export function ProductionProgressSummary({ orders }) {
       </div>
       <div className="flex gap-4 text-xs">
         {inProgress > 0 && (
-          <span className="text-[var(--status-amber)]">{inProgress} In Progress</span>
+          <span className="text-[var(--status-amber)]">{t("orderDetail.prod.inProgress", { count: inProgress })}</span>
         )}
         {completed > 0 && (
-          <span className="text-[var(--status-green)]">{completed} Complete</span>
+          <span className="text-[var(--status-green)]">{t("orderDetail.prod.complete", { count: completed })}</span>
         )}
         {short > 0 && (
-          <span className="text-[var(--status-amber)]">{short} Short</span>
+          <span className="text-[var(--status-amber)]">{t("orderDetail.prod.short", { count: short })}</span>
         )}
         {scrapped > 0 && (
-          <span className="text-[var(--status-red)]">{scrapped} Scrapped</span>
+          <span className="text-[var(--status-red)]">{t("orderDetail.prod.scrapped", { count: scrapped })}</span>
         )}
       </div>
     </div>
@@ -70,13 +72,19 @@ const PROGRESS_BAR_CLASS = {
 };
 
 export function ProductionOrderStatusCard({ order, onViewInProduction, onAcceptShort }) {
-  const status = STATUS_CONFIG[order.status] || { color: "bg-[var(--ink-3)]", text: order.status };
+  const { t } = useI18n();
+  const statusKey = `orderDetail.prod.status.${order.status === "completed" ? "complete" : order.status}`;
+  const statusCfg = STATUS_CONFIG[order.status] || { color: "bg-[var(--ink-3)]", text: order.status };
+  const status = {
+    color: statusCfg.color,
+    text: t(statusKey) !== statusKey ? t(statusKey) : statusCfg.text,
+  };
   const progressPercent = order.quantity_ordered > 0
     ? ((order.quantity_completed || 0) / order.quantity_ordered) * 100
     : 0;
 
   return (
-    <div className="bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg p-4">
+    <div className="bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg p-4" data-zh-skip>
       <div className="flex items-start justify-between mb-3">
         <div>
           <div className="flex items-center gap-2">
@@ -97,7 +105,7 @@ export function ProductionOrderStatusCard({ order, onViewInProduction, onAcceptS
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
           </svg>
-          View
+          {t("orderDetail.prod.view")}
         </button>
       </div>
 
@@ -108,7 +116,7 @@ export function ProductionOrderStatusCard({ order, onViewInProduction, onAcceptS
             onClick={() => onAcceptShort(order)}
             className="px-3 py-1.5 bg-[var(--orange)] hover:bg-[var(--orange-press)] text-white text-xs rounded font-medium transition-colors"
           >
-            Accept Short ({order.quantity_completed}/{order.quantity_ordered})
+            {t("orderDetail.prod.acceptShort")} ({order.quantity_completed}/{order.quantity_ordered})
           </button>
         </div>
       )}

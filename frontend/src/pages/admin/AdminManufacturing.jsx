@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import RoutingEditor from "../../components/RoutingEditor";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 import WorkCenterCard from "../../components/manufacturing/WorkCenterCard";
 import WorkCenterModal from "../../components/manufacturing/WorkCenterModal";
 import ResourceModal from "../../components/manufacturing/ResourceModal";
@@ -11,6 +12,7 @@ import { normalizeList } from "../../lib/normalizeList";
 export default function AdminManufacturing() {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState("work-centers");
   const [workCenters, setWorkCenters] = useState([]);
   const [routings, setRoutings] = useState([]);
@@ -79,7 +81,9 @@ export default function AdminManufacturing() {
       }
 
       toast.success(
-        editingWorkCenter ? "Work center updated" : "Work center created"
+        editingWorkCenter
+          ? t("manufacturing.toast.wcUpdated")
+          : t("manufacturing.toast.wcCreated"),
       );
       setShowWorkCenterModal(false);
       setEditingWorkCenter(null);
@@ -90,11 +94,12 @@ export default function AdminManufacturing() {
   };
 
   const handleDeleteWorkCenter = async (wc) => {
-    if (!confirm(`Deactivate work center "${wc.name}"?`)) return;
+    if (!confirm(t("manufacturing.confirm.deactivateWc", { name: wc.name })))
+      return;
 
     try {
       await api.del(`/api/v1/work-centers/${wc.id}`);
-      toast.success("Work center deactivated");
+      toast.success(t("manufacturing.toast.wcDeactivated"));
       fetchWorkCenters();
     } catch (err) {
       toast.error(err.message);
@@ -102,12 +107,16 @@ export default function AdminManufacturing() {
   };
 
   const handleDeleteResource = async (resource) => {
-    if (!confirm(`Delete resource "${resource.name}"? This cannot be undone.`))
+    if (
+      !confirm(
+        t("manufacturing.confirm.deleteResource", { name: resource.name }),
+      )
+    )
       return;
 
     try {
       await api.del(`/api/v1/work-centers/resources/${resource.id}`);
-      toast.success("Resource deleted");
+      toast.success(t("manufacturing.toast.resourceDeleted"));
       fetchWorkCenters(); // Refresh to update resource counts
     } catch (err) {
       toast.error(err.message);
@@ -122,7 +131,11 @@ export default function AdminManufacturing() {
         await api.post(`/api/v1/work-centers/${selectedWorkCenter.id}/resources`, formData);
       }
 
-      toast.success(editingResource ? "Resource updated" : "Resource created");
+      toast.success(
+        editingResource
+          ? t("manufacturing.toast.resourceUpdated")
+          : t("manufacturing.toast.resourceCreated"),
+      );
       setShowResourceModal(false);
       setEditingResource(null);
       fetchWorkCenters();
@@ -132,13 +145,13 @@ export default function AdminManufacturing() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Work Centers &amp; Routings</h1>
+          <h1 className="text-2xl font-bold text-white">{t("manufacturing.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Define where and how things get made. Day-to-day orders live in Production.
+            {t("manufacturing.subtitle")}
           </p>
         </div>
       </div>
@@ -154,7 +167,7 @@ export default function AdminManufacturing() {
                 : "border-transparent text-gray-400 hover:text-white hover:border-gray-600"
             }`}
           >
-            Work Centers
+            {t("manufacturing.tab.workCenters")}
             <span className="ml-2 px-2 py-0.5 text-xs rounded-full bg-gray-700">
               {workCenters.length}
             </span>
@@ -167,7 +180,7 @@ export default function AdminManufacturing() {
                 : "border-transparent text-gray-400 hover:text-white hover:border-gray-600"
             }`}
           >
-            Routings
+            {t("manufacturing.tab.routings")}
             <span className="ml-2 px-2 py-0.5 text-xs rounded-full bg-gray-700">
               {routings.length}
             </span>
@@ -202,7 +215,7 @@ export default function AdminManufacturing() {
                   d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
                 />
               </svg>
-              Printer Setup
+              {t("manufacturing.printerSetup")}
             </button>
             <button
               onClick={() => {
@@ -211,12 +224,12 @@ export default function AdminManufacturing() {
               }}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
             >
-              <span>+</span> Add Work Center
+              {t("manufacturing.addWorkCenter")}
             </button>
           </div>
 
           {loading ? (
-            <div className="text-center py-12 text-gray-400">Loading...</div>
+            <div className="text-center py-12 text-gray-400">{t("manufacturing.loading")}</div>
           ) : (
             <div className="grid gap-4">
               {workCenters.map((wc) => (
@@ -258,18 +271,17 @@ export default function AdminManufacturing() {
               }}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
             >
-              <span>+</span> Create Routing
+              {t("manufacturing.createRouting")}
             </button>
           </div>
 
           {loading ? (
-            <div className="text-center py-12 text-gray-400">Loading...</div>
+            <div className="text-center py-12 text-gray-400">{t("manufacturing.loading")}</div>
           ) : routings.length === 0 ? (
             <div className="text-center py-12">
-              <div className="text-gray-400 mb-2">No routings defined yet</div>
+              <div className="text-gray-400 mb-2">{t("manufacturing.routingsEmptyTitle")}</div>
               <p className="text-sm text-gray-500">
-                Routings define HOW to make a product - the sequence of
-                operations at each work center.
+                {t("manufacturing.routingsEmptyDescription")}
               </p>
             </div>
           ) : (
@@ -278,13 +290,13 @@ export default function AdminManufacturing() {
               <table className="w-full min-w-[640px]">
                 <thead>
                   <tr className="border-b border-gray-800 text-left text-sm text-gray-400">
-                    <th className="px-4 py-3">Code</th>
-                    <th className="px-4 py-3">Product</th>
-                    <th className="px-4 py-3">Version</th>
-                    <th className="px-4 py-3">Operations</th>
-                    <th className="px-4 py-3">Total Time</th>
-                    <th className="px-4 py-3">Cost</th>
-                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">{t("manufacturing.col.code")}</th>
+                    <th className="px-4 py-3">{t("manufacturing.col.product")}</th>
+                    <th className="px-4 py-3">{t("manufacturing.col.version")}</th>
+                    <th className="px-4 py-3">{t("manufacturing.col.operations")}</th>
+                    <th className="px-4 py-3">{t("manufacturing.col.totalTime")}</th>
+                    <th className="px-4 py-3">{t("manufacturing.col.cost")}</th>
+                    <th className="px-4 py-3">{t("manufacturing.col.status")}</th>
                     <th className="px-4 py-3"></th>
                   </tr>
                 </thead>
@@ -300,7 +312,7 @@ export default function AdminManufacturing() {
                         {routing.code}
                         {routing.is_template && (
                           <span className="ml-2 px-2 py-0.5 rounded text-xs bg-green-900/30 text-green-400">
-                            Template
+                            {t("manufacturing.template")}
                           </span>
                         )}
                       </td>
@@ -310,20 +322,29 @@ export default function AdminManufacturing() {
                         ) : (
                           routing.product_name ||
                           routing.product_sku ||
-                          `Product #${routing.product_id}`
+                          t("manufacturing.productFallback", {
+                            id: routing.product_id,
+                          })
                         )}
                       </td>
                       <td className="px-4 py-3 text-gray-400">
-                        v{routing.version} ({routing.revision})
+                        {t("manufacturing.versionLabel", {
+                          version: routing.version,
+                          revision: routing.revision,
+                        })}
                       </td>
                       <td className="px-4 py-3 text-gray-400">
-                        {routing.operation_count || 0} steps
+                        {t("manufacturing.stepsCount", {
+                          count: routing.operation_count || 0,
+                        })}
                       </td>
                       <td className="px-4 py-3 text-gray-400">
                         {routing.total_run_time_minutes
-                          ? `${parseFloat(
-                              routing.total_run_time_minutes
-                            ).toFixed(0)} min`
+                          ? t("manufacturing.minutes", {
+                              count: parseFloat(
+                                routing.total_run_time_minutes,
+                              ).toFixed(0),
+                            })
                           : "-"}
                       </td>
                       <td className="px-4 py-3 text-green-400">
@@ -339,7 +360,9 @@ export default function AdminManufacturing() {
                               : "bg-gray-700 text-gray-400"
                           }`}
                         >
-                          {routing.is_active ? "Active" : "Inactive"}
+                          {routing.is_active
+                            ? t("manufacturing.active")
+                            : t("manufacturing.inactive")}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -351,7 +374,7 @@ export default function AdminManufacturing() {
                           }}
                           className="text-blue-400 hover:text-blue-300 text-sm"
                         >
-                          Edit
+                          {t("manufacturing.edit")}
                         </button>
                       </td>
                     </tr>

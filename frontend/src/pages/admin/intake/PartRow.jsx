@@ -1,13 +1,8 @@
 /**
- * One row of the parts table: a kind of object in the vendor file and what it
- * becomes — a new part (named, with a SKU and an item type), or a part we
- * already have. Linking two kinds of object to the same existing part is how
- * they are merged.
- *
- * Controlled: the panel owns the row (see buildRows) and gets `onChange`
- * patches. A part we already have for the same mesh arrives pre-selected.
+ * One row of the parts table for plate-composition intake.
  */
 import { useState } from "react";
+import { useI18n } from "../../../hooks/useI18n";
 import ProductSearchPicker from "./ProductSearchPicker";
 import { formatGrams, formatMinutes, ITEM_TYPES, partLabel } from "./plateCompositionPlan";
 
@@ -15,8 +10,8 @@ const inputClass =
   "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500";
 const labelClass = "block text-xs text-gray-400 mb-1";
 
-/** The part this kind of object is linked to, and a way to choose another. */
 function LinkedPart({ row, id, onChange }) {
+  const { t } = useI18n();
   const [changing, setChanging] = useState(false);
   const proposals = row.part.existing_parts ?? [];
   const pick = (product) => {
@@ -36,13 +31,13 @@ function LinkedPart({ row, id, onChange }) {
             onClick={() => setChanging((open) => !open)}
             className="text-sm text-gray-400 hover:text-gray-200"
           >
-            {changing ? "Keep this part" : "Change"}
+            {changing ? t("intake.part.keep") : t("intake.part.change")}
           </button>
         </div>
       )}
       {proposals.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
-          Same mesh as:
+          {t("intake.part.sameMesh")}
           {proposals.map((p) => (
             <button
               key={p.product_id}
@@ -66,44 +61,49 @@ function LinkedPart({ row, id, onChange }) {
   );
 }
 
-/**
- * @param {object} props
- * @param {object} props.row - from buildRows: { key, part, action, linked, name, sku, itemType, perParent }.
- * @param {number} props.index - the row's position, for unique element ids.
- * @param {boolean} props.showPerParent - an assembly parent is being created.
- * @param {(patch: object) => void} props.onChange - merge a patch into the row.
- * @returns {JSX.Element}
- */
 export default function PartRow({ row, index, showPerParent, onChange }) {
+  const { t } = useI18n();
   const { part } = row;
   const id = (field) => `part-${index}-${field}`;
   const numbers = [
     part.piece_grams > 0 && formatGrams(part.piece_grams),
     part.piece_minutes > 0 && formatMinutes(part.piece_minutes),
   ].filter(Boolean);
+  const itemTypeLabel = (value) => {
+    if (value === "component") return t("intake.itemType.component");
+    if (value === "finished_good") return t("intake.itemType.finishedGoodLoose");
+    return ITEM_TYPES.find((type) => type.value === value)?.label || value;
+  };
   return (
     <div
       role="group"
-      aria-label={`Part: ${partLabel(part)}`}
+      aria-label={t("intake.part.aria", { name: partLabel(part) })}
       className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 space-y-3"
+      data-zh-skip
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-white font-medium">{partLabel(part)}</span>
         <span className="text-sm text-gray-400">
-          {part.plates.map((p) => `Plate ${p.plate_index} × ${p.count}`).join(" · ")}
+          {part.plates
+            .map((p) => t("intake.part.plateCount", { index: p.plate_index, count: p.count }))
+            .join(" · ")}
         </span>
         {numbers.length > 0 && (
-          <span className="text-xs text-gray-500">one copy: {numbers.join(" · ")}</span>
+          <span className="text-xs text-gray-500">
+            {t("intake.part.oneCopy", { numbers: numbers.join(" · ") })}
+          </span>
         )}
         {part.mesh_hash && (
-          <span className="text-xs text-gray-600 font-mono">mesh {part.mesh_hash.slice(0, 8)}</span>
+          <span className="text-xs text-gray-600 font-mono">
+            {t("intake.part.mesh", { hash: part.mesh_hash.slice(0, 8) })}
+          </span>
         )}
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-200">
         {[
-          ["create", "Create a new part"],
-          ["link", "Link to an existing part"],
+          ["create", t("intake.part.create")],
+          ["link", t("intake.part.link")],
         ].map(([action, label]) => (
           <label key={action} className="inline-flex items-center gap-2">
             <input
@@ -120,7 +120,9 @@ export default function PartRow({ row, index, showPerParent, onChange }) {
       {row.action === "create" ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label htmlFor={id("name")} className={labelClass}>Name</label>
+            <label htmlFor={id("name")} className={labelClass}>
+              {t("intake.part.name")}
+            </label>
             <input
               id={id("name")}
               value={row.name}
@@ -129,7 +131,9 @@ export default function PartRow({ row, index, showPerParent, onChange }) {
             />
           </div>
           <div>
-            <label htmlFor={id("sku")} className={labelClass}>SKU</label>
+            <label htmlFor={id("sku")} className={labelClass}>
+              {t("intake.part.sku")}
+            </label>
             <input
               id={id("sku")}
               value={row.sku}
@@ -138,7 +142,9 @@ export default function PartRow({ row, index, showPerParent, onChange }) {
             />
           </div>
           <div>
-            <label htmlFor={id("type")} className={labelClass}>Item type</label>
+            <label htmlFor={id("type")} className={labelClass}>
+              {t("intake.part.itemType")}
+            </label>
             <select
               id={id("type")}
               value={row.itemType}
@@ -147,7 +153,7 @@ export default function PartRow({ row, index, showPerParent, onChange }) {
             >
               {ITEM_TYPES.map((type) => (
                 <option key={type.value} value={type.value}>
-                  {type.label}
+                  {itemTypeLabel(type.value)}
                 </option>
               ))}
             </select>
@@ -159,7 +165,9 @@ export default function PartRow({ row, index, showPerParent, onChange }) {
 
       {showPerParent && (
         <div className="max-w-[10rem]">
-          <label htmlFor={id("per-parent")} className={labelClass}>Per parent</label>
+          <label htmlFor={id("per-parent")} className={labelClass}>
+            {t("intake.part.perParent")}
+          </label>
           <input
             id={id("per-parent")}
             type="number"
@@ -169,7 +177,7 @@ export default function PartRow({ row, index, showPerParent, onChange }) {
             onChange={(e) => onChange({ perParent: e.target.value })}
             className={inputClass}
           />
-          <p className="text-xs text-gray-500 mt-1">0 leaves it out (a spare).</p>
+          <p className="text-xs text-gray-500 mt-1">{t("intake.part.spareHint")}</p>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import EmptyState from "../EmptyState";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function VendorsTab({
   filteredVendors,
@@ -9,37 +10,38 @@ export default function VendorsTab({
   onEditVendor,
   onDeleteVendor,
 }) {
+  const { t } = useI18n();
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+    <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden" data-zh-skip>
       <table className="w-full">
         <thead className="bg-gray-800/50">
           <tr>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Code
+              {t("purchasing.vendors.col.code")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Name
+              {t("purchasing.vendors.col.name")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Contact
+              {t("purchasing.vendors.col.contact")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Email
+              {t("purchasing.vendors.col.email")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Phone
+              {t("purchasing.vendors.col.phone")}
             </th>
             <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Location
+              {t("purchasing.vendors.col.location")}
             </th>
             <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              POs
+              {t("purchasing.vendors.col.pos")}
             </th>
             <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Active
+              {t("purchasing.vendors.col.active")}
             </th>
             <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-              Actions
+              {t("purchasing.vendors.col.actions")}
             </th>
           </tr>
         </thead>
@@ -81,7 +83,7 @@ export default function VendorsTab({
                       : "bg-red-500/20 text-red-400"
                   }`}
                 >
-                  {vendor.is_active ? "Yes" : "No"}
+                  {vendor.is_active ? t("purchasing.vendors.yes") : t("purchasing.vendors.no")}
                 </span>
               </td>
               <td className="py-3 px-4 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
@@ -89,19 +91,19 @@ export default function VendorsTab({
                   onClick={() => onViewVendor(vendor)}
                   className="text-gray-400 hover:text-white text-sm"
                 >
-                  View
+                  {t("purchasing.vendors.action.view")}
                 </button>
                 <button
                   onClick={() => onEditVendor(vendor)}
                   className="text-blue-400 hover:text-blue-300 text-sm"
                 >
-                  Edit
+                  {t("purchasing.vendors.action.edit")}
                 </button>
                 <button
                   onClick={() => onDeleteVendor(vendor.id)}
                   className="text-red-400 hover:text-red-300 text-sm"
                 >
-                  Delete
+                  {t("purchasing.vendors.action.delete")}
                 </button>
               </td>
             </tr>
@@ -112,15 +114,15 @@ export default function VendorsTab({
                 {hasActiveFilters ? (
                   <EmptyState
                     icon="filter"
-                    title="No vendors match your filters"
+                    title={t("purchasing.vendors.empty.filtered")}
                     onClearFilters={onClearFilters}
                   />
                 ) : (
                   <EmptyState
                     icon="customers"
-                    title="No vendors yet"
-                    description="Add your first vendor to start creating purchase orders."
-                    actionLabel="Add Vendor"
+                    title={t("purchasing.vendors.empty.title")}
+                    description={t("purchasing.vendors.empty.description")}
+                    actionLabel={t("purchasing.vendors.empty.action")}
                     onAction={onCreateVendor}
                   />
                 )}

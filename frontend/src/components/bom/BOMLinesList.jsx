@@ -3,6 +3,7 @@
  * Shows component name, quantity, unit cost, line cost, and edit/delete actions.
  */
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function BOMLinesList({
   lines,
@@ -15,18 +16,31 @@ export default function BOMLinesList({
   readOnly = false,
 }) {
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" data-zh-skip>
       <table className="w-full text-sm">
         <thead className="bg-gray-800">
           <tr>
-            <th className="text-left py-2 px-3 text-gray-400">#</th>
-            <th className="text-left py-2 px-3 text-gray-400">Material</th>
-            <th className="text-left py-2 px-3 text-gray-400">Qty Needed</th>
-            <th className="text-left py-2 px-3 text-gray-400">Unit Cost</th>
-            <th className="text-left py-2 px-3 text-gray-400">Line Cost</th>
-            <th className="text-right py-2 px-3 text-gray-400">Actions</th>
+            <th className="text-left py-2 px-3 text-gray-400">
+              {t("bom.col.sequence")}
+            </th>
+            <th className="text-left py-2 px-3 text-gray-400">
+              {t("bom.col.material")}
+            </th>
+            <th className="text-left py-2 px-3 text-gray-400">
+              {t("bom.col.qtyNeeded")}
+            </th>
+            <th className="text-left py-2 px-3 text-gray-400">
+              {t("bom.col.unitCost")}
+            </th>
+            <th className="text-left py-2 px-3 text-gray-400">
+              {t("bom.col.lineCost")}
+            </th>
+            <th className="text-right py-2 px-3 text-gray-400">
+              {t("bom.col.actions")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -37,11 +51,14 @@ export default function BOMLinesList({
                 <div className="flex items-center gap-2">
                   <div>
                     <div className="text-white font-medium flex items-center gap-1.5">
-                      {line.component_name || `Product #${line.component_id}`}
+                      {line.component_name ||
+                        t("bom.lines.productFallback", {
+                          id: line.component_id,
+                        })}
                       {line.has_bom && (
                         <span
                           className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-purple-500/20 text-purple-400 rounded text-xs"
-                          title="Sub-assembly - has its own BOM"
+                          title={t("bom.lines.subTitle")}
                         >
                           <svg
                             className="w-3 h-3"
@@ -56,7 +73,7 @@ export default function BOMLinesList({
                               d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
                             />
                           </svg>
-                          Sub
+                          {t("bom.lines.subBadge")}
                         </span>
                       )}
                     </div>
@@ -92,7 +109,7 @@ export default function BOMLinesList({
                         })
                       }
                     >
-                      <option value="">Default</option>
+                      <option value="">{t("bom.lines.defaultUnit")}</option>
                       {uoms.map((u) => (
                         <option key={u.code} value={u.code}>
                           {u.code}
@@ -112,14 +129,18 @@ export default function BOMLinesList({
                 {/* The server says which unit the cost is in. Guessing it
                     from the size of the number mislabelled per-gram costs. */}
                 {line.component_cost_unit ||
-                  (line.is_material ? "KG" : line.component_unit || line.unit || "EA")}
+                  (line.is_material
+                    ? "KG"
+                    : line.component_unit || line.unit || "EA")}
               </td>
               <td className="py-2 px-3 text-green-400 font-medium">
                 {formatCurrency(parseFloat(line.line_cost || 0))}
               </td>
               <td className="py-2 px-3 text-right">
                 {readOnly ? (
-                  <span className="text-gray-500 text-xs px-2">Synced from routing</span>
+                  <span className="text-gray-500 text-xs px-2">
+                    {t("bom.lines.syncedFromRouting")}
+                  </span>
                 ) : (
                   <>
                     <button
@@ -129,14 +150,16 @@ export default function BOMLinesList({
                       }
                       className="text-blue-400 hover:text-blue-300 px-2"
                     >
-                      {editingLine === line.id ? "Done" : "Edit"}
+                      {editingLine === line.id
+                        ? t("bom.action.done")
+                        : t("bom.action.edit")}
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteLine(line.id)}
                       className="text-red-400 hover:text-red-300 px-2"
                     >
-                      Delete
+                      {t("bom.action.delete")}
                     </button>
                   </>
                 )}
@@ -146,7 +169,7 @@ export default function BOMLinesList({
           {lines.length === 0 && (
             <tr>
               <td colSpan={6} className="py-8 text-center text-gray-500">
-                No materials added yet
+                {t("bom.lines.empty")}
               </td>
             </tr>
           )}

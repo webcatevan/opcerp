@@ -7,12 +7,14 @@
 import { useState, useEffect } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 import SearchableSelect from "../SearchableSelect";
 import Modal from "../Modal";
 
 export default function CopyBOMModal({ isOpen, onClose, onSuccess, sourceBom }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
 
   const [targetProductId, setTargetProductId] = useState("");
   const [includeLines, setIncludeLines] = useState(true);
@@ -34,19 +36,21 @@ export default function CopyBOMModal({ isOpen, onClose, onSuccess, sourceBom }) 
         const data = await api.get("/api/v1/items?limit=500&active_only=true");
         if (!cancelled) setProducts(data.items || []);
       } catch {
-        if (!cancelled) toast.error("Failed to load products");
+        if (!cancelled) toast.error(t("bom.toast.loadProductsFailed"));
       } finally {
         if (!cancelled) setLoadingProducts(false);
       }
     };
     fetchProducts();
-    return () => { cancelled = true; };
-  }, [isOpen, api]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, api, toast, t]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!targetProductId) {
-      toast.error("Please select a target product");
+      toast.error(t("bom.toast.selectTargetProduct"));
       return;
     }
 
@@ -56,10 +60,14 @@ export default function CopyBOMModal({ isOpen, onClose, onSuccess, sourceBom }) 
         target_product_id: parseInt(targetProductId, 10),
         include_lines: includeLines,
       });
-      toast.success("BOM copied successfully");
+      toast.success(t("bom.toast.copied"));
       onSuccess?.();
     } catch (err) {
-      toast.error(`Failed to copy BOM: ${err.message || "Network error"}`);
+      toast.error(
+        t("bom.toast.copyFailed", {
+          error: err.message || t("bom.page.networkError"),
+        })
+      );
     } finally {
       setSubmitting(false);
     }
@@ -68,40 +76,52 @@ export default function CopyBOMModal({ isOpen, onClose, onSuccess, sourceBom }) 
   if (!sourceBom) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Copy BOM">
+    <Modal isOpen={isOpen} onClose={onClose} title={t("bom.copy.title")}>
       {/* Header */}
-      <div className="p-6 border-b border-gray-700">
-        <h2 className="text-xl font-semibold text-white">Copy BOM</h2>
+      <div className="p-6 border-b border-gray-700" data-zh-skip>
+        <h2 className="text-xl font-semibold text-white">
+          {t("bom.copy.title")}
+        </h2>
         <p className="text-sm text-gray-400 mt-1">
-          Source: <span className="text-blue-400 font-mono">{sourceBom.code || sourceBom.name}</span>
+          {t("bom.copy.source")}{" "}
+          <span className="text-blue-400 font-mono">
+            {sourceBom.code || sourceBom.name}
+          </span>
           {sourceBom.product_name && (
-            <span className="text-gray-500 ml-1">({sourceBom.product_name})</span>
+            <span className="text-gray-500 ml-1">
+              {t("bom.copy.sourceProduct", { name: sourceBom.product_name })}
+            </span>
           )}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} data-zh-skip>
         <div className="p-6 space-y-5">
           {/* Target Product */}
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-2">
-              Target Product <span className="text-red-400">*</span>
+              {t("bom.copy.targetProduct")}{" "}
+              <span className="text-red-400">{t("bom.copy.required")}</span>
             </label>
             {loadingProducts ? (
-              <div className="text-gray-500 text-sm py-2">Loading products...</div>
+              <div className="text-gray-500 text-sm py-2">
+                {t("bom.copy.loadingProducts")}
+              </div>
             ) : (
               <SearchableSelect
                 options={products}
                 value={targetProductId}
                 onChange={(val) => setTargetProductId(val)}
-                placeholder="Search by name or SKU..."
+                placeholder={t("bom.copy.searchPlaceholder")}
                 displayKey="name"
                 valueKey="id"
-                formatOption={(opt) => `${opt.sku} — ${opt.name}`}
+                formatOption={(opt) =>
+                  t("bom.copy.optionFormat", { sku: opt.sku, name: opt.name })
+                }
               />
             )}
             <p className="text-xs text-gray-500 mt-1">
-              The product that will receive the copied BOM.
+              {t("bom.copy.targetHint")}
             </p>
           </div>
 
@@ -115,7 +135,7 @@ export default function CopyBOMModal({ isOpen, onClose, onSuccess, sourceBom }) 
               className="w-4 h-4 rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-blue-500"
             />
             <label htmlFor="includeLines" className="text-sm text-gray-300">
-              Include BOM lines (components)
+              {t("bom.copy.includeLines")}
             </label>
           </div>
         </div>
@@ -127,14 +147,14 @@ export default function CopyBOMModal({ isOpen, onClose, onSuccess, sourceBom }) 
             onClick={onClose}
             className="px-4 py-2 text-gray-400 hover:text-white border border-gray-600 rounded-lg text-sm"
           >
-            Cancel
+            {t("bom.action.cancel")}
           </button>
           <button
             type="submit"
             disabled={submitting || !targetProductId}
             className="px-6 py-2 bg-purple-600 hover:bg-purple-500 disabled:bg-purple-600/50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium"
           >
-            {submitting ? "Copying..." : "Copy BOM"}
+            {submitting ? t("bom.action.copying") : t("bom.copy.submit")}
           </button>
         </div>
       </form>

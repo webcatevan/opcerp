@@ -4,6 +4,7 @@ import { useLocale } from "../../contexts/LocaleContext";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 import { API_URL } from "../../config/api";
 
 /**
@@ -17,6 +18,7 @@ import { API_URL } from "../../config/api";
  */
 function ShippingChart({ data, period, onPeriodChange, loading }) {
   const { currency_code, locale } = useLocale();
+  const { t } = useI18n();
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [chartWidth, setChartWidth] = useState(300);
@@ -53,10 +55,10 @@ function ShippingChart({ data, period, onPeriodChange, loading }) {
   };
 
   const periods = [
-    { key: "WTD", label: "Week" },
-    { key: "MTD", label: "Month" },
-    { key: "QTD", label: "Quarter" },
-    { key: "YTD", label: "Year" },
+    { key: "WTD", labelKey: "shipping.period.week" },
+    { key: "MTD", labelKey: "shipping.period.month" },
+    { key: "QTD", labelKey: "shipping.period.quarter" },
+    { key: "YTD", labelKey: "shipping.period.year" },
   ];
 
   const chartHeight = 100;
@@ -146,23 +148,23 @@ function ShippingChart({ data, period, onPeriodChange, loading }) {
                   : "bg-[var(--paper-sunk)] text-[var(--ink-3)] hover:text-[var(--ink)]"
               }`}
             >
-              {p.label}
+              {t(p.labelKey)}
             </button>
           ))}
         </div>
         <div className="flex gap-4 text-right">
           <div>
             <p className="text-sm font-semibold text-[var(--ink)]">{data?.total_shipped || 0}</p>
-            <p className="text-xs text-[var(--ink-4)]">shipped</p>
+            <p className="text-xs text-[var(--ink-4)]">{t("shipping.chart.shipped")}</p>
           </div>
           <div>
             <p className="text-sm font-semibold text-[var(--status-green)]">{formatCurrency(data?.total_value || 0)}</p>
-            <p className="text-xs text-[var(--ink-4)]">value</p>
+            <p className="text-xs text-[var(--ink-4)]">{t("shipping.chart.value")}</p>
           </div>
           {(data?.pipeline_ready > 0 || data?.pipeline_packaging > 0) && (
             <div>
               <p className="text-sm font-semibold text-[var(--status-amber)]">{(data?.pipeline_ready || 0) + (data?.pipeline_packaging || 0)}</p>
-              <p className="text-xs text-[var(--ink-4)]">in pipeline</p>
+              <p className="text-xs text-[var(--ink-4)]">{t("shipping.chart.inPipeline")}</p>
             </div>
           )}
         </div>
@@ -171,11 +173,11 @@ function ShippingChart({ data, period, onPeriodChange, loading }) {
       <div className="flex gap-4 mb-2 text-xs">
         <div className="flex items-center gap-1">
           <div className="w-2 h-3 bg-[var(--ink-4)] rounded-sm"></div>
-          <span className="text-[var(--ink-4)]">Daily Shipped</span>
+          <span className="text-[var(--ink-4)]">{t("shipping.chart.dailyShipped")}</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-0.5 bg-[var(--status-green)]"></div>
-          <span className="text-[var(--ink-3)]">Cumulative Value</span>
+          <span className="text-[var(--ink-3)]">{t("shipping.chart.cumulativeValue")}</span>
         </div>
       </div>
 
@@ -238,20 +240,20 @@ function ShippingChart({ data, period, onPeriodChange, loading }) {
                     <div className="text-[var(--ink)] font-medium text-sm mb-2">{d.date}</div>
                     <div className="space-y-1 text-xs">
                       <div className="flex justify-between gap-4">
-                        <span className="text-[var(--ink-3)]">Shipped:</span>
+                        <span className="text-[var(--ink-3)]">{t("shipping.chart.shippedLabel")}</span>
                         <span className="text-[var(--ink)] font-medium font-mono-data">{d.shipped}</span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-[var(--status-green)]">Value:</span>
+                        <span className="text-[var(--status-green)]">{t("shipping.chart.valueLabel")}</span>
                         <span className="text-[var(--ink)] font-mono-data">{formatFullCurrency(d.dailyValue)}</span>
                       </div>
                       <div className="border-t border-[var(--rule-hair)] my-1 pt-1">
                         <div className="flex justify-between gap-4">
-                          <span className="text-[var(--ink-3)]">Total Shipped:</span>
+                          <span className="text-[var(--ink-3)]">{t("shipping.chart.totalShipped")}</span>
                           <span className="text-[var(--ink)] font-mono-data">{d.cumulativeShipped}</span>
                         </div>
                         <div className="flex justify-between gap-4">
-                          <span className="text-[var(--ink-3)]">Total Value:</span>
+                          <span className="text-[var(--ink-3)]">{t("shipping.chart.totalValue")}</span>
                           <span className="text-[var(--ink)] font-mono-data">{formatFullCurrency(d.cumulativeValue)}</span>
                         </div>
                       </div>
@@ -263,7 +265,7 @@ function ShippingChart({ data, period, onPeriodChange, loading }) {
           )}
         </div>
       ) : (
-        <div className="h-24 flex items-center justify-center text-[var(--ink-4)] text-sm">No shipments for this period</div>
+        <div className="h-24 flex items-center justify-center text-[var(--ink-4)] text-sm">{t("shipping.chart.empty")}</div>
       )}
 
       {dataPoints.length > 0 && (
@@ -277,10 +279,10 @@ function ShippingChart({ data, period, onPeriodChange, loading }) {
 }
 
 // Helper to format shipping address compactly
-const formatAddressShort = (order) => {
+const formatAddressShort = (order, t) => {
   const city = order.shipping_city || "";
   const state = order.shipping_state || "";
-  return city && state ? `${city}, ${state}` : city || state || "No address";
+  return city && state ? `${city}, ${state}` : city || state || t("shipping.noAddress");
 };
 
 // Helper to check if order has a shipping address
@@ -289,9 +291,9 @@ const hasShippingAddress = (order) => {
 };
 
 // Helper to format due date and get urgency status
-const getDueDateInfo = (order) => {
+const getDueDateInfo = (order, t) => {
   const dueDate = order.due_date || order.requested_date;
-  if (!dueDate) return { text: "No date", status: "none", sortValue: Infinity };
+  if (!dueDate) return { text: t("shipping.due.noDate"), status: "none", sortValue: Infinity };
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -305,20 +307,34 @@ const getDueDateInfo = (order) => {
   const formatted = `${due.getMonth() + 1}/${due.getDate()}`;
 
   if (diffDays < 0) {
-    return { text: `${formatted} (${Math.abs(diffDays)}d late)`, status: "overdue", sortValue: diffDays };
+    return {
+      text: t("shipping.due.late", { date: formatted, days: Math.abs(diffDays) }),
+      status: "overdue",
+      sortValue: diffDays,
+    };
   } else if (diffDays === 0) {
-    return { text: `${formatted} (Today)`, status: "today", sortValue: diffDays };
+    return {
+      text: t("shipping.due.today", { date: formatted }),
+      status: "today",
+      sortValue: diffDays,
+    };
   } else if (diffDays <= 2) {
-    return { text: `${formatted} (${diffDays}d)`, status: "soon", sortValue: diffDays };
+    return {
+      text: t("shipping.due.soon", { date: formatted, days: diffDays }),
+      status: "soon",
+      sortValue: diffDays,
+    };
   }
   return { text: formatted, status: "normal", sortValue: diffDays };
 };
 
-// Sort orders by due date (most urgent first)
+// Sort orders by due date (most urgent first). Uses a no-op translator
+// because only sortValue is needed, not localized text.
 const sortByDueDate = (orders) => {
+  const noopT = (key, vars) => key;
   return [...orders].sort((a, b) => {
-    const aInfo = getDueDateInfo(a);
-    const bInfo = getDueDateInfo(b);
+    const aInfo = getDueDateInfo(a, noopT);
+    const bInfo = getDueDateInfo(b, noopT);
     return aInfo.sortValue - bInfo.sortValue;
   });
 };
@@ -326,6 +342,7 @@ const sortByDueDate = (orders) => {
 export default function AdminShipping() {
   const api = useApi();
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
@@ -517,7 +534,7 @@ export default function AdminShipping() {
 
   const handleSaveTracking = async (orderId) => {
     if (!trackingForm.tracking_number.trim()) {
-      toast.error("Please enter a tracking number");
+      toast.error(t("shipping.toast.needTracking"));
       return;
     }
 
@@ -528,7 +545,7 @@ export default function AdminShipping() {
         tracking_number: trackingForm.tracking_number.trim(),
       });
 
-      toast.success("Tracking saved! Order marked as shipped.");
+      toast.success(t("shipping.toast.trackingSaved"));
       setTrackingForm({ carrier: "USPS", tracking_number: "" });
       setExpandedOrder(null);
       fetchOrders();
@@ -546,18 +563,18 @@ export default function AdminShipping() {
     // tracking number, so reuse the order's saved carrier/tracking (#838).
     const order = orders.find((o) => o.id === orderId);
     if (!order?.tracking_number) {
-      toast.error("Add a tracking number before shipping");
+      toast.error(t("shipping.toast.needTrackingBeforeShip"));
       return;
     }
     if (!order.carrier) {
-      toast.error("Add a carrier before shipping");
+      toast.error(t("shipping.toast.needCarrier"));
       return;
     }
     // Preflight check (#845) — surface the backend's real blocker before
     // firing the request, instead of only reacting to a 409 after the fact.
     const preflight = canShip[orderId] ?? canShip[String(orderId)];
     if (preflight && !preflight.can_ship) {
-      toast.error(preflight.reasons?.[0] || "Order is not ready to ship");
+      toast.error(preflight.reasons?.[0] || t("shipping.toast.notReady"));
       return;
     }
     setSaving(true);
@@ -566,11 +583,11 @@ export default function AdminShipping() {
         carrier: order.carrier,
         tracking_number: order.tracking_number,
       });
-      toast.success("Order marked as shipped");
+      toast.success(t("shipping.toast.markedShipped"));
       fetchOrders();
       setExpandedOrder(null);
     } catch (err) {
-      toast.error(`Failed: ${err.message}`);
+      toast.error(t("shipping.toast.failed", { message: err.message }));
     } finally {
       setSaving(false);
     }
@@ -608,9 +625,9 @@ export default function AdminShipping() {
   const { packaging, needsLabel, readyToShip } = categorizeOrders();
 
   const tabs = [
-    { key: "packaging", label: "Ready for Packaging", count: packaging.length, color: "amber" },
-    { key: "needs_label", label: "Needs Label", count: needsLabel.length, color: "amber" },
-    { key: "ready_to_ship", label: "Ready to Ship", count: readyToShip.length, color: "green" },
+    { key: "packaging", labelKey: "shipping.tab.packaging", count: packaging.length, color: "amber" },
+    { key: "needs_label", labelKey: "shipping.tab.needsLabel", count: needsLabel.length, color: "amber" },
+    { key: "ready_to_ship", labelKey: "shipping.tab.readyToShip", count: readyToShip.length, color: "green" },
   ];
 
   const getCurrentOrders = () => {
@@ -624,21 +641,21 @@ export default function AdminShipping() {
 
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {/* Header — wrapped in its own paper card: the AdminLayout shell behind
           this page is still the un-migrated dark Neo background (a later
           #846 slice), so ink-toned text needs its own light surface here
           rather than floating directly on the shell. */}
       <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)] flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[var(--ink)]">Shipping</h1>
-          <p className="text-[var(--ink-4)] text-sm">Package, label, and ship orders</p>
+          <h1 className="text-xl font-bold text-[var(--ink)]">{t("shipping.title")}</h1>
+          <p className="text-[var(--ink-4)] text-sm">{t("shipping.subtitle")}</p>
         </div>
         <button
           onClick={fetchOrders}
           className="px-3 py-1.5 bg-[var(--paper-sunk)] text-[var(--ink-2)] rounded-lg text-sm hover:bg-[var(--rule-hair)]"
         >
-          Refresh
+          {t("shipping.refresh")}
         </button>
       </div>
 
@@ -655,23 +672,23 @@ export default function AdminShipping() {
       {/* Metrics Row - Compact */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
         <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg p-3 shadow-[var(--shadow-pop)]">
-          <p className="text-[var(--ink-4)] text-xs">Total Pending</p>
+          <p className="text-[var(--ink-4)] text-xs">{t("shipping.metric.totalPending")}</p>
           <p className="text-xl font-bold text-[var(--ink)]">{orders.length}</p>
         </div>
         <div className="bg-[var(--paper)] border border-[var(--status-amber-tint)] rounded-lg p-3 shadow-[var(--shadow-pop)]">
-          <p className="text-[var(--status-amber)] text-xs">Packaging</p>
+          <p className="text-[var(--status-amber)] text-xs">{t("shipping.metric.packaging")}</p>
           <p className="text-xl font-bold text-[var(--ink)]">{packaging.length}</p>
         </div>
         <div className="bg-[var(--paper)] border border-[var(--status-amber-tint)] rounded-lg p-3 shadow-[var(--shadow-pop)]">
-          <p className="text-[var(--status-amber)] text-xs">Needs Label</p>
+          <p className="text-[var(--status-amber)] text-xs">{t("shipping.metric.needsLabel")}</p>
           <p className="text-xl font-bold text-[var(--ink)]">{needsLabel.length}</p>
         </div>
         <div className="bg-[var(--paper)] border border-[var(--status-green-tint)] rounded-lg p-3 shadow-[var(--shadow-pop)]">
-          <p className="text-[var(--status-green)] text-xs">Ready to Ship</p>
+          <p className="text-[var(--status-green)] text-xs">{t("shipping.metric.readyToShip")}</p>
           <p className="text-xl font-bold text-[var(--ink)]">{readyToShip.length}</p>
         </div>
         <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg p-3 shadow-[var(--shadow-pop)]">
-          <p className="text-[var(--ink-4)] text-xs">Shipped Today</p>
+          <p className="text-[var(--ink-4)] text-xs">{t("shipping.metric.shippedToday")}</p>
           <p className="text-xl font-bold text-[var(--ink)]">{shippedToday.length}</p>
         </div>
       </div>
@@ -690,7 +707,7 @@ export default function AdminShipping() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
           </svg>
           <p className="text-[var(--status-amber)] text-sm">
-            Order isn&apos;t in an active shipping stage — it may already be shipped, cancelled, or not yet confirmed.
+            {t("shipping.banner.notInStage")}
           </p>
         </div>
       )}
@@ -718,7 +735,7 @@ export default function AdminShipping() {
                       : "border-transparent text-[var(--ink-4)] hover:text-[var(--ink-2)]"
                   }`}
                 >
-                  {tab.label}
+                  {t(tab.labelKey)}
                   <span className={`ml-2 px-1.5 py-0.5 rounded text-xs font-mono-data ${
                     activeTab === tab.key ? styles.badge : "bg-[var(--paper-sunk)]"
                   }`}>
@@ -737,7 +754,7 @@ export default function AdminShipping() {
           advisory so the operator isn't caught off guard by a 409. */}
       {canShipUnavailable && activeTab === "ready_to_ship" && (
         <div className="bg-[var(--status-amber-tint)] border border-[var(--status-amber)]/30 rounded-lg px-4 py-2.5 text-[var(--status-amber)] text-sm">
-          Couldn&apos;t verify which orders are ready to ship — the eligibility check didn&apos;t load. Shipping will still be validated when you click Ship.
+          {t("shipping.banner.canShipUnavailable")}
         </div>
       )}
 
@@ -755,21 +772,21 @@ export default function AdminShipping() {
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-[var(--paper-sunk)]">
               <tr className="text-left text-[var(--ink-3)] text-xs uppercase">
-                <th className="px-4 py-3 font-medium">Order</th>
-                <th className="px-4 py-3 font-medium">Product</th>
-                <th className="px-4 py-3 font-medium">Ship To</th>
-                <th className="px-4 py-3 font-medium">Due Date</th>
-                <th className="px-4 py-3 font-medium text-right">Qty</th>
-                <th className="px-4 py-3 font-medium text-right">Total</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium text-right">Actions</th>
+                <th className="px-4 py-3 font-medium">{t("shipping.col.order")}</th>
+                <th className="px-4 py-3 font-medium">{t("shipping.col.product")}</th>
+                <th className="px-4 py-3 font-medium">{t("shipping.col.shipTo")}</th>
+                <th className="px-4 py-3 font-medium">{t("shipping.col.dueDate")}</th>
+                <th className="px-4 py-3 font-medium text-right">{t("shipping.col.qty")}</th>
+                <th className="px-4 py-3 font-medium text-right">{t("shipping.col.total")}</th>
+                <th className="px-4 py-3 font-medium">{t("shipping.col.status")}</th>
+                <th className="px-4 py-3 font-medium text-right">{t("shipping.col.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--rule-hair)]">
               {getCurrentOrders().map((order) => {
                 const ps = productionStatus[order.id];
                 const isExpanded = expandedOrder === order.id;
-                const dueDateInfo = getDueDateInfo(order);
+                const dueDateInfo = getDueDateInfo(order, t);
                 const preflight = canShip[order.id] ?? canShip[String(order.id)];
                 const blocked = activeTab === "ready_to_ship" && preflight && !preflight.can_ship;
 
@@ -799,9 +816,9 @@ export default function AdminShipping() {
                     </td>
                     <td className="px-4 py-3 text-[var(--ink-3)]">
                       {hasShippingAddress(order) ? (
-                        formatAddressShort(order)
+                        formatAddressShort(order, t)
                       ) : (
-                        <span className="text-[var(--status-red)]">No address</span>
+                        <span className="text-[var(--status-red)]">{t("shipping.noAddress")}</span>
                       )}
                     </td>
                     <td className={`px-4 py-3 ${dueDateColorClass}`}>
@@ -815,12 +832,16 @@ export default function AdminShipping() {
                       {activeTab === "packaging" && ps && (
                         <span className="text-[var(--status-amber)] text-xs">
                           {ps.anyInProgress
-                            ? `${Math.round(ps.completionPercent)}% done`
-                            : "Not started"}
+                            ? t("shipping.status.percentDone", {
+                                percent: Math.round(ps.completionPercent),
+                              })
+                            : t("shipping.status.notStarted")}
                         </span>
                       )}
                       {activeTab === "needs_label" && (
-                        <span className="text-[var(--status-amber)] text-xs">Ready to label</span>
+                        <span className="text-[var(--status-amber)] text-xs">
+                          {t("shipping.status.readyToLabel")}
+                        </span>
                       )}
                       {activeTab === "ready_to_ship" && order.tracking_number && (
                         <div>
@@ -829,7 +850,7 @@ export default function AdminShipping() {
                           </span>
                           {blocked && (
                             <div className="text-[var(--status-red)] text-xs mt-0.5" title={preflight.reasons?.join("; ")}>
-                              {preflight.reasons?.[0] || "Cannot ship yet"}
+                              {preflight.reasons?.[0] || t("shipping.status.cannotShip")}
                             </div>
                           )}
                         </div>
@@ -842,11 +863,13 @@ export default function AdminShipping() {
                             <button
                               onClick={() => handlePackingSlip(order.id)}
                               className="px-3 py-1 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded text-xs hover:bg-[var(--rule-hair)]"
-                              title="Print packing slip"
+                              title={t("shipping.action.packingSlipTitle")}
                             >
-                              Packing Slip
+                              {t("shipping.action.packingSlip")}
                             </button>
-                            <span className="text-[var(--ink-4)] text-xs italic">Awaiting production</span>
+                            <span className="text-[var(--ink-4)] text-xs italic">
+                              {t("shipping.action.awaitingProduction")}
+                            </span>
                           </>
                         )}
                         {activeTab === "needs_label" && (
@@ -854,15 +877,17 @@ export default function AdminShipping() {
                             <button
                               onClick={() => handlePackingSlip(order.id)}
                               className="px-3 py-1 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded text-xs hover:bg-[var(--rule-hair)]"
-                              title="Print packing slip"
+                              title={t("shipping.action.packingSlipTitle")}
                             >
-                              Packing Slip
+                              {t("shipping.action.packingSlip")}
                             </button>
                             <button
                               onClick={() => setExpandedOrder(isExpanded ? null : order.id)}
                               className="px-3 py-1 bg-[var(--orange)] text-white rounded text-xs hover:bg-[var(--orange-press)]"
                             >
-                              {isExpanded ? "Cancel" : "Add Label"}
+                              {isExpanded
+                                ? t("shipping.action.cancel")
+                                : t("shipping.action.addLabel")}
                             </button>
                           </>
                         )}
@@ -871,9 +896,9 @@ export default function AdminShipping() {
                             <button
                               onClick={() => handlePackingSlip(order.id)}
                               className="px-3 py-1 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded text-xs hover:bg-[var(--rule-hair)]"
-                              title="Print packing slip"
+                              title={t("shipping.action.packingSlipTitle")}
                             >
-                              Packing Slip
+                              {t("shipping.action.packingSlip")}
                             </button>
                             <button
                               onClick={() => handleMarkShipped(order.id)}
@@ -881,7 +906,7 @@ export default function AdminShipping() {
                               title={blocked ? preflight.reasons?.join("; ") : undefined}
                               className="px-3 py-1 bg-[var(--orange)] text-white rounded text-xs hover:bg-[var(--orange-press)] disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                              {saving ? "..." : "Ship"}
+                              {saving ? "..." : t("shipping.action.ship")}
                             </button>
                           </>
                         )}
@@ -897,7 +922,7 @@ export default function AdminShipping() {
                   <td colSpan={8} className="px-4 py-4">
                     <div className="flex items-center gap-4">
                       <div className="flex-1 flex items-center gap-3">
-                        <span className="text-[var(--ink-3)] text-sm">Carrier:</span>
+                        <span className="text-[var(--ink-3)] text-sm">{t("shipping.form.carrier")}</span>
                         <select
                           value={trackingForm.carrier}
                           onChange={(e) => setTrackingForm({ ...trackingForm, carrier: e.target.value })}
@@ -907,14 +932,14 @@ export default function AdminShipping() {
                           <option value="FedEx">FedEx</option>
                           <option value="UPS">UPS</option>
                           <option value="DHL">DHL</option>
-                          <option value="Other">Other</option>
+                          <option value="Other">{t("shipping.form.otherCarrier")}</option>
                         </select>
-                        <span className="text-[var(--ink-3)] text-sm">Tracking:</span>
+                        <span className="text-[var(--ink-3)] text-sm">{t("shipping.form.tracking")}</span>
                         <input
                           type="text"
                           value={trackingForm.tracking_number}
                           onChange={(e) => setTrackingForm({ ...trackingForm, tracking_number: e.target.value })}
-                          placeholder="Enter tracking number..."
+                          placeholder={t("shipping.form.trackingPlaceholder")}
                           className="flex-1 bg-[var(--paper)] border border-[var(--rule-hair)] rounded px-3 py-1.5 text-[var(--ink)] text-sm placeholder-[var(--ink-4)]"
                           autoFocus
                         />
@@ -941,7 +966,9 @@ export default function AdminShipping() {
                           disabled={saving || !trackingForm.tracking_number.trim()}
                           className="px-4 py-1.5 bg-[var(--orange)] text-white rounded text-sm hover:bg-[var(--orange-press)] disabled:opacity-50"
                         >
-                          {saving ? "Saving..." : "Save & Ship"}
+                          {saving
+                            ? t("shipping.action.saving")
+                            : t("shipping.action.saveAndShip")}
                         </button>
                         <button
                           onClick={() => {
@@ -950,7 +977,7 @@ export default function AdminShipping() {
                           }}
                           className="px-3 py-1.5 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded text-sm hover:bg-[var(--rule-hair)]"
                         >
-                          Cancel
+                          {t("shipping.action.cancel")}
                         </button>
                       </div>
                     </div>
@@ -961,9 +988,9 @@ export default function AdminShipping() {
               {getCurrentOrders().length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-[var(--ink-4)]">
-                    {activeTab === "packaging" && "No orders awaiting packaging"}
-                    {activeTab === "needs_label" && "No orders need labels"}
-                    {activeTab === "ready_to_ship" && "No orders ready to ship"}
+                    {activeTab === "packaging" && t("shipping.empty.packaging")}
+                    {activeTab === "needs_label" && t("shipping.empty.needsLabel")}
+                    {activeTab === "ready_to_ship" && t("shipping.empty.readyToShip")}
                   </td>
                 </tr>
               )}

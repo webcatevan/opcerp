@@ -7,8 +7,12 @@ import { API_URL } from "../../config/api";
 import { useToast } from "../Toast";
 import { ErrorAlert, Skeleton, TableSkeleton, HelpIcon } from "./AccountingShared";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
+import { useLocale } from "../../contexts/LocaleContext";
 
 export default function PeriodsTab() {
+  const { t } = useI18n();
+  const { locale } = useLocale();
   const [periods, setPeriods] = useState([]);
   const [currentPeriod, setCurrentPeriod] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -21,6 +25,12 @@ export default function PeriodsTab() {
   useEffect(() => {
     fetchPeriods();
   }, []);
+
+  const periodStatusLabel = (status) => {
+    if (status === "open") return t("accounting.periods.statusOpen");
+    if (status === "closed") return t("accounting.periods.statusClosed");
+    return status;
+  };
 
   const fetchPeriods = async () => {
     if (!loading) setRefreshing(true);
@@ -36,10 +46,10 @@ export default function PeriodsTab() {
         setCurrentPeriod(data.current_period);
         setLastUpdated(new Date());
       } else {
-        setError(`Failed to load periods: ${res.status}`);
+        setError(t("accounting.periods.loadFailed", { status: res.status }));
       }
     } catch (err) {
-      setError(`Network error: ${err.message}`);
+      setError(t("accounting.common.networkError", { message: err.message }));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -48,11 +58,14 @@ export default function PeriodsTab() {
 
   const formatLastUpdated = (date) => {
     if (!date) return "";
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString(locale || undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   };
 
   const closePeriod = async (periodId) => {
-    if (!confirm("Are you sure you want to close this period? Reporting status will be marked as closed, but new entries and edits are still allowed.")) return;
+    if (!confirm(t("accounting.periods.confirmClose"))) return;
     setActionLoading(periodId);
     try {
       const res = await fetch(`${API_URL}/api/v1/accounting/periods/${periodId}/close`, {
@@ -63,21 +76,21 @@ export default function PeriodsTab() {
       });
       if (res.ok) {
         const result = await res.json();
-        toast.success(result.message || "Period closed successfully");
+        toast.success(result.message || t("accounting.periods.closedOk"));
         fetchPeriods();
       } else {
         const data = await res.json();
-        toast.error(data.detail || "Failed to close period");
+        toast.error(data.detail || t("accounting.periods.closeFailed"));
       }
     } catch (err) {
-      toast.error(`Error closing period: ${err.message}`);
+      toast.error(t("accounting.periods.closeError", { message: err.message }));
     } finally {
       setActionLoading(null);
     }
   };
 
   const reopenPeriod = async (periodId) => {
-    if (!confirm("Are you sure you want to reopen this period? The reporting status will change back to open.")) return;
+    if (!confirm(t("accounting.periods.confirmReopen"))) return;
     setActionLoading(periodId);
     try {
       const res = await fetch(`${API_URL}/api/v1/accounting/periods/${periodId}/reopen`, {
@@ -86,14 +99,14 @@ export default function PeriodsTab() {
       });
       if (res.ok) {
         const result = await res.json();
-        toast.warning(result.message || "Period reopened.");
+        toast.warning(result.message || t("accounting.periods.reopenedOk"));
         fetchPeriods();
       } else {
         const data = await res.json();
-        toast.error(data.detail || "Failed to reopen period");
+        toast.error(data.detail || t("accounting.periods.reopenFailed"));
       }
     } catch (err) {
-      toast.error(`Error reopening period: ${err.message}`);
+      toast.error(t("accounting.periods.reopenError", { message: err.message }));
     } finally {
       setActionLoading(null);
     }
@@ -119,7 +132,7 @@ export default function PeriodsTab() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {error && <ErrorAlert message={error} onRetry={fetchPeriods} />}
 
       {/* Current Period Highlight */}
@@ -127,14 +140,16 @@ export default function PeriodsTab() {
         <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4">
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
-            <span className="text-blue-400 font-medium">Current Period:</span>
+            <span className="text-blue-400 font-medium">
+              {t("accounting.periods.currentPeriod")}
+            </span>
             <span className="text-white">{currentPeriod.year}-{String(currentPeriod.period).padStart(2, '0')}</span>
             <span className={`ml-2 px-2 py-0.5 rounded text-xs ${
               currentPeriod.status === "open"
                 ? "bg-green-500/20 text-green-400"
                 : "bg-gray-500/20 text-gray-400"
             }`}>
-              {currentPeriod.status}
+              {periodStatusLabel(currentPeriod.status)}
             </span>
           </div>
         </div>
@@ -144,20 +159,24 @@ export default function PeriodsTab() {
       <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
         <div className="p-4 border-b border-gray-800 flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold text-white">Fiscal Periods</h3>
-            <HelpIcon label="Manage accounting periods. Closing a period marks the status as closed but does not block new entries, backdated entries, or edits." />
+            <h3 className="text-lg font-semibold text-white">
+              {t("accounting.periods.fiscalPeriods")}
+            </h3>
+            <HelpIcon label={t("accounting.periods.help")} />
           </div>
           <div className="flex items-center gap-3">
             {lastUpdated && (
               <span className="text-xs text-gray-500">
-                Updated {formatLastUpdated(lastUpdated)}
+                {t("accounting.common.updated", {
+                  time: formatLastUpdated(lastUpdated),
+                })}
               </span>
             )}
             <button
               onClick={fetchPeriods}
               disabled={refreshing}
               className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Refresh data"
+              title={t("accounting.common.refreshTitle")}
             >
               <svg
                 className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`}
@@ -178,20 +197,34 @@ export default function PeriodsTab() {
         <table className="w-full">
           <thead className="bg-gray-800/50">
             <tr>
-              <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Period</th>
-              <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">Date Range</th>
-              <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">Status</th>
-              <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Entries</th>
-              <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Total DR</th>
-              <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">Total CR</th>
-              <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">Actions</th>
+              <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                {t("accounting.common.period")}
+              </th>
+              <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                {t("accounting.periods.dateRange")}
+              </th>
+              <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                {t("accounting.common.status")}
+              </th>
+              <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                {t("accounting.periods.entries")}
+              </th>
+              <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                {t("accounting.periods.totalDr")}
+              </th>
+              <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                {t("accounting.periods.totalCr")}
+              </th>
+              <th className="text-center py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                {t("accounting.periods.actions")}
+              </th>
             </tr>
           </thead>
           <tbody>
             {periods.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-gray-500">
-                  No fiscal periods found
+                  {t("accounting.periods.empty")}
                 </td>
               </tr>
             ) : (
@@ -201,7 +234,10 @@ export default function PeriodsTab() {
                     {period.year}-{String(period.period).padStart(2, '0')}
                   </td>
                   <td className="py-3 px-4 text-gray-400 text-sm">
-                    {period.start_date} to {period.end_date}
+                    {t("accounting.periods.dateTo", {
+                      start: period.start_date,
+                      end: period.end_date,
+                    })}
                   </td>
                   <td className="py-3 px-4 text-center">
                     <span className={`px-2 py-1 rounded-full text-xs ${
@@ -209,7 +245,7 @@ export default function PeriodsTab() {
                         ? "bg-green-500/20 text-green-400"
                         : "bg-gray-500/20 text-gray-400"
                     }`}>
-                      {period.status}
+                      {periodStatusLabel(period.status)}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right text-gray-400">{period.journal_entry_count}</td>
@@ -222,7 +258,7 @@ export default function PeriodsTab() {
                         disabled={actionLoading === period.id}
                         className="px-3 py-1 bg-yellow-600 hover:bg-yellow-700 text-white rounded text-sm disabled:opacity-50"
                       >
-                        {actionLoading === period.id ? "..." : "Close"}
+                        {actionLoading === period.id ? "..." : t("accounting.periods.close")}
                       </button>
                     ) : (
                       <button
@@ -230,7 +266,7 @@ export default function PeriodsTab() {
                         disabled={actionLoading === period.id}
                         className="px-3 py-1 bg-gray-600 hover:bg-gray-700 text-white rounded text-sm disabled:opacity-50"
                       >
-                        {actionLoading === period.id ? "..." : "Reopen"}
+                        {actionLoading === period.id ? "..." : t("accounting.periods.reopen")}
                       </button>
                     )}
                   </td>

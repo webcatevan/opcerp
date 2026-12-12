@@ -5,8 +5,10 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../../config/api";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function DashboardTab() {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -25,11 +27,16 @@ export default function DashboardTab() {
       if (res.ok) {
         setData(await res.json());
       } else {
-        setError(`Failed to load: ${res.status} ${res.statusText}`);
+        setError(
+          t("accounting.common.loadFailed", {
+            status: res.status,
+            statusText: res.statusText,
+          }),
+        );
       }
     } catch (err) {
       console.error("Error fetching dashboard:", err);
-      setError(`Network error: ${err.message}`);
+      setError(t("accounting.common.networkError", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -51,13 +58,13 @@ export default function DashboardTab() {
         </svg>
         <div className="flex-1">
           <p className="text-red-400 font-medium text-sm">{error}</p>
-          <p className="text-gray-500 text-xs mt-1">Check that the backend server is running.</p>
+          <p className="text-gray-500 text-xs mt-1">{t("accounting.common.checkBackend")}</p>
         </div>
         <button
           onClick={fetchDashboard}
           className="px-3 py-1 bg-red-600/20 text-red-400 rounded hover:bg-red-600/30 text-sm"
         >
-          Retry
+          {t("accounting.common.retry")}
         </button>
       </div>
     );
@@ -69,7 +76,7 @@ export default function DashboardTab() {
   const unjournaledCount = data?.unjournaled_txn_count || 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* GL-health warning: production consumption/receipt rows not yet
           journaled — the GL has drifted from the inventory ledger. */}
       {unjournaledCount > 0 && (
@@ -79,10 +86,17 @@ export default function DashboardTab() {
           </svg>
           <div>
             <p className="text-yellow-400 font-medium text-sm">
-              GL out of sync with inventory ({unjournaledCount} unjournaled transaction{unjournaledCount === 1 ? "" : "s"})
+              {t("accounting.dashboard.glOutOfSync", {
+                count: unjournaledCount,
+                txnWord: t(
+                  unjournaledCount === 1
+                    ? "accounting.dashboard.txnOne"
+                    : "accounting.dashboard.txnMany",
+                ),
+              })}
             </p>
             <p className="text-gray-400 text-xs mt-1">
-              Some production consumption/receipt activity hasn't posted to the general ledger yet. COGS figures below may understate until this resolves.
+              {t("accounting.dashboard.glOutOfSyncHint")}
             </p>
           </div>
         </div>
@@ -95,11 +109,13 @@ export default function DashboardTab() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <div>
-            <p className="text-blue-400 font-medium text-sm">Revenue appears after shipping</p>
+            <p className="text-blue-400 font-medium text-sm">
+              {t("accounting.dashboard.revenueAfterShipping")}
+            </p>
             <p className="text-gray-400 text-xs mt-1">
-              You have {data?.payments?.outstanding_orders} orders awaiting fulfillment.
-              Revenue is recognized when orders ship (accrual accounting per GAAP).
-              Record payments via the order detail page.
+              {t("accounting.dashboard.revenueAfterShippingHint", {
+                count: data?.payments?.outstanding_orders,
+              })}
             </p>
           </div>
         </div>
@@ -109,10 +125,10 @@ export default function DashboardTab() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            Revenue MTD
+            {t("accounting.dashboard.revenueMtd")}
             <span
               className="ml-1 text-xs"
-              title="Revenue recognized at shipment per GAAP (excludes tax)"
+              title={t("accounting.dashboard.revenueMtdTip")}
             >
               ℹ️
             </span>
@@ -121,16 +137,18 @@ export default function DashboardTab() {
             {formatCurrency(data?.revenue?.mtd)}
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            {data?.revenue?.mtd_orders || 0} orders shipped
+            {t("accounting.dashboard.ordersShipped", {
+              count: data?.revenue?.mtd_orders || 0,
+            })}
           </div>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            Revenue YTD
+            {t("accounting.dashboard.revenueYtd")}
             <span
               className="ml-1 text-xs"
-              title="Year-to-date from fiscal year start"
+              title={t("accounting.dashboard.revenueYtdTip")}
             >
               ℹ️
             </span>
@@ -139,16 +157,18 @@ export default function DashboardTab() {
             {formatCurrency(data?.revenue?.ytd)}
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            {data?.revenue?.ytd_orders || 0} orders shipped
+            {t("accounting.dashboard.ordersShipped", {
+              count: data?.revenue?.ytd_orders || 0,
+            })}
           </div>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            Cash Received MTD
+            {t("accounting.dashboard.cashReceivedMtd")}
             <span
               className="ml-1 text-xs"
-              title="Actual payments collected (cash basis)"
+              title={t("accounting.dashboard.cashReceivedMtdTip")}
             >
               ℹ️
             </span>
@@ -157,16 +177,18 @@ export default function DashboardTab() {
             {formatCurrency(data?.payments?.mtd_received)}
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            YTD: {formatCurrency(data?.payments?.ytd_received)}
+            {t("accounting.dashboard.ytdPrefix", {
+              amount: formatCurrency(data?.payments?.ytd_received),
+            })}
           </div>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            Accounts Receivable
+            {t("accounting.dashboard.accountsReceivable")}
             <span
               className="ml-1 text-xs"
-              title="Outstanding balance owed by customers"
+              title={t("accounting.dashboard.accountsReceivableTip")}
             >
               ℹ️
             </span>
@@ -175,7 +197,9 @@ export default function DashboardTab() {
             {formatCurrency(data?.payments?.outstanding)}
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            {data?.payments?.outstanding_orders || 0} unpaid orders
+            {t("accounting.dashboard.unpaidOrders", {
+              count: data?.payments?.outstanding_orders || 0,
+            })}
           </div>
         </div>
       </div>
@@ -184,10 +208,10 @@ export default function DashboardTab() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            Sales Tax Liability MTD
+            {t("accounting.dashboard.salesTaxMtd")}
             <span
               className="ml-1 text-xs"
-              title="Tax collected on behalf of government (not revenue)"
+              title={t("accounting.dashboard.salesTaxMtdTip")}
             >
               ℹ️
             </span>
@@ -196,16 +220,18 @@ export default function DashboardTab() {
             {formatCurrency(data?.tax?.mtd_collected)}
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            YTD: {formatCurrency(data?.tax?.ytd_collected)}
+            {t("accounting.dashboard.ytdPrefix", {
+              amount: formatCurrency(data?.tax?.ytd_collected),
+            })}
           </div>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            COGS MTD
+            {t("accounting.dashboard.cogsMtd")}
             <span
               className="ml-1 text-xs"
-              title="Out-of-pocket cost of shipped goods, derived from the GL (materials + packaging; built-in labor/machine backed out)"
+              title={t("accounting.dashboard.cogsMtdTip")}
             >
               ℹ️
             </span>
@@ -213,15 +239,17 @@ export default function DashboardTab() {
           <div className="text-2xl font-bold text-red-400">
             {formatCurrency(data?.cogs?.mtd)}
           </div>
-          <div className="text-xs text-gray-500 mt-1">Cost of goods sold</div>
+          <div className="text-xs text-gray-500 mt-1">
+            {t("accounting.dashboard.costOfGoodsSold")}
+          </div>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <div className="text-gray-400 text-sm mb-1">
-            Gross Profit MTD
+            {t("accounting.dashboard.grossProfitMtd")}
             <span
               className="ml-1 text-xs"
-              title="Revenue - COGS (before operating expenses)"
+              title={t("accounting.dashboard.grossProfitMtdTip")}
             >
               ℹ️
             </span>
@@ -230,7 +258,9 @@ export default function DashboardTab() {
             {formatCurrency(data?.profit?.mtd_gross)}
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            {(data?.profit?.mtd_margin_pct || 0).toFixed(1)}% margin
+            {t("accounting.dashboard.marginPct", {
+              pct: (data?.profit?.mtd_margin_pct || 0).toFixed(1),
+            })}
           </div>
         </div>
       </div>

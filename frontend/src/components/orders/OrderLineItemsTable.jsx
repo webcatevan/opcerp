@@ -7,12 +7,14 @@
 import { useState } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 import LineDescription from "../discounts/LineDescription";
 import { money, negativeMoney, savedLineGross, savedSummaryRows } from "../../lib/discounts";
 
 export default function OrderLineItemsTable({ order, orderId, onOrderUpdated }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
 
   // Line editing state
   const [editingLineId, setEditingLineId] = useState(null);
@@ -34,14 +36,14 @@ export default function OrderLineItemsTable({ order, orderId, onOrderUpdated }) 
           reason: editReason,
         }],
       });
-      toast.success("Line updated");
+      toast.success(t("orderDetail.lines.updated"));
       setEditingLineId(null);
       setEditQty("");
       setEditPrice("");
       setEditReason("");
       onOrderUpdated();
     } catch (err) {
-      toast.error(err.message || "Failed to update line");
+      toast.error(err.message || t("orderDetail.lines.updateFailed"));
     } finally {
       setSavingLineEdit(false);
     }
@@ -49,14 +51,14 @@ export default function OrderLineItemsTable({ order, orderId, onOrderUpdated }) 
 
   const handleRemoveLine = async (line) => {
     const label = line.product_name || line.material_name || line.description || `Line ${line.id}`;
-    if (!window.confirm(`Remove "${label}" from this order? This cannot be undone.`)) return;
+    if (!window.confirm(t("orderDetail.lines.removeConfirm", { label }))) return;
     setRemovingLineId(line.id);
     try {
       await api.del(`/api/v1/sales-orders/${orderId}/lines/${line.id}`);
-      toast.success(`${label} removed from order`);
+      toast.success(t("orderDetail.lines.removed", { label }));
       onOrderUpdated();
     } catch (err) {
-      toast.error(err.message || "Failed to remove line");
+      toast.error(err.message || t("orderDetail.lines.removeFailed"));
     } finally {
       setRemovingLineId(null);
     }
@@ -67,8 +69,8 @@ export default function OrderLineItemsTable({ order, orderId, onOrderUpdated }) 
   };
 
   return (
-        <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
-          <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">Line Items</h2>
+        <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]" data-zh-skip>
+          <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">{t("orderDetail.lines.title")}</h2>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--rule-hair)] text-[var(--ink-3)]">

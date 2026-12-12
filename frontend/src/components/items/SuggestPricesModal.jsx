@@ -8,6 +8,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../Toast";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function SuggestPricesModal({
   isOpen,
@@ -19,6 +20,7 @@ export default function SuggestPricesModal({
   const api = useApi();
   const toast = useToast();
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
 
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -54,14 +56,14 @@ export default function SuggestPricesModal({
         // Default: select all items
         setSelectedIds(new Set(items.map((i) => i.id)));
       } catch (err) {
-        if (!cancelled) toast.error(err.message || "Failed to load price candidates");
+        if (!cancelled) toast.error(err.message || t("items.toast.suggestLoadedFail"));
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
     fetchData();
     return () => { cancelled = true; };
-  }, [isOpen, selectedCategory, filters, api, toast]);
+  }, [isOpen, selectedCategory, filters, api, toast, t]);
 
   // Client-side margin calculation
   const calculatedItems = useMemo(() => {
@@ -115,10 +117,10 @@ export default function SuggestPricesModal({
       const result = await api.post("/api/v1/items/apply-suggested-prices", {
         items: itemsToApply,
       });
-      toast.success(`Updated prices for ${result.updated} items`);
+      toast.success(t("items.toast.pricesApplied", { count: result.updated }));
       onSuccess(result);
     } catch (err) {
-      toast.error(err.message || "Failed to apply prices");
+      toast.error(err.message || t("items.toast.pricesApplyFail"));
     } finally {
       setApplying(false);
     }
@@ -130,13 +132,13 @@ export default function SuggestPricesModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl">
+      <div className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl" data-zh-skip>
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-700">
           <div>
-            <h2 className="text-xl font-semibold text-white">Suggest Prices</h2>
+            <h2 className="text-xl font-semibold text-white">{t("items.suggest.title")}</h2>
             <p className="text-sm text-gray-400 mt-1">
-              Calculate selling prices from cost at a target margin
+              {t("items.suggest.subtitle")}
             </p>
           </div>
           <button
@@ -152,7 +154,7 @@ export default function SuggestPricesModal({
           <div className="flex items-center gap-6">
             <div className="flex-1">
               <label className="block text-sm font-medium text-gray-300 mb-2">
-                Target Margin
+                {t("items.suggest.targetMargin")}
               </label>
               <input
                 type="range"
@@ -181,30 +183,33 @@ export default function SuggestPricesModal({
             </div>
           </div>
           <p className="text-xs text-gray-500 mt-2">
-            cost / (1 - {marginPercent}%) = cost &times; {multiplier}
+            {t("items.suggest.formula", { margin: marginPercent, multiplier })}
           </p>
         </div>
 
         {/* Table */}
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
-            <div className="text-center text-gray-400 py-12">Loading candidates...</div>
+            <div className="text-center text-gray-400 py-12">{t("items.suggest.loading")}</div>
           ) : calculatedItems.length === 0 ? (
             <div className="text-center text-gray-400 py-12">
-              No eligible items with costs found.
+              {t("items.suggest.empty")}
             </div>
           ) : (
             <>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm text-gray-400">
-                  {calculatedItems.length} items &middot; {selectedCount} selected
+                  {t("items.suggest.countSelected", {
+                    total: calculatedItems.length,
+                    selected: selectedCount,
+                  })}
                 </span>
                 <button
                   type="button"
                   onClick={selectAllChanged}
                   className="text-sm text-purple-400 hover:text-purple-300"
                 >
-                  Select All Changed ({changedItems.length})
+                  {t("items.suggest.selectChanged", { count: changedItems.length })}
                 </button>
               </div>
               <table className="w-full text-sm">
@@ -216,15 +221,15 @@ export default function SuggestPricesModal({
                         checked={selectedIds.size === calculatedItems.length}
                         onChange={toggleAll}
                         className="accent-purple-500"
-                        aria-label="Select all items"
+                        aria-label={t("items.suggest.selectAllAria")}
                       />
                     </th>
-                    <th className="pb-2 pr-4">SKU</th>
-                    <th className="pb-2 pr-4">Name</th>
-                    <th className="pb-2 pr-4 text-right">Cost</th>
-                    <th className="pb-2 pr-4 text-right">Current</th>
-                    <th className="pb-2 pr-4 text-right">Suggested</th>
-                    <th className="pb-2 text-right">Change</th>
+                    <th className="pb-2 pr-4">{t("items.suggest.col.sku")}</th>
+                    <th className="pb-2 pr-4">{t("items.suggest.col.name")}</th>
+                    <th className="pb-2 pr-4 text-right">{t("items.suggest.col.cost")}</th>
+                    <th className="pb-2 pr-4 text-right">{t("items.suggest.col.current")}</th>
+                    <th className="pb-2 pr-4 text-right">{t("items.suggest.col.suggested")}</th>
+                    <th className="pb-2 text-right">{t("items.suggest.col.change")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -248,7 +253,7 @@ export default function SuggestPricesModal({
                             checked={selectedIds.has(item.id)}
                             onChange={() => toggleItem(item.id)}
                             className="accent-purple-500"
-                            aria-label={`Select ${item.sku}`}
+                            aria-label={t("items.suggest.selectItemAria", { sku: item.sku })}
                           />
                         </td>
                         <td className="py-2 pr-4 font-mono text-gray-300">
@@ -299,7 +304,7 @@ export default function SuggestPricesModal({
             onClick={onClose}
             className="px-4 py-2 text-gray-400 hover:text-white transition-colors"
           >
-            Cancel
+            {t("items.suggest.cancel")}
           </button>
           <button
             type="button"
@@ -308,8 +313,8 @@ export default function SuggestPricesModal({
             className="px-6 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {applying
-              ? "Applying..."
-              : `Apply to ${selectedCount} Item${selectedCount !== 1 ? "s" : ""}`}
+              ? t("items.suggest.applying")
+              : t("items.suggest.apply", { count: selectedCount })}
           </button>
         </div>
       </div>

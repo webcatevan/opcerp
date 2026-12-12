@@ -9,6 +9,8 @@ import { API_URL } from '../../config/api';
 import { formatDuration } from '../../utils/formatting';
 import { PRODUCTION_ORDER_BADGE_CONFIGS } from '../../lib/statusColors.js';
 import { normalizeList } from '../../lib/normalizeList';
+import { useI18n } from '../../hooks/useI18n';
+import { useLocale } from '../../contexts/LocaleContext';
 import ElapsedTimer from './ElapsedTimer';
 import EmptyState from '../EmptyState';
 
@@ -16,11 +18,15 @@ import EmptyState from '../EmptyState';
  * Status badge component
  */
 function StatusBadge({ status }) {
+  const { t } = useI18n();
   const config = PRODUCTION_ORDER_BADGE_CONFIGS[status] || PRODUCTION_ORDER_BADGE_CONFIGS.draft;
+  const statusKey = `production.status.${status}`;
+  const translated = t(statusKey);
+  const label = translated !== statusKey ? translated : config.label;
 
   return (
     <span className={`px-2 py-1 rounded-full text-xs font-medium ${config.bg} ${config.text}`}>
-      {config.label}
+      {label}
     </span>
   );
 }
@@ -29,23 +35,35 @@ function StatusBadge({ status }) {
  * Operations chain - shows all ops as connected status indicators
  */
 function OperationsChain({ operations }) {
+  const { t } = useI18n();
+
   if (!operations || operations.length === 0) {
-    return <span className="text-[var(--ink-4)] text-sm">No operations</span>;
+    return <span className="text-[var(--ink-4)] text-sm">{t('production.queue.noOperations')}</span>;
   }
 
   const statusIcons = {
-    pending: { icon: '○', color: 'text-[var(--ink-3)]', title: 'Pending' },
-    queued: { icon: '◐', color: 'text-[var(--ink-2)]', title: 'Queued' },
-    running: { icon: '●', color: 'text-[var(--status-amber)] animate-pulse', title: 'Running' },
-    complete: { icon: '✓', color: 'text-[var(--status-green)]', title: 'Complete' },
-    skipped: { icon: '⊘', color: 'text-[var(--status-amber)]', title: 'Skipped' },
+    pending: { icon: '○', color: 'text-[var(--ink-3)]' },
+    queued: { icon: '◐', color: 'text-[var(--ink-2)]' },
+    running: { icon: '●', color: 'text-[var(--status-amber)] animate-pulse' },
+    complete: { icon: '✓', color: 'text-[var(--status-green)]' },
+    skipped: { icon: '⊘', color: 'text-[var(--status-amber)]' },
+  };
+
+  const opStatusLabel = (opStatus) => {
+    const key = `production.opStatus.${opStatus}`;
+    const translated = t(key);
+    return translated !== key ? translated : t('production.opStatus.pending');
   };
 
   return (
     <div className="flex items-center gap-1">
       {operations.map((op, idx) => {
         const config = statusIcons[op.status] || statusIcons.pending;
-        const tooltip = `${op.operation_code || `Op ${op.sequence}`}: ${config.title}${op.resource_name ? ` on ${op.resource_name}` : ''}`;
+        const opLabel = op.operation_code || t('production.queue.opLabel', { sequence: op.sequence });
+        const statusLabel = opStatusLabel(op.status);
+        const tooltip = op.resource_name
+          ? t('production.queue.opOnResource', { op: opLabel, status: statusLabel, resource: op.resource_name })
+          : t('production.queue.opStatusOnly', { op: opLabel, status: statusLabel });
 
         return (
           <div key={op.id} className="flex items-center">
@@ -53,7 +71,7 @@ function OperationsChain({ operations }) {
               className={`${config.color} cursor-default`}
               title={tooltip}
               role="img"
-              aria-label={`${op.operation_code || `Op ${op.sequence}`}: ${config.title}`}
+              aria-label={tooltip}
             >
               {config.icon}
             </span>
@@ -71,6 +89,8 @@ function OperationsChain({ operations }) {
  * Materials status indicator
  */
 function MaterialsStatus({ materials }) {
+  const { t } = useI18n();
+
   if (!materials || materials.length === 0) {
     return <span className="text-[var(--ink-4)] text-sm">—</span>;
   }
@@ -81,7 +101,7 @@ function MaterialsStatus({ materials }) {
 
   return (
     <span className={`text-sm ${hasBlocking ? 'text-[var(--status-red)]' : ready === total ? 'text-[var(--status-green)]' : 'text-[var(--status-amber)]'}`}>
-      {ready}/{total} ready
+      {t('production.queue.readyCount', { ready, total })}
       {hasBlocking && <span className="ml-1 text-[var(--status-red)]">!</span>}
     </span>
   );
@@ -109,6 +129,8 @@ function calculateTotalTime(operations) {
  * can open the ScrapOrderModal — previously the modal was mounted but unreachable.
  */
 function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap, onSplit, onComplete, onQC }) {
+  const { t } = useI18n();
+  const { locale } = useLocale();
   const totalMinutes = calculateTotalTime(operations);
 
   // Gather all materials from all operations
@@ -148,14 +170,14 @@ function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap
       <td className="px-4 py-3">
         <div className="font-mono text-[var(--ink)]">{order.code}</div>
         {order.sales_order_code && (
-          <div className="text-xs text-[var(--ink-3)]">SO: {order.sales_order_code}</div>
+          <div className="text-xs text-[var(--ink-3)]">{t('production.queue.soPrefix', { code: order.sales_order_code })}</div>
         )}
       </td>
 
       {/* Product */}
       <td className="px-4 py-3">
-        <div className="text-[var(--ink)]">{order.product_name || order.product?.name || 'Unknown'}</div>
-        <div className="text-xs text-[var(--ink-4)]">Qty: {order.quantity_ordered}</div>
+        <div className="text-[var(--ink)]">{order.product_name || order.product?.name || t('production.queue.unknownProduct')}</div>
+        <div className="text-xs text-[var(--ink-4)]">{t('production.queue.qty', { count: order.quantity_ordered })}</div>
       </td>
 
       {/* Operations */}
@@ -171,7 +193,7 @@ function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap
               startTime={runningOp.actual_start}
               className="text-[var(--status-amber)] text-sm"
             />
-            <span className="text-[var(--ink-4)] text-xs">running</span>
+            <span className="text-[var(--ink-4)] text-xs">{t('production.queue.running')}</span>
           </div>
         ) : (
           <span className="text-[var(--ink-2)] font-mono text-sm">
@@ -194,7 +216,7 @@ function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap
       <td className="px-4 py-3 text-right">
         {order.due_date ? (
           <span className="text-[var(--ink-3)] text-sm">
-            {new Date(order.due_date).toLocaleDateString()}
+            {new Date(order.due_date).toLocaleDateString(locale || 'en-US')}
           </span>
         ) : (
           <span className="text-[var(--ink-4)] text-sm">—</span>
@@ -213,9 +235,9 @@ function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap
                 onDispatch(order, firstPendingOp);
               }}
               className="text-xs text-[var(--ink-2)] hover:text-[var(--ink)] border border-[var(--rule-hair)] hover:border-[var(--ink-4)] rounded px-2 py-1 transition-colors"
-              title="Open scheduler for this order's next pending operation"
+              title={t('production.queue.dispatchTitle')}
             >
-              Dispatch →
+              {t('production.queue.dispatch')}
             </button>
           )}
           {canSplit && onSplit && (
@@ -226,9 +248,9 @@ function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap
                 onSplit(order);
               }}
               className="text-xs text-[var(--ink-2)] hover:text-[var(--ink)] border border-[var(--rule-hair)] hover:border-[var(--ink-4)] rounded px-2 py-1 transition-colors"
-              title="Split this order into multiple orders"
+              title={t('production.queue.splitTitle')}
             >
-              Split
+              {t('production.queue.split')}
             </button>
           )}
           {canComplete && onComplete && (
@@ -239,9 +261,9 @@ function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap
                 onComplete(order);
               }}
               className="text-xs text-[var(--ink-2)] hover:text-[var(--ink)] border border-[var(--rule-hair)] hover:border-[var(--ink-4)] rounded px-2 py-1 transition-colors"
-              title="Complete this order"
+              title={t('production.queue.completeTitle')}
             >
-              Complete
+              {t('production.queue.complete')}
             </button>
           )}
           {canQC && onQC && (
@@ -252,9 +274,9 @@ function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap
                 onQC(order);
               }}
               className="text-xs text-[var(--ink-2)] hover:text-[var(--ink)] border border-[var(--rule-hair)] hover:border-[var(--ink-4)] rounded px-2 py-1 transition-colors"
-              title="Record a QC inspection for this order"
+              title={t('production.queue.qcTitle')}
             >
-              QC
+              {t('production.queue.qc')}
             </button>
           )}
           {canScrap && onScrap && (
@@ -265,9 +287,9 @@ function ProductionQueueRow({ order, operations, onRowClick, onDispatch, onScrap
                 onScrap(order);
               }}
               className="text-xs text-[var(--status-red)] hover:bg-[var(--status-red-tint)] border border-[var(--status-red)]/30 hover:border-[var(--status-red)]/50 rounded px-2 py-1 transition-colors"
-              title="Record scrap for this order"
+              title={t('production.queue.scrapTitle')}
             >
-              Scrap
+              {t('production.queue.scrap')}
             </button>
           )}
         </div>
@@ -292,9 +314,18 @@ export default function ProductionQueueList({
   onComplete,
   onQC,
 }) {
+  const { t } = useI18n();
   const [operationsMap, setOperationsMap] = useState({});
   const [loadingOps, setLoadingOps] = useState(false);
   const [workCenters, setWorkCenters] = useState([]);
+
+  const statusFilterOptions = [
+    { value: 'draft', labelKey: 'production.status.draft' },
+    { value: 'released', labelKey: 'production.status.released' },
+    { value: 'in_progress', labelKey: 'production.status.in_progress' },
+    { value: 'complete', labelKey: 'production.status.complete' },
+    { value: 'short', labelKey: 'production.status.short' },
+  ];
 
   // Fetch work centers on mount
   useEffect(() => {
@@ -411,23 +442,23 @@ export default function ProductionQueueList({
 
   if (loading) {
     return (
-      <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-8">
+      <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-8" data-zh-skip>
         <div className="flex items-center justify-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--orange)]"></div>
-          <span className="ml-3 text-[var(--ink-3)]">Loading production orders...</span>
+          <span className="ml-3 text-[var(--ink-3)]">{t('production.queue.loading')}</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl shadow-[var(--shadow-pop)] overflow-hidden relative">
+    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl shadow-[var(--shadow-pop)] overflow-hidden relative" data-zh-skip>
       {/* Filters */}
       <div className="p-4 border-b border-[var(--rule-hair)] flex gap-4">
         <div className="flex-1">
           <input
             type="text"
-            placeholder="Search by PO code, product, or sales order..."
+            placeholder={t('production.queue.searchPlaceholder')}
             value={filters?.search || ''}
             onChange={(e) => onFiltersChange?.({ ...filters, search: e.target.value })}
             className="w-full bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg px-4 py-2 text-[var(--ink)] placeholder-[var(--ink-4)]"
@@ -438,20 +469,18 @@ export default function ProductionQueueList({
           onChange={(e) => onFiltersChange?.({ ...filters, status: e.target.value })}
           className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg px-4 py-2 text-[var(--ink)]"
         >
-          <option value="active">Active Only</option>
-          <option value="all">All Status</option>
-          <option value="draft">Draft</option>
-          <option value="released">Released</option>
-          <option value="in_progress">In Progress</option>
-          <option value="complete">Complete</option>
-          <option value="short">Short</option>
+          <option value="active">{t('production.queue.filterActive')}</option>
+          <option value="all">{t('production.queue.filterAll')}</option>
+          {statusFilterOptions.map(({ value, labelKey }) => (
+            <option key={value} value={value}>{t(labelKey)}</option>
+          ))}
         </select>
         <select
           value={filters?.workCenter || 'all'}
           onChange={(e) => onFiltersChange?.({ ...filters, workCenter: e.target.value })}
           className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg px-4 py-2 text-[var(--ink)]"
         >
-          <option value="all">All Work Centers</option>
+          <option value="all">{t('production.queue.filterAllWc')}</option>
           {workCenters.map((wc) => (
             <option key={wc.id} value={wc.id}>
               {wc.name || wc.code}
@@ -465,13 +494,13 @@ export default function ProductionQueueList({
         <table className="w-full">
           <thead>
             <tr className="bg-[var(--paper-sunk)] text-left">
-              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">Order</th>
-              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">Product</th>
-              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">Operations</th>
-              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">Est. Time</th>
-              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">Materials</th>
-              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">Status</th>
-              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm text-right">Due</th>
+              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">{t('production.queue.col.order')}</th>
+              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">{t('production.queue.col.product')}</th>
+              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">{t('production.queue.col.operations')}</th>
+              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">{t('production.queue.col.estTime')}</th>
+              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">{t('production.queue.col.materials')}</th>
+              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm">{t('production.queue.col.status')}</th>
+              <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm text-right">{t('production.queue.col.due')}</th>
               <th className="px-4 py-3 text-[var(--ink-3)] font-medium text-sm text-right"></th>
             </tr>
           </thead>
@@ -483,16 +512,16 @@ export default function ProductionQueueList({
                     <EmptyState
                       icon="filter"
                       tone="workbench"
-                      title="No orders match your filters"
+                      title={t('production.queue.emptyFiltered')}
                       onClearFilters={() => onFiltersChange && onFiltersChange({ search: '', status: 'all', workCenter: 'all' })}
                     />
                   ) : (
                     <EmptyState
                       icon="production"
                       tone="workbench"
-                      title="No production orders yet"
-                      description="Create a production order to start tracking your print jobs."
-                      actionLabel="Create Production Order"
+                      title={t('production.queue.emptyTitle')}
+                      description={t('production.queue.emptyDescription')}
+                      actionLabel={t('production.queue.createOrder')}
                       onAction={onCreateOrder}
                     />
                   )}
@@ -522,7 +551,7 @@ export default function ProductionQueueList({
         <div className="absolute inset-0 bg-[var(--paper)]/80 flex items-center justify-center z-10 rounded-xl">
           <div className="flex items-center gap-3 px-4 py-3 bg-[var(--paper)] rounded-lg border border-[var(--rule-hair)] shadow-[var(--shadow-pop)]">
             <div className="animate-spin rounded-full h-5 w-5 border-2 border-[var(--orange)] border-t-transparent"></div>
-            <span className="text-[var(--ink-2)] text-sm font-medium">Loading operation details...</span>
+            <span className="text-[var(--ink-2)] text-sm font-medium">{t('production.queue.loadingOps')}</span>
           </div>
         </div>
       )}
@@ -530,9 +559,15 @@ export default function ProductionQueueList({
       {/* Summary footer */}
       {sortedOrders.length > 0 && (
         <div className="px-4 py-3 border-t border-[var(--rule-hair)] text-sm text-[var(--ink-4)] flex justify-between">
-          <span>{sortedOrders.length} order{sortedOrders.length !== 1 ? 's' : ''}</span>
           <span>
-            {sortedOrders.filter(o => o.status === 'in_progress').length} in progress
+            {sortedOrders.length === 1
+              ? t('production.queue.orderOne', { count: sortedOrders.length })
+              : t('production.queue.orderMany', { count: sortedOrders.length })}
+          </span>
+          <span>
+            {t('production.queue.inProgressCount', {
+              count: sortedOrders.filter(o => o.status === 'in_progress').length,
+            })}
           </span>
         </div>
       )}

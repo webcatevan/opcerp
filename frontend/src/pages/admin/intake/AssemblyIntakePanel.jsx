@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApi } from "../../../hooks/useApi";
 import { useToast } from "../../../components/Toast";
+import { useI18n } from "../../../hooks/useI18n";
 import SearchableSelect from "../../../components/SearchableSelect";
 import OperationMaterialModal from "../../../components/OperationMaterialModal";
 
@@ -99,6 +100,7 @@ function MaterialSignatureRow({
   chosen,
   onPick,
 }) {
+  const { t } = useI18n();
   // The type the operator picked but hasn't confirmed with a color yet.
   // Only meaningful while `chosen` is null — a committed pick's own
   // material_code takes over as soon as a color is selected.
@@ -159,7 +161,7 @@ function MaterialSignatureRow({
           style={{ backgroundColor: colorHex || "#888" }}
         />
         <span className="text-white font-medium">
-          {filamentType || "Unspecified material"}
+          {filamentType || t("intake.assembly.unspecifiedMaterial")}
         </span>
         {colorHex && (
           <span className="ml-auto text-gray-500 font-mono text-xs">
@@ -170,19 +172,19 @@ function MaterialSignatureRow({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Material</label>
+          <label className="block text-xs text-gray-400 mb-1">{t("intake.field.material")}</label>
           <SearchableSelect
             options={typeOptions}
             value={selectedType}
             onChange={(val) => handleTypePick(val)}
-            placeholder="Select material…"
+            placeholder={t("intake.ph.selectMaterial")}
             displayKey="name"
             valueKey="id"
             formatOption={(opt) => opt.name}
           />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Color</label>
+          <label className="block text-xs text-gray-400 mb-1">{t("intake.field.color")}</label>
           <SearchableSelect
             options={colorOptions}
             value={chosen?.id != null ? String(chosen.id) : ""}
@@ -196,7 +198,7 @@ function MaterialSignatureRow({
                 onPick(it);
               }
             }}
-            placeholder={selectedType ? "Select color…" : "Pick a material first"}
+            placeholder={selectedType ? t("intake.ph.selectColor") : t("intake.ph.pickMaterialFirst")}
             displayKey="name"
             valueKey="id"
             formatOption={(opt) => (
@@ -251,6 +253,7 @@ export default function AssemblyIntakePanel({
 }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
 
   const plates = Array.isArray(parse?.plates) ? parse.plates : [];
   const modelName = parse?.model_name || "model";
@@ -464,7 +467,7 @@ export default function AssemblyIntakePanel({
   const handleCreate = async () => {
     if (!canCreate) {
       toast.error(
-        "Map a catalog material to every color used, pick a print work center, set a selling price, and give every component a name and a quantity of at least 0.001. Assembly minutes must be zero or more."
+        t("intake.assembly.readyHint")
       );
       return;
     }
@@ -560,11 +563,11 @@ export default function AssemblyIntakePanel({
       // backend predates it — tell the operator what to deploy, not "failed".
       if (err?.status === 404) {
         toast.error(
-          "Assembly intake needs the updated backend — deploy the latest wheel.",
+          t("intake.toast.assemblyBackend"),
           10000
         );
       } else {
-        toast.error(err.message || "Assembly creation failed");
+        toast.error(err.message || t("intake.assembly.createFailed"));
       }
     } finally {
       setCreateBusy(false);
@@ -593,7 +596,7 @@ export default function AssemblyIntakePanel({
             />
           </svg>
           <div>
-            <p className="text-green-400 font-semibold">Assembly created</p>
+            <p className="text-green-400 font-semibold">{t("intake.assembly.created")}</p>
             <p className="text-gray-300 text-sm">
               {result.components?.length ?? 0} component
               {(result.components?.length ?? 0) === 1 ? "" : "s"} + 1 assembly
@@ -604,7 +607,7 @@ export default function AssemblyIntakePanel({
 
         <div className="bg-gray-800/50 rounded-lg p-4 space-y-2">
           <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
-            Assembly
+            {t("intake.assembly.title")}
           </h3>
           <p className="text-white font-mono text-lg">
             {result.assembly?.sku}
@@ -617,7 +620,7 @@ export default function AssemblyIntakePanel({
 
         <div className="bg-gray-800/50 rounded-lg p-4">
           <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2">
-            Components
+            {t("intake.assembly.components")}
           </h3>
           <div className="space-y-1">
             {(result.components || []).map((c) => (
@@ -637,13 +640,13 @@ export default function AssemblyIntakePanel({
             onClick={onStartOver}
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
           >
-            Intake another file
+            {t("intake.result.another")}
           </button>
           <a
             href="/admin/bom"
             className="border border-gray-700 text-gray-300 hover:bg-gray-800 px-4 py-2 rounded-lg transition-colors"
           >
-            Open BOM editor
+            {t("intake.assembly.openBom")}
           </a>
         </div>
       </div>
@@ -664,11 +667,11 @@ export default function AssemblyIntakePanel({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Slice-all summary chips */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="px-3 py-1 rounded-full bg-blue-500/20 border border-blue-500/40 text-sm text-blue-300">
-          Assembly intake
+          {t("intake.assembly.heading")}
         </span>
         <span className="px-3 py-1 rounded-full bg-gray-800 border border-gray-700 text-sm text-gray-300">
           {plates.length} plate{plates.length === 1 ? "" : "s"} sliced
@@ -698,20 +701,20 @@ export default function AssemblyIntakePanel({
           materialsLoading ? (
             <div className="text-gray-400 text-sm bg-gray-800/50 border border-gray-700 rounded-lg p-3 flex items-center gap-3">
               <span className="inline-block w-3 h-3 rounded-full border-2 border-gray-500 border-t-transparent animate-spin" />
-              <span>Loading your purchasable materials…</span>
+              <span>{t("intake.materials.loading")}</span>
             </div>
           ) : (
             <div className="text-yellow-400/90 text-sm bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 flex items-center gap-3">
               <span>
                 {materialsError === "failed"
-                  ? "Couldn't load your purchasable materials catalog. Check your connection and retry."
-                  : "No purchasable materials in your catalog. Add materials, then retry."}
+                  ? t("intake.materials.loadFailed")
+                  : t("intake.materials.empty")}
               </span>
               <button
                 onClick={onRetryMaterials}
                 className="ml-auto border border-yellow-500/40 text-yellow-300 hover:bg-yellow-500/10 px-3 py-1 rounded-lg text-xs transition-colors"
               >
-                Retry
+                {t("intake.common.retry")}
               </button>
             </div>
           )
@@ -750,22 +753,22 @@ export default function AssemblyIntakePanel({
             <thead className="bg-gray-800/50">
               <tr>
                 <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">
-                  Plate
+                  {t("intake.assembly.col.plate")}
                 </th>
                 <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">
-                  Name
+                  {t("intake.part.name")}
                 </th>
                 <th className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase">
-                  SKU
+                  {t("intake.part.sku")}
                 </th>
                 <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">
-                  Qty
+                  {t("intake.assembly.col.qty")}
                 </th>
                 <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">
-                  Grams
+                  {t("intake.field.grams")}
                 </th>
                 <th className="px-3 py-2 text-right text-xs font-medium text-gray-400 uppercase">
-                  Print time
+                  {t("intake.field.printTime")}
                 </th>
               </tr>
             </thead>
@@ -826,11 +829,11 @@ export default function AssemblyIntakePanel({
 
       {/* Assembly form */}
       <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 space-y-4">
-        <h2 className="text-base font-semibold text-white">Assembly</h2>
+        <h2 className="text-base font-semibold text-white">{t("intake.assembly.title")}</h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Name</label>
+            <label className="block text-sm text-gray-400 mb-1">{t("intake.part.name")}</label>
             <input
               type="text"
               value={assemblyName}
@@ -847,7 +850,7 @@ export default function AssemblyIntakePanel({
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              SKU code
+              {t("intake.field.skuCode")}
             </label>
             <input
               type="text"
@@ -865,7 +868,7 @@ export default function AssemblyIntakePanel({
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              Selling price ($)
+              {t("intake.pricing.sellingPrice")}
             </label>
             <input
               type="number"
@@ -886,15 +889,15 @@ export default function AssemblyIntakePanel({
           <div className="text-yellow-400/90 text-sm bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 flex items-center gap-3">
             <span>
               {contextLoading
-                ? "Loading work centers…"
-                : "Couldn't load work centers. Check your connection and retry."}
+                ? t("intake.assembly.loadingWc")
+                : t("intake.assembly.wcFailed")}
             </span>
             {!contextLoading && (
               <button
                 onClick={onRetryContext}
                 className="ml-auto border border-yellow-500/40 text-yellow-300 hover:bg-yellow-500/10 px-3 py-1 rounded-lg text-xs transition-colors"
               >
-                Retry
+                {t("intake.common.retry")}
               </button>
             )}
           </div>
@@ -902,7 +905,7 @@ export default function AssemblyIntakePanel({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Print work center
+                {t("intake.field.printWc")}
                 <span className="text-gray-600 font-normal ml-1">
                   (applied to every component)
                 </span>
@@ -917,7 +920,7 @@ export default function AssemblyIntakePanel({
                   }))}
                 value={printWorkCenterId}
                 onChange={setPrintWorkCenterId}
-                placeholder="Select work center…"
+                placeholder={t("intake.ph.selectWc")}
                 displayKey="name"
                 valueKey="id"
                 formatOption={(opt) => opt.name}
@@ -925,7 +928,7 @@ export default function AssemblyIntakePanel({
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Assembly work center
+                {t("intake.assembly.assemblyWc")}
                 <span className="text-gray-600 font-normal ml-1">
                   (optional)
                 </span>
@@ -939,7 +942,7 @@ export default function AssemblyIntakePanel({
                     }}
                     className="ml-2 text-xs text-blue-400 hover:text-blue-300"
                   >
-                    Clear
+                    {t("intake.common.clear")}
                   </button>
                 )}
               </label>
@@ -953,7 +956,7 @@ export default function AssemblyIntakePanel({
                   }))}
                 value={assemblyWorkCenterId}
                 onChange={setAssemblyWorkCenterId}
-                placeholder="No assembly operation…"
+                placeholder={t("intake.assembly.noOp")}
                 displayKey="name"
                 valueKey="id"
                 formatOption={(opt) => opt.name}
@@ -961,7 +964,7 @@ export default function AssemblyIntakePanel({
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Assembly run time (min)
+                {t("intake.assembly.runMin")}
               </label>
               <input
                 type="number"
@@ -974,7 +977,7 @@ export default function AssemblyIntakePanel({
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Assembly setup (min)
+                {t("intake.assembly.setupMin")}
               </label>
               <input
                 type="number"
@@ -988,18 +991,18 @@ export default function AssemblyIntakePanel({
           </div>
         )}
 
-        {/* Glue / consumables + packaging — optional BOM lines on the assembly */}
+        {/* {t("intake.assembly.glue")} + packaging — optional BOM lines on the assembly */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[
             {
               key: "glue",
-              label: "Glue / consumables",
+              label: t("intake.assembly.glue"),
               lines: glueMaterials,
               setLines: setGlueMaterials,
             },
             {
               key: "packaging",
-              label: "Packaging",
+              label: t("intake.assembly.packaging"),
               lines: packagingLines,
               setLines: setPackagingLines,
             },
@@ -1031,7 +1034,7 @@ export default function AssemblyIntakePanel({
                 </button>
               </div>
               {lines.length === 0 ? (
-                <p className="text-gray-600 text-xs">None</p>
+                <p className="text-gray-600 text-xs">{t("intake.common.none")}</p>
               ) : (
                 <div className="space-y-1">
                   {lines.map((m, mIdx) => (
@@ -1048,7 +1051,7 @@ export default function AssemblyIntakePanel({
                           setLines(lines.filter((_, i) => i !== mIdx))
                         }
                         className="text-gray-500 hover:text-red-400 ml-2 transition-colors"
-                        title="Remove"
+                        title={t("intake.common.remove")}
                       >
                         ×
                       </button>
@@ -1070,7 +1073,7 @@ export default function AssemblyIntakePanel({
       <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
         {estimatedCost == null ? (
           <p className="text-gray-500 text-sm">
-            Map every material and pick a print work center to estimate cost.
+            {t("intake.assembly.costHint")}
           </p>
         ) : (() => {
           const cost = estimatedCost;
@@ -1103,7 +1106,7 @@ export default function AssemblyIntakePanel({
                 <div className="border border-gray-700 rounded-lg overflow-hidden text-sm">
                   <div className="px-4 py-2 bg-gray-800/30">
                     <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                      Retail
+                      {t("intake.pricing.retail")}
                       <span className="font-normal normal-case ml-1 text-gray-600">
                         (suggested by margin)
                       </span>
@@ -1151,7 +1154,7 @@ export default function AssemblyIntakePanel({
                               onClick={() => setActualPrice(price.toFixed(2))}
                               className="text-xs text-blue-400 hover:text-blue-300 border border-blue-500/40 hover:border-blue-400 px-2 py-0.5 rounded transition-colors"
                             >
-                              Use
+                              {t("intake.pricing.use")}
                             </button>
                           )}
                         </div>
@@ -1175,7 +1178,7 @@ export default function AssemblyIntakePanel({
           disabled={createBusy}
           className="border border-gray-700 text-gray-500 hover:bg-gray-800 hover:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 rounded-lg transition-colors"
         >
-          Start over
+          {t("intake.common.startOver")}
         </button>
         <button
           onClick={handleCreate}
@@ -1185,8 +1188,9 @@ export default function AssemblyIntakePanel({
           {createBusy && (
             <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
           )}
-          Create {componentRows.length} component
-          {componentRows.length === 1 ? "" : "s"} + assembly
+          {t("intake.assembly.createWithCount", {
+            count: componentRows.length,
+          })}
         </button>
       </div>
 

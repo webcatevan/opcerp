@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { API_URL } from "../../config/api.js";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 import Modal from "../Modal";
 import PurchaseRequestModal from "./PurchaseRequestModal";
 import WorkOrderRequestModal from "./WorkOrderRequestModal";
@@ -18,6 +19,7 @@ export default function BOMDetailView({
   onCreateProductionOrder,
 }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [purchaseLine, setPurchaseLine] = useState(null);
   const [workOrderLine, setWorkOrderLine] = useState(null);
   const [routingData, setRoutingData] = useState({
@@ -63,18 +65,34 @@ export default function BOMDetailView({
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        toast.error(`更新工艺路线同步失败：${errorData.detail || res.status}`);
+        toast.error(
+          t("bom.toast.routingLinkFailed", {
+            error: errorData.detail || res.status,
+          })
+        );
         return;
       }
       const updated = await res.json();
       if (updated.routing_sync_error) {
-        toast.error(`同步失败：${updated.routing_sync_error}`);
+        toast.error(
+          t("bom.toast.routingSyncFailed", {
+            error: updated.routing_sync_error,
+          })
+        );
       } else {
-        toast.success(routingId ? "已开启工艺路线同步" : "已取消工艺路线同步");
+        toast.success(
+          routingId
+            ? t("bom.toast.routingSyncEnabled")
+            : t("bom.toast.routingSyncDisabled")
+        );
       }
       onUpdate?.();
     } catch (err) {
-      toast.error(`更新工艺路线同步失败：${err.message || "网络错误"}`);
+      toast.error(
+        t("bom.toast.routingLinkFailed", {
+          error: err.message || t("bom.page.networkError"),
+        })
+      );
     } finally {
       setSyncSaving(false);
     }
@@ -86,17 +104,13 @@ export default function BOMDetailView({
       if (!target) return;
       if (
         bomLines.lines.length > 0 &&
-        !window.confirm(
-          "开启同步后，物料清单会被所选工艺路线的物料整体替换，不在工艺路线中的现有物料行将被删除。确定继续吗？"
-        )
+        !window.confirm(t("bom.detail.confirmEnableSync"))
       ) {
         return;
       }
       saveRoutingLink(target.id);
     } else {
-      if (
-        !window.confirm("取消同步后，物料清单恢复为可手动编辑，当前物料行会保留。确定吗？")
-      ) {
+      if (!window.confirm(t("bom.detail.confirmDisableSync"))) {
         return;
       }
       saveRoutingLink(null);
@@ -106,9 +120,7 @@ export default function BOMDetailView({
   function handleRoutingSelect(nextValue) {
     const nextId = Number(nextValue);
     if (!nextId || nextId === bom.routing_id) return;
-    if (
-      !window.confirm("切换工艺路线后，物料清单会按新工艺路线重新生成。确定继续吗？")
-    ) {
+    if (!window.confirm(t("bom.detail.confirmSwitchRouting"))) {
       return;
     }
     saveRoutingLink(nextId);
@@ -117,24 +129,39 @@ export default function BOMDetailView({
   async function handleResync() {
     setSyncSaving(true);
     try {
-      const res = await fetch(`${API_URL}/api/v1/admin/bom/${bom.id}/sync-routing`, {
-        method: "POST",
-        credentials: "include",
-      });
+      const res = await fetch(
+        `${API_URL}/api/v1/admin/bom/${bom.id}/sync-routing`,
+        {
+          method: "POST",
+          credentials: "include",
+        }
+      );
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        toast.error(`重新同步失败：${errorData.detail || res.status}`);
+        toast.error(
+          t("bom.toast.routingResyncFailed", {
+            error: errorData.detail || res.status,
+          })
+        );
         return;
       }
       const updated = await res.json();
       if (updated.routing_sync_error) {
-        toast.error(`同步失败：${updated.routing_sync_error}`);
+        toast.error(
+          t("bom.toast.routingSyncFailed", {
+            error: updated.routing_sync_error,
+          })
+        );
       } else {
-        toast.success("已重新同步");
+        toast.success(t("bom.toast.routingResynced"));
       }
       onUpdate?.();
     } catch (err) {
-      toast.error(`重新同步失败：${err.message || "网络错误"}`);
+      toast.error(
+        t("bom.toast.routingResyncFailed", {
+          error: err.message || t("bom.page.networkError"),
+        })
+      );
     } finally {
       setSyncSaving(false);
     }
@@ -159,22 +186,28 @@ export default function BOMDetailView({
     }
   }, [bomLines.showAddLine]);
 
+  const routingMaterialsEmphasis = t("bom.detail.routingMaterialsEmphasis");
+  const routingMaterialsBody = t("bom.detail.routingMaterialsBody");
+  const routingMaterialsEmphasisIdx = routingMaterialsBody.indexOf(
+    routingMaterialsEmphasis
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* BOM Header Info */}
       <div className="grid grid-cols-2 gap-4 text-sm">
         <div>
-          <span className="text-gray-400">Code:</span>
+          <span className="text-gray-400">{t("bom.detail.code")}</span>
           <span className="text-white ml-2">{bom.code}</span>
         </div>
         <div>
-          <span className="text-gray-400">Version:</span>
+          <span className="text-gray-400">{t("bom.detail.version")}</span>
           <span className="text-white ml-2">
             {bom.version} ({bom.revision})
           </span>
         </div>
         <div>
-          <span className="text-gray-400">Product:</span>
+          <span className="text-gray-400">{t("bom.detail.product")}</span>
           <span className="text-white ml-2">
             {bom.product_name || bom.product?.name || bom.product_id}
           </span>
@@ -183,37 +216,47 @@ export default function BOMDetailView({
           {isSynced && routingData.routing ? (
             // Synced: the routing total already includes the materials, so show it alone.
             <>
-              <span className="text-gray-400">Total Cost:</span>
+              <span className="text-gray-400">{t("bom.detail.totalCost")}</span>
               <span className="text-white ml-2">
                 ${routingData.laborCost.toFixed(2)}
               </span>
-              <span className="text-gray-500 text-xs ml-2">Labor + materials from routing</span>
+              <span className="text-gray-500 text-xs ml-2">
+                {t("bom.detail.laborPlusMaterials")}
+              </span>
             </>
           ) : (
             <>
-          <span className="text-gray-400">
-            {routingData.routing ? "Material Cost:" : "Total Cost:"}
-          </span>
-          <span className="text-white ml-2">
-            ${parseFloat(bom.total_cost || 0).toFixed(2)}
-          </span>
-          </>
+              <span className="text-gray-400">
+                {routingData.routing
+                  ? t("bom.detail.materialCost")
+                  : t("bom.detail.totalCost")}
+              </span>
+              <span className="text-white ml-2">
+                ${parseFloat(bom.total_cost || 0).toFixed(2)}
+              </span>
+            </>
           )}
           {!isSynced && routingData.routing && (
             <>
-              <span className="text-gray-400 ml-4">+ Labor:</span>
+              <span className="text-gray-400 ml-4">
+                {t("bom.detail.plusLabor")}
+              </span>
               <span className="text-amber-400 ml-1">
                 ${routingData.laborCost.toFixed(2)}
               </span>
               {routingData.opMaterialsCost > 0 && (
                 <>
-                  <span className="text-gray-400 ml-4">+ Op Materials:</span>
+                  <span className="text-gray-400 ml-4">
+                    {t("bom.detail.plusOpMaterials")}
+                  </span>
                   <span className="text-blue-400 ml-1">
                     ${routingData.opMaterialsCost.toFixed(2)}
                   </span>
                 </>
               )}
-              <span className="text-gray-400 ml-4">= Total:</span>
+              <span className="text-gray-400 ml-4">
+                {t("bom.detail.equalsTotal")}
+              </span>
               <span className="text-green-400 ml-1 font-semibold">
                 $
                 {(
@@ -235,10 +278,12 @@ export default function BOMDetailView({
               type="checkbox"
               className="w-4 h-4"
               checked={isSynced}
-              disabled={syncSaving || (!isSynced && productRoutings.length === 0)}
+              disabled={
+                syncSaving || (!isSynced && productRoutings.length === 0)
+              }
               onChange={(e) => handleSyncToggle(e.target.checked)}
             />
-            Sync from routing
+            {t("bom.detail.syncFromRouting")}
           </label>
           {isSynced && (
             <>
@@ -247,14 +292,22 @@ export default function BOMDetailView({
                 disabled={syncSaving}
                 onChange={(e) => handleRoutingSelect(e.target.value)}
                 className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-sm"
-                aria-label="Select routing"
+                aria-label={t("bom.detail.selectRoutingAria")}
               >
                 {!productRoutings.some((r) => r.id === bom.routing_id) && (
-                  <option value={bom.routing_id}>{`#${bom.routing_id} (inactive)`}</option>
+                  <option value={bom.routing_id}>
+                    {t("bom.detail.routingInactive", { id: bom.routing_id })}
+                  </option>
                 )}
                 {productRoutings.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {`${r.code}${r.name ? ` - ${r.name}` : ""} (v${r.version})`}
+                    {t("bom.detail.routingOption", {
+                      code: r.code,
+                      nameSuffix: r.name
+                        ? t("bom.detail.routingOptionName", { name: r.name })
+                        : "",
+                      version: r.version,
+                    })}
                   </option>
                 ))}
               </select>
@@ -264,32 +317,31 @@ export default function BOMDetailView({
                 disabled={syncSaving}
                 className="px-3 py-1.5 bg-gray-700 text-white rounded-lg text-sm hover:bg-gray-600 disabled:opacity-50"
               >
-                Resync
+                {t("bom.action.resync")}
               </button>
             </>
           )}
         </div>
         {!isSynced && productRoutings.length === 0 && (
-          <p className="text-xs text-gray-400">
-            No routing for this product yet. Create one in Manufacturing Operations below first.
-          </p>
+          <p className="text-xs text-gray-400">{t("bom.detail.noRoutingYet")}</p>
         )}
         {isSynced && (
-          <p className="text-xs text-gray-400">
-            Materials are generated from the selected routing. Add, edit or delete materials in Manufacturing Operations below.
-          </p>
+          <p className="text-xs text-gray-400">{t("bom.detail.syncedHint")}</p>
         )}
         {isSynced && bom.routing_synced_at && (
           <p className="text-xs text-gray-500">
-            Last synced: {new Date(bom.routing_synced_at).toLocaleString()}
+            {t("bom.detail.lastSynced", {
+              datetime: new Date(bom.routing_synced_at).toLocaleString(),
+            })}
           </p>
         )}
         {bom.routing_sync_error && (
           <div className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded p-2 space-y-1">
             <p>
-              <strong>Sync failed:</strong> {bom.routing_sync_error}
+              <strong>{t("bom.detail.syncFailedLabel")}</strong>{" "}
+              {bom.routing_sync_error}
             </p>
-            <p>Lines stay as they were until the routing is fixed.</p>
+            <p>{t("bom.detail.syncFailedHint")}</p>
           </div>
         )}
       </div>
@@ -305,7 +357,7 @@ export default function BOMDetailView({
             disabled={bomLines.loading}
             className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
           >
-            Add Component
+            {t("bom.action.addComponent")}
           </button>
         )}
         <button
@@ -326,7 +378,7 @@ export default function BOMDetailView({
               d="M4 6h16M4 10h16M4 14h16M4 18h16"
             />
           </svg>
-          Explode BOM
+          {t("bom.action.explodeBom")}
         </button>
         <button
           onClick={() => onCreateProductionOrder(bom)}
@@ -345,7 +397,7 @@ export default function BOMDetailView({
               d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
             />
           </svg>
-          Create Production Order
+          {t("bom.action.createProductionOrder")}
         </button>
       </div>
 
@@ -366,36 +418,54 @@ export default function BOMDetailView({
       )}
 
       {/* Routing Materials Precedence Warning */}
-      {!isSynced && routingData.routing && Object.values(routingData.operationMaterials).flat().length > 0 && (
-        <div className="bg-gradient-to-r from-amber-600/10 to-orange-600/10 border border-amber-500/30 rounded-lg p-4 mb-4">
-          <div className="flex items-start gap-3">
-            <svg
-              className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
-            <div>
-              <h4 className="text-amber-300 font-medium text-sm">Routing Materials Take Precedence</h4>
-              <p className="text-amber-200/70 text-xs mt-1">
-                This product has materials defined on routing operations. For MRP and production orders,
-                <strong className="text-amber-200"> routing materials are used instead of the BOM lines below</strong>.
-                Edit operation materials in the <span className="text-amber-300">Manufacturing Operations</span> section above.
-              </p>
-              <p className="text-amber-200/50 text-xs mt-1">
-                BOM lines are only used as a fallback for products without routing materials.
-              </p>
+      {!isSynced &&
+        routingData.routing &&
+        Object.values(routingData.operationMaterials).flat().length > 0 && (
+          <div className="bg-gradient-to-r from-amber-600/10 to-orange-600/10 border border-amber-500/30 rounded-lg p-4 mb-4">
+            <div className="flex items-start gap-3">
+              <svg
+                className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
+              </svg>
+              <div>
+                <h4 className="text-amber-300 font-medium text-sm">
+                  {t("bom.detail.routingMaterialsTitle")}
+                </h4>
+                <p className="text-amber-200/70 text-xs mt-1">
+                  {routingMaterialsEmphasisIdx >= 0 ? (
+                    <>
+                      {routingMaterialsBody.slice(
+                        0,
+                        routingMaterialsEmphasisIdx
+                      )}
+                      <strong className="text-amber-200">
+                        {routingMaterialsEmphasis}
+                      </strong>
+                      {routingMaterialsBody.slice(
+                        routingMaterialsEmphasisIdx +
+                          routingMaterialsEmphasis.length
+                      )}
+                    </>
+                  ) : (
+                    routingMaterialsBody
+                  )}
+                </p>
+                <p className="text-amber-200/50 text-xs mt-1">
+                  {t("bom.detail.routingMaterialsFallback")}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* BOM Lines Table */}
       <BOMLinesList
@@ -424,7 +494,7 @@ export default function BOMDetailView({
           onClick={onClose}
           className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
         >
-          Close
+          {t("bom.action.close")}
         </button>
       </div>
 
@@ -432,15 +502,31 @@ export default function BOMDetailView({
       <Modal
         isOpen={!!purchaseLine}
         onClose={() => setPurchaseLine(null)}
-        title="Create Purchase Request"
+        title={t("bom.detail.purchaseModalTitle")}
         className="w-full max-w-2xl"
       >
-        <div className="p-6">
+        <div className="p-6" data-zh-skip>
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold text-white">Create Purchase Request</h2>
-            <button onClick={() => setPurchaseLine(null)} className="text-gray-400 hover:text-white p-1" aria-label="Close">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <h2 className="text-lg font-semibold text-white">
+              {t("bom.detail.purchaseModalTitle")}
+            </h2>
+            <button
+              onClick={() => setPurchaseLine(null)}
+              className="text-gray-400 hover:text-white p-1"
+              aria-label={t("bom.page.closeAria")}
+            >
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           </div>
@@ -461,15 +547,31 @@ export default function BOMDetailView({
       <Modal
         isOpen={!!workOrderLine}
         onClose={() => setWorkOrderLine(null)}
-        title="Create Work Order"
+        title={t("bom.detail.workOrderModalTitle")}
         className="w-full max-w-2xl"
       >
-        <div className="p-6">
+        <div className="p-6" data-zh-skip>
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold text-white">Create Work Order</h2>
-            <button onClick={() => setWorkOrderLine(null)} className="text-gray-400 hover:text-white p-1" aria-label="Close">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <h2 className="text-lg font-semibold text-white">
+              {t("bom.detail.workOrderModalTitle")}
+            </h2>
+            <button
+              onClick={() => setWorkOrderLine(null)}
+              className="text-gray-400 hover:text-white p-1"
+              aria-label={t("bom.page.closeAria")}
+            >
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           </div>
@@ -490,7 +592,7 @@ export default function BOMDetailView({
       <Modal
         isOpen={bomLines.showExploded && !!bomLines.explodedData}
         onClose={() => bomLines.setShowExploded(false)}
-        title="Exploded BOM View"
+        title={t("bom.detail.explodedModalTitle")}
         className="w-full max-w-4xl"
       >
         {bomLines.explodedData && (

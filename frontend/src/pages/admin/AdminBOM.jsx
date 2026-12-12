@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
 import { useToast } from "../../components/Toast";
 import EmptyState from "../../components/EmptyState";
 import CreateBOMForm from "../../components/bom/CreateBOMForm";
@@ -15,6 +16,7 @@ export default function AdminBOM() {
   const navigate = useNavigate();
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [boms, setBoms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -64,10 +66,14 @@ export default function AdminBOM() {
         const data = await api.get(`/api/v1/admin/bom/${bomId}`);
         setSelectedBOM(data);
       } catch (err) {
-        setError(`Failed to load BOM: ${err.message || "Unknown error"}`);
+        setError(
+          t("bom.page.loadFailed", {
+            error: err.message || t("bom.page.unknownError"),
+          })
+        );
       }
     },
-    [api]
+    [api, t]
   );
 
   // Track whether URL-driven auto-open has been performed
@@ -109,14 +115,18 @@ export default function AdminBOM() {
   ]);
 
   const handleDeleteBOM = async (bomId) => {
-    if (!confirm("Are you sure you want to delete this BOM?")) return;
+    if (!confirm(t("bom.toast.deleteConfirm"))) return;
 
     try {
       await api.del(`/api/v1/admin/bom/${bomId}`);
-      toast.success("BOM deleted");
+      toast.success(t("bom.toast.deleted"));
       fetchBOMs();
     } catch (err) {
-      toast.error(`Failed to delete BOM: ${err.message || "Network error"}`);
+      toast.error(
+        t("bom.toast.deleteFailed", {
+          error: err.message || t("bom.page.networkError"),
+        })
+      );
     }
   };
 
@@ -139,20 +149,18 @@ export default function AdminBOM() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Bill of Materials</h1>
-          <p className="text-gray-400 mt-1">
-            Manage product BOMs and components
-          </p>
+          <h1 className="text-2xl font-bold text-white">{t("bom.page.title")}</h1>
+          <p className="text-gray-400 mt-1">{t("bom.page.subtitle")}</p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
           className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-500 hover:to-purple-500"
         >
-          + Create BOM
+          {t("bom.page.createBom")}
         </button>
       </div>
 
@@ -161,7 +169,7 @@ export default function AdminBOM() {
         <div className="flex-1">
           <input
             type="text"
-            placeholder="Search by code, name, or product..."
+            placeholder={t("bom.filter.searchPlaceholder")}
             value={filters.search}
             onChange={(e) => setFilters({ ...filters, search: e.target.value })}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500"
@@ -172,9 +180,9 @@ export default function AdminBOM() {
           onChange={(e) => setFilters({ ...filters, active: e.target.value })}
           className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
         >
-          <option value="all">All Status</option>
-          <option value="active">Active Only</option>
-          <option value="inactive">Inactive Only</option>
+          <option value="all">{t("bom.filter.allStatus")}</option>
+          <option value="active">{t("bom.filter.activeOnly")}</option>
+          <option value="inactive">{t("bom.filter.inactiveOnly")}</option>
         </select>
       </div>
 
@@ -200,28 +208,28 @@ export default function AdminBOM() {
             <thead className="bg-gray-800/50">
               <tr>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Code
+                  {t("bom.col.code")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Name
+                  {t("bom.col.name")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Product
+                  {t("bom.col.product")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Version
+                  {t("bom.col.version")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Components
+                  {t("bom.col.components")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Total Cost
+                  {t("bom.col.totalCost")}
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Status
+                  {t("bom.col.status")}
                 </th>
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-400 uppercase">
-                  Actions
+                  {t("bom.col.actions")}
                 </th>
               </tr>
             </thead>
@@ -236,10 +244,15 @@ export default function AdminBOM() {
                   </td>
                   <td className="py-3 px-4 text-gray-300">{bom.name}</td>
                   <td className="py-3 px-4 text-gray-400">
-                    {bom.product_name || bom.product?.name || `#${bom.product_id}`}
+                    {bom.product_name ||
+                      bom.product?.name ||
+                      t("bom.page.productFallback", { id: bom.product_id })}
                   </td>
                   <td className="py-3 px-4 text-gray-400">
-                    v{bom.version} ({bom.revision})
+                    {t("bom.page.versionRevision", {
+                      version: bom.version,
+                      revision: bom.revision,
+                    })}
                   </td>
                   <td className="py-3 px-4 text-gray-400">
                     {bom.line_count || 0}
@@ -255,7 +268,9 @@ export default function AdminBOM() {
                           : "bg-gray-500/20 text-gray-400"
                       }`}
                     >
-                      {bom.active ? "Active" : "Inactive"}
+                      {bom.active
+                        ? t("bom.status.active")
+                        : t("bom.status.inactive")}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right space-x-2">
@@ -263,19 +278,19 @@ export default function AdminBOM() {
                       onClick={() => handleViewBOM(bom.id)}
                       className="text-blue-400 hover:text-blue-300 text-sm"
                     >
-                      View
+                      {t("bom.action.view")}
                     </button>
                     <button
                       onClick={() => handleCopyBOM(bom)}
                       className="text-purple-400 hover:text-purple-300 text-sm"
                     >
-                      Copy
+                      {t("bom.action.copy")}
                     </button>
                     <button
                       onClick={() => handleDeleteBOM(bom.id)}
                       className="text-red-400 hover:text-red-300 text-sm"
                     >
-                      Delete
+                      {t("bom.action.delete")}
                     </button>
                   </td>
                 </tr>
@@ -286,15 +301,15 @@ export default function AdminBOM() {
                     {filters.search || filters.active !== "all" ? (
                       <EmptyState
                         icon="filter"
-                        title="No BOMs match your filters"
+                        title={t("bom.empty.filteredTitle")}
                         onClearFilters={() => setFilters({ search: "", active: "all" })}
                       />
                     ) : (
                       <EmptyState
                         icon="items"
-                        title="No BOMs yet"
-                        description="Create your first BOM to define product assembly and material requirements."
-                        actionLabel="Create BOM"
+                        title={t("bom.empty.title")}
+                        description={t("bom.empty.description")}
+                        actionLabel={t("bom.empty.actionCreate")}
                         onAction={() => setShowCreateModal(true)}
                       />
                     )}
@@ -311,13 +326,19 @@ export default function AdminBOM() {
       <Modal
         isOpen={!!selectedBOM}
         onClose={() => setSelectedBOM(null)}
-        title={`BOM: ${selectedBOM?.code}`}
+        title={t("bom.page.modalTitle", { code: selectedBOM?.code })}
         className="w-full max-w-6xl"
       >
         <div className="p-6">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold text-white">{`BOM: ${selectedBOM?.code}`}</h2>
-            <button onClick={() => setSelectedBOM(null)} className="text-gray-400 hover:text-white p-1" aria-label="Close">
+            <h2 className="text-lg font-semibold text-white">
+              {t("bom.page.modalTitle", { code: selectedBOM?.code })}
+            </h2>
+            <button
+              onClick={() => setSelectedBOM(null)}
+              className="text-gray-400 hover:text-white p-1"
+              aria-label={t("bom.page.closeAria")}
+            >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -344,16 +365,18 @@ export default function AdminBOM() {
           setShowProductionModal(false);
           setProductionBOM(null);
         }}
-        title="Create Production Order"
+        title={t("bom.page.createProductionModalTitle")}
         className="w-full max-w-2xl"
       >
         <div className="p-6">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold text-white">Create Production Order</h2>
+            <h2 className="text-lg font-semibold text-white">
+              {t("bom.page.createProductionModalTitle")}
+            </h2>
             <button onClick={() => {
               setShowProductionModal(false);
               setProductionBOM(null);
-            }} className="text-gray-400 hover:text-white p-1" aria-label="Close">
+            }} className="text-gray-400 hover:text-white p-1" aria-label={t("bom.page.closeAria")}>
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -378,13 +401,19 @@ export default function AdminBOM() {
       <Modal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
-        title="Create New BOM"
+        title={t("bom.page.createBomModalTitle")}
         className="w-full max-w-2xl"
       >
         <div className="p-6">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold text-white">Create New BOM</h2>
-            <button onClick={() => setShowCreateModal(false)} className="text-gray-400 hover:text-white p-1" aria-label="Close">
+            <h2 className="text-lg font-semibold text-white">
+              {t("bom.page.createBomModalTitle")}
+            </h2>
+            <button
+              onClick={() => setShowCreateModal(false)}
+              className="text-gray-400 hover:text-white p-1"
+              aria-label={t("bom.page.closeAria")}
+            >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>

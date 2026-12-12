@@ -9,21 +9,27 @@
  * tag), so it shows "?" rather than 0%. Humidity and temperature show only for
  * AMS units that have the sensors; an AMS lite has none.
  */
+import { useI18n } from "../../hooks/useI18n";
 
 function unitOf(slot) {
   if (Number.isInteger(slot.unit)) return slot.unit;
   return Math.floor((Number(slot.slot || 1) - 1) / 4); // older PRO: 4 slots per unit
 }
 
-function envText(unit) {
+function envText(unit, t) {
   if (!unit?.env_sensors) return null;
   const parts = [];
-  if (unit.humidity_pct != null) parts.push(`${unit.humidity_pct}% RH`);
-  if (unit.temp_c != null) parts.push(`${Math.round(unit.temp_c)}°C`);
+  if (unit.humidity_pct != null) {
+    parts.push(t("printers.ams.humidityRh", { pct: unit.humidity_pct }));
+  }
+  if (unit.temp_c != null) {
+    parts.push(t("printers.card.value.celsius", { temp: Math.round(unit.temp_c) }));
+  }
   return parts.length ? parts.join(" · ") : null;
 }
 
 export default function AmsSlots({ slots, units }) {
+  const { t } = useI18n();
   if (!Array.isArray(slots) || slots.length === 0) return null;
   const unitInfo = new Map((Array.isArray(units) ? units : []).map((u) => [u.id, u]));
   const groups = new Map();
@@ -34,13 +40,13 @@ export default function AmsSlots({ slots, units }) {
   }
 
   return (
-    <div className="mt-3 space-y-3" data-testid="ams-slots">
+    <div className="mt-3 space-y-3" data-testid="ams-slots" data-zh-skip>
       {[...groups.entries()].map(([unitId, unitSlots]) => {
-        const env = envText(unitInfo.get(unitId));
+        const env = envText(unitInfo.get(unitId), t);
         return (
           <div key={unitId} className="rounded-2xl border border-slate-800 bg-slate-950/80 p-3">
             <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-slate-500">
-              <span>AMS {unitId + 1}</span>
+              <span>{t("printers.ams.unitLabel", { n: unitId + 1 })}</span>
               {env && <span data-testid={`ams-env-${unitId}`}>{env}</span>}
             </div>
             <div className="grid grid-cols-4 gap-2">
@@ -53,7 +59,7 @@ export default function AmsSlots({ slots, units }) {
                     className={`rounded-xl border p-2 text-xs ${
                       slot.active ? "border-emerald-400/60 bg-emerald-500/10" : "border-slate-800"
                     }`}
-                    title={slot.brand || slot.material || "Empty"}
+                    title={slot.brand || slot.material || t("printers.ams.empty")}
                   >
                     <div className="flex items-center gap-1.5">
                       <span
@@ -62,13 +68,17 @@ export default function AmsSlots({ slots, units }) {
                         style={{ backgroundColor: slot.color || "transparent" }}
                       />
                       <span className="truncate font-medium text-slate-100">
-                        {slot.material || "Empty"}
+                        {slot.material || t("printers.ams.empty")}
                       </span>
                     </div>
                     <div className="mt-1 flex justify-between text-slate-400">
-                      <span>{slot.active ? "Active" : `Slot ${slot.slot}`}</span>
+                      <span>
+                        {slot.active
+                          ? t("printers.ams.active")
+                          : t("printers.card.ams.slot", { n: slot.slot })}
+                      </span>
                       {slot.material && (
-                        <span title={known ? undefined : "Unknown: the spool has no RFID tag"}>
+                        <span title={known ? undefined : t("printers.ams.unknownRfidTitle")}>
                           {known ? `${slot.remaining_pct}%` : "?"}
                         </span>
                       )}

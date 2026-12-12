@@ -277,12 +277,6 @@ const navGroups = [
         adminOnly: true,
       },
       {
-        path: "/admin/license",
-        label: "License",
-        icon: SettingsIcon,
-        adminOnly: true,
-      },
-      {
         path: "/admin/orders/import",
         label: "Import Orders",
         icon: MaterialImportIcon,

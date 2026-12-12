@@ -3,6 +3,7 @@ import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import SalesOrderWizard from "../../components/SalesOrderWizard";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../components/Toast";
+import { useI18n } from "../../hooks/useI18n";
 import EmptyState from "../../components/EmptyState";
 import { SalesOrderCard } from "../../components/orders";
 import OrderFilters from "../../components/orders/OrderFilters";
@@ -13,6 +14,7 @@ export default function AdminOrders() {
   const location = useLocation();
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL-based filter/sort state (UI-303)
@@ -121,21 +123,21 @@ export default function AdminOrders() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Order Management</h1>
-          <p className="text-gray-400 mt-1">View and manage sales orders</p>
+          <h1 className="text-2xl font-bold text-white">{t("orders.title")}</h1>
+          <p className="text-gray-400 mt-1">{t("orders.subtitle")}</p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={fetchOrders}
             disabled={loading}
             className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 disabled:opacity-50"
-            title="Refresh orders"
+            title={t("orders.refreshTitle")}
           >
-            {loading ? "Loading..." : "↻ Refresh"}
+            {loading ? t("orders.loading") : t("orders.refresh")}
           </button>
           <button
             onClick={() => setShowCreateModal(true)}
@@ -154,7 +156,7 @@ export default function AdminOrders() {
                 d="M12 4v16m8-8H4"
               />
             </svg>
-            Create Order
+            {t("orders.create")}
           </button>
         </div>
       </div>
@@ -177,7 +179,7 @@ export default function AdminOrders() {
             onClick={() => setError(null)}
             className="ml-4 text-red-300 hover:text-white"
           >
-            Dismiss
+            {t("orders.dismiss")}
           </button>
         </div>
       )}
@@ -196,15 +198,15 @@ export default function AdminOrders() {
             orders.length === 0 && !fulfillmentFilter ? (
               <EmptyState
                 icon="orders"
-                title="No orders yet"
-                description="Create your first sales order to get started."
-                actionLabel="New Order"
+                title={t("orders.empty.title")}
+                description={t("orders.empty.description")}
+                actionLabel={t("orders.new")}
                 onAction={() => setShowCreateModal(true)}
               />
             ) : (
               <EmptyState
                 icon="filter"
-                title="No orders match your filters"
+                title={t("orders.empty.filteredTitle")}
                 onClearFilters={() => {
                   setSearchParams({});
                 }}

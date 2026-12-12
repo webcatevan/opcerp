@@ -3,6 +3,7 @@
  * Contains page title, view toggle, action buttons, and recost/pricing result banners.
  */
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ItemsPageHeader({
   viewMode,
@@ -20,14 +21,15 @@ export default function ItemsPageHeader({
   onNewItem,
 }) {
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
   return (
-    <>
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-white">Items</h1>
+          <h1 className="text-2xl font-bold text-white">{t("items.title")}</h1>
           <p className="text-gray-400 mt-1">
-            Manage products, components, supplies, and services
+            {t("items.subtitle")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -42,7 +44,7 @@ export default function ItemsPageHeader({
                   : "text-gray-400 hover:text-white"
               }`}
             >
-              Table
+              {t("items.view.table")}
             </button>
             <button
               data-testid="view-toggle-cards"
@@ -53,41 +55,41 @@ export default function ItemsPageHeader({
                   : "text-gray-400 hover:text-white"
               }`}
             >
-              Cards
+              {t("items.view.cards")}
             </button>
           </div>
           <button
             onClick={onRefresh}
             disabled={loading}
             className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 disabled:opacity-50"
-            title="Refresh items"
+            title={t("items.refreshTitle")}
           >
-            {loading ? "Loading..." : "↻ Refresh"}
+            {loading ? t("items.loading") : t("items.refresh")}
           </button>
           <button
             onClick={onRecostAll}
             disabled={recosting}
             className="px-4 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-lg hover:bg-gray-700 hover:text-white disabled:opacity-50"
           >
-            {recosting ? "Recosting..." : "Recost All"}
+            {recosting ? t("items.recosting") : t("items.recostAll")}
           </button>
           <button
             onClick={onSuggestPrices}
             className="px-4 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-lg hover:bg-gray-700 hover:text-white"
           >
-            Suggest Prices
+            {t("items.suggestPrices")}
           </button>
           <button
             onClick={onNewMaterial}
             className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition-colors"
           >
-            + New Material
+            {t("items.newMaterial")}
           </button>
           <button
             onClick={onNewItem}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
           >
-            + New Item
+            {t("items.newItem")}
           </button>
         </div>
       </div>
@@ -98,8 +100,10 @@ export default function ItemsPageHeader({
           <div className="flex justify-between items-start">
             <div>
               <p className="text-green-400 font-medium">
-                Recost complete: {recostResult.updated} items updated,{" "}
-                {recostResult.skipped} skipped
+                {t("items.recostResult", {
+                  updated: recostResult.updated,
+                  skipped: recostResult.skipped,
+                })}
               </p>
               {recostResult.items?.length > 0 && (
                 <div className="mt-2 text-sm text-gray-400 max-h-32 overflow-auto">
@@ -111,7 +115,7 @@ export default function ItemsPageHeader({
                   ))}
                   {recostResult.items.length > 10 && (
                     <div className="text-gray-500">
-                      ...and {recostResult.items.length - 10} more
+                      {t("items.andMore", { count: recostResult.items.length - 10 })}
                     </div>
                   )}
                 </div>
@@ -133,20 +137,22 @@ export default function ItemsPageHeader({
           <div className="flex justify-between items-start">
             <div>
               <p className="text-purple-400 font-medium">
-                Prices updated: {suggestPricesResult.updated} items updated,{" "}
-                {suggestPricesResult.skipped} skipped
+                {t("items.suggestResult", {
+                  updated: suggestPricesResult.updated,
+                  skipped: suggestPricesResult.skipped,
+                })}
               </p>
               {suggestPricesResult.items?.length > 0 && (
                 <div className="mt-2 text-sm text-gray-400 max-h-32 overflow-auto">
                   {suggestPricesResult.items.slice(0, 10).map((item, i) => (
                     <div key={i}>
-                      {item.sku}: {item.old_price != null ? formatCurrency(item.old_price) : "none"} →{" "}
+                      {item.sku}: {item.old_price != null ? formatCurrency(item.old_price) : t("items.priceNone")} →{" "}
                       {formatCurrency(item.new_price)}
                     </div>
                   ))}
                   {suggestPricesResult.items.length > 10 && (
                     <div className="text-gray-500">
-                      ...and {suggestPricesResult.items.length - 10} more
+                      {t("items.andMore", { count: suggestPricesResult.items.length - 10 })}
                     </div>
                   )}
                 </div>
@@ -161,6 +167,6 @@ export default function ItemsPageHeader({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

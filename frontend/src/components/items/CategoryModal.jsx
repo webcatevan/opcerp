@@ -9,6 +9,7 @@ import {
   validateNumber,
 } from "../../utils/validation";
 import { RequiredIndicator } from "../ErrorMessage";
+import { useI18n } from "../../hooks/useI18n";
 
 function categoryToForm(category) {
   if (!category) {
@@ -32,6 +33,7 @@ function categoryToForm(category) {
 }
 
 export default function CategoryModal({ category, categories, onSave, onClose }) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState(() => categoryToForm(category));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -43,27 +45,32 @@ export default function CategoryModal({ category, categories, onSave, onClose })
 
   const validate = () => {
     const newErrors = {};
+    const codeLabel = t("items.category.code");
+    const nameLabel = t("items.category.name");
+    const descLabel = t("items.category.description");
+    const sortLabel = t("items.category.sortOrder");
+
     const codeErr =
-      validateRequired(formData.code, "Code") ||
-      validateLength(formData.code, "Code", 1, 10);
+      validateRequired(formData.code, codeLabel) ||
+      validateLength(formData.code, codeLabel, 1, 10);
     if (codeErr) newErrors.code = codeErr;
 
     const nameErr =
-      validateRequired(formData.name, "Name") ||
-      validateLength(formData.name, "Name", 1, 100);
+      validateRequired(formData.name, nameLabel) ||
+      validateLength(formData.name, nameLabel, 1, 100);
     if (nameErr) newErrors.name = nameErr;
 
     if (formData.description) {
       const descErr = validateLength(
         formData.description,
-        "Description",
+        descLabel,
         0,
         500
       );
       if (descErr) newErrors.description = descErr;
     }
 
-    const sortErr = validateNumber(formData.sort_order, "Sort Order", { min: 0, max: 9999 });
+    const sortErr = validateNumber(formData.sort_order, sortLabel, { min: 0, max: 9999 });
     if (sortErr) newErrors.sort_order = sortErr;
 
     setErrors(newErrors);
@@ -112,13 +119,13 @@ export default function CategoryModal({ category, categories, onSave, onClose })
     <Modal
       isOpen={true}
       onClose={onClose}
-      title={category ? "Edit Category" : "New Category"}
+      title={category ? t("items.category.modal.edit") : t("items.category.modal.new")}
       className="w-full max-w-md"
     >
-      <div className="p-6 space-y-4">
+      <div className="p-6 space-y-4" data-zh-skip>
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Code <RequiredIndicator />
+            {t("items.category.code")} <RequiredIndicator />
           </label>
           <input
             type="text"
@@ -132,7 +139,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
             className={`w-full bg-gray-800 border ${
               errors.code ? "border-red-500" : "border-gray-700"
             } rounded-lg px-4 py-2 text-white`}
-            placeholder="e.g. FG, COMP, MAT"
+            placeholder={t("items.category.codePlaceholder")}
             maxLength={10}
           />
           {errors.code && (
@@ -142,7 +149,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
 
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Name <RequiredIndicator />
+            {t("items.category.name")} <RequiredIndicator />
           </label>
           <input
             type="text"
@@ -153,7 +160,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
             className={`w-full bg-gray-800 border ${
               errors.name ? "border-red-500" : "border-gray-700"
             } rounded-lg px-4 py-2 text-white`}
-            placeholder="Category name"
+            placeholder={t("items.category.namePlaceholder")}
             maxLength={100}
           />
           {errors.name && (
@@ -163,7 +170,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
 
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Parent Category
+            {t("items.category.parent")}
           </label>
           <select
             value={formData.parent_id || ""}
@@ -177,7 +184,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
             }
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
           >
-            <option value="">None (Top-level)</option>
+            <option value="">{t("items.category.parentNone")}</option>
             {availableParents.map((c) => (
               <option key={c.id} value={c.id} data-zh-skip>
                 {c.code} - {c.name}
@@ -188,7 +195,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
 
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Description
+            {t("items.category.description")}
           </label>
           <textarea
             value={formData.description}
@@ -214,7 +221,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
         <div className="flex gap-4">
           <div className="flex-1">
             <label className="block text-sm text-gray-400 mb-1">
-              Sort Order
+              {t("items.category.sortOrder")}
             </label>
             <input
               type="number"
@@ -250,7 +257,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
                 }
                 className="rounded"
               />
-              Active
+              {t("items.category.active")}
             </label>
           </div>
         </div>
@@ -260,7 +267,7 @@ export default function CategoryModal({ category, categories, onSave, onClose })
             onClick={onClose}
             className="flex-1 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
           >
-            Cancel
+            {t("items.category.cancel")}
           </button>
           <button
             onClick={handleSubmit}
@@ -268,10 +275,10 @@ export default function CategoryModal({ category, categories, onSave, onClose })
             className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-500 disabled:opacity-50"
           >
             {saving
-              ? "Saving..."
+              ? t("items.category.saving")
               : category
-              ? "Update Category"
-              : "Create Category"}
+              ? t("items.category.update")
+              : t("items.category.create")}
           </button>
         </div>
       </div>

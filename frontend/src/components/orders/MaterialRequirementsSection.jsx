@@ -3,6 +3,7 @@
  *
  * Extracted from OrderDetail.jsx (ARCHITECT-002)
  */
+import { useI18n } from "../../hooks/useI18n";
 
 export default function MaterialRequirementsSection({
   materialRequirements,
@@ -14,6 +15,7 @@ export default function MaterialRequirementsSection({
   onCreateWorkOrder,
   onCreatePurchaseOrder,
 }) {
+  const { t } = useI18n();
   const totalMaterialCost = materialRequirements.reduce(
     (sum, req) => sum + req.gross_quantity * (req.unit_cost || 0),
     0
@@ -26,7 +28,7 @@ export default function MaterialRequirementsSection({
   const showShortageAlerts = hasShortages && !isHistorical;
 
   return (
-    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
+    <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]" data-zh-skip>
       <div className="flex justify-between items-center mb-4">
         <button
           onClick={() => onToggle("materialRequirements")}
@@ -40,20 +42,25 @@ export default function MaterialRequirementsSection({
           >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
           </svg>
-          Material Requirements
+          {t("orderDetail.materials.title")}
           {showShortageAlerts && (
             <span className="px-2 py-0.5 bg-[var(--status-red-tint)] text-[var(--status-red)] text-xs rounded-full">
-              {materialRequirements.filter((r) => r.net_shortage > 0).length} Shortage{materialRequirements.filter((r) => r.net_shortage > 0).length !== 1 ? "s" : ""}
+              {(() => {
+                const n = materialRequirements.filter((r) => r.net_shortage > 0).length;
+                return n !== 1
+                  ? t("orderDetail.materials.shortagesPlural", { count: n })
+                  : t("orderDetail.materials.shortages", { count: n });
+              })()}
             </span>
           )}
           {isHistorical && (
             <span className="px-2 py-0.5 bg-[var(--paper-sunk)] text-[var(--ink-3)] text-xs rounded-full">
-              Reference only
+              {t("orderDetail.materials.referenceOnly")}
             </span>
           )}
         </button>
         {exploding && (
-          <span className="text-[var(--ink-3)] text-sm">Calculating...</span>
+          <span className="text-[var(--ink-3)] text-sm">{t("orderDetail.materials.calculating")}</span>
         )}
       </div>
       {expandedSections.materialRequirements && (
@@ -61,20 +68,20 @@ export default function MaterialRequirementsSection({
           {materialRequirements.length === 0 ? (
             <div className="text-center py-8 text-[var(--ink-4)]">
               {order.product_id || (order.lines && order.lines.length > 0)
-                ? "No BOM found for this product. Add a BOM to see material requirements."
-                : "No product assigned to this order"}
+                ? t("orderDetail.materials.noBom")
+                : t("orderDetail.materials.noProduct")}
             </div>
           ) : (
             <>
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-[var(--rule-hair)]">
-                    <th className="text-left p-2 text-[var(--ink-3)]">Component</th>
-                    <th className="text-left p-2 text-[var(--ink-3)]">Operation</th>
-                    <th className="text-right p-2 text-[var(--ink-3)]">Required</th>
-                    <th className="text-right p-2 text-[var(--ink-3)]">Available</th>
-                    <th className="text-right p-2 text-[var(--ink-3)]">Shortage</th>
-                    <th className="text-center p-2 text-[var(--ink-3)]">Actions</th>
+                    <th className="text-left p-2 text-[var(--ink-3)]">{t("orderDetail.materials.col.component")}</th>
+                    <th className="text-left p-2 text-[var(--ink-3)]">{t("orderDetail.materials.col.operation")}</th>
+                    <th className="text-right p-2 text-[var(--ink-3)]">{t("orderDetail.materials.col.required")}</th>
+                    <th className="text-right p-2 text-[var(--ink-3)]">{t("orderDetail.materials.col.available")}</th>
+                    <th className="text-right p-2 text-[var(--ink-3)]">{t("orderDetail.materials.col.shortage")}</th>
+                    <th className="text-center p-2 text-[var(--ink-3)]">{t("orderDetail.materials.col.actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -88,11 +95,11 @@ export default function MaterialRequirementsSection({
                       <td className="p-2">
                         <div className="text-[var(--ink)]">{req.product_sku} - {req.product_name}</div>
                         {req.material_source === "routing" && (
-                          <span className="text-xs text-[var(--ink-3)]">via routing</span>
+                          <span className="text-xs text-[var(--ink-3)]">{t("orderDetail.materials.viaRouting")}</span>
                         )}
                         {req.has_incoming_supply && (
                           <span className="text-xs text-[var(--status-amber)] ml-2" title={req.incoming_supply_details?.expected_date ? `Expected: ${req.incoming_supply_details.expected_date}` : ""}>
-                            PO pending
+                            {t("orderDetail.materials.poPending")}
                           </span>
                         )}
                       </td>
@@ -131,16 +138,12 @@ export default function MaterialRequirementsSection({
                             <button
                               onClick={() => onCreateWorkOrder(req)}
                               className="text-[var(--ink)] hover:text-[var(--orange)] text-sm"
-                            >
-                              Create WO
-                            </button>
+                            >{t("orderDetail.materials.createWO")}</button>
                           ) : (
                             <button
                               onClick={() => onCreatePurchaseOrder(req)}
                               className="text-[var(--ink)] hover:text-[var(--orange)] text-sm"
-                            >
-                              Create PO
-                            </button>
+                            >{t("orderDetail.materials.createPO")}</button>
                           ))}
                       </td>
                     </tr>

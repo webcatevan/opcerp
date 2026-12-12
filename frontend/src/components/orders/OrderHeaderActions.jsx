@@ -4,17 +4,19 @@
  * Extracted from OrderDetail.jsx (DEBT-1 D1-C).
  */
 import { API_URL } from "../../config/api";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function OrderHeaderActions({ orderId, refreshing, onRefresh }) {
+  const { t } = useI18n();
   return (
-        <div className="flex gap-2">
+        <div className="flex gap-2" data-zh-skip>
           <button
             onClick={onRefresh}
             disabled={refreshing}
             className="px-4 py-2 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded-lg hover:bg-[var(--rule-hair)] disabled:opacity-50"
-            title="Refresh order data"
+            title={t("orderDetail.refreshTitle")}
           >
-            {refreshing ? "Refreshing..." : "\u21BB Refresh"}
+            {refreshing ? t("orderDetail.refreshing") : t("orderDetail.refresh")}
           </button>
           <button
             onClick={() =>
@@ -24,9 +26,9 @@ export default function OrderHeaderActions({ orderId, refreshing, onRefresh }) {
               )
             }
             className="px-4 py-2 bg-[var(--paper-sunk)] text-[var(--ink-2)] border border-[var(--rule-hair)] rounded-lg hover:bg-[var(--rule-hair)]"
-            title="Print packing slip PDF"
+            title={t("orderDetail.printSlipTitle")}
           >
-            Print Packing Slip
+            {t("orderDetail.printSlip")}
           </button>
         </div>
   );

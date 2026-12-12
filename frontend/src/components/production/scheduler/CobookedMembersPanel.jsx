@@ -14,6 +14,7 @@
  * remounts the panel (key) when a different group is opened.
  */
 import { useEffect, useRef } from "react";
+import { useI18n } from "../../../hooks/useI18n";
 import { parseDateTime } from "../../../utils/formatting";
 import { describeMember } from "./groupOperationBlocks";
 
@@ -25,13 +26,27 @@ const fmt = (d) =>
     minute: "2-digit",
   });
 
+function memberStatusLabel(t, status) {
+  const opKey = `production.opStatus.${status}`;
+  const opTr = t(opKey);
+  if (opTr !== opKey) return opTr;
+  const stKey = `production.status.${status}`;
+  const stTr = t(stKey);
+  if (stTr !== stKey) return stTr;
+  return status.replace(/_/g, " ");
+}
+
 export default function CobookedMembersPanel({ group, laneCode, onSelect, onClose }) {
+  const { t } = useI18n();
   const { members, primary } = group;
   const firstMemberRef = useRef(null);
 
   useEffect(() => {
     firstMemberRef.current?.focus();
   }, []);
+
+  const startFmt = fmt(parseDateTime(primary.scheduled_start));
+  const endFmt = fmt(parseDateTime(primary.scheduled_end));
 
   return (
     <div
@@ -44,17 +59,19 @@ export default function CobookedMembersPanel({ group, laneCode, onSelect, onClos
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="min-w-0">
           <div className="text-sm font-medium text-[var(--ink)]">
-            Co-booked on {laneCode} · {members.length} operations
+            {t("production.scheduler.cobooked.heading", {
+              lane: laneCode,
+              count: members.length,
+            })}
           </div>
           <div className="text-xs text-[var(--ink-3)]">
-            One run, {fmt(parseDateTime(primary.scheduled_start))} →{" "}
-            {fmt(parseDateTime(primary.scheduled_end))}
+            {t("production.scheduler.cobooked.oneRun", { start: startFmt, end: endFmt })}
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close member list"
+          aria-label={t("production.scheduler.cobooked.close")}
           className="shrink-0 px-2 py-0.5 text-[var(--ink-3)] hover:text-[var(--ink)] text-sm"
         >
           ✕
@@ -72,7 +89,7 @@ export default function CobookedMembersPanel({ group, laneCode, onSelect, onClos
             >
               {describeMember(op)}
               <span className="ml-2 text-[10px] text-[var(--ink-4)]">
-                {op.operation_name || op.operation_code} · {op.status.replace(/_/g, " ")}
+                {op.operation_name || op.operation_code} · {memberStatusLabel(t, op.status)}
               </span>
             </button>
           </li>

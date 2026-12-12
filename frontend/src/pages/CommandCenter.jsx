@@ -27,6 +27,7 @@ import { canAutoDispatch, confirmDispatch } from '../components/command-center/D
 import { API_URL } from '../config/api';
 import { useToast } from '../components/Toast';
 import { useLocale } from '../contexts/LocaleContext';
+import { useI18n } from '../hooks/useI18n';
 
 /**
  * Fetch company settings to read auto_dispatch flag.
@@ -109,13 +110,14 @@ function ActionItemsSkeleton() {
  * Empty state when no action items
  */
 function AllClearState() {
+  const { t } = useI18n();
   return (
     <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-8 text-center">
       <svg className="w-16 h-16 text-emerald-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
-      <h3 className="text-lg font-medium text-emerald-400 mb-2">All Clear!</h3>
-      <p className="text-gray-400">No issues requiring immediate attention.</p>
+      <h3 className="text-lg font-medium text-emerald-400 mb-2">{t("commandCenter.allClear.title")}</h3>
+      <p className="text-gray-400">{t("commandCenter.allClear.body")}</p>
     </div>
   );
 }
@@ -124,18 +126,19 @@ function AllClearState() {
  * Error state
  */
 function ErrorState({ message, onRetry }) {
+  const { t } = useI18n();
   return (
     <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-8 text-center">
       <svg className="w-12 h-12 text-red-400 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
       </svg>
-      <h3 className="text-lg font-medium text-red-400 mb-2">Error Loading Data</h3>
+      <h3 className="text-lg font-medium text-red-400 mb-2">{t("commandCenter.error.title")}</h3>
       <p className="text-gray-400 mb-4">{message}</p>
       <button
         onClick={onRetry}
         className="px-4 py-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors"
       >
-        Try Again
+        {t("commandCenter.error.retry")}
       </button>
     </div>
   );
@@ -144,6 +147,7 @@ function ErrorState({ message, onRetry }) {
 export default function CommandCenter() {
   const navigate = useNavigate();
   const toast = useToast();
+  const { t } = useI18n();
   const [refreshing, setRefreshing] = useState(false);
 
   // Dispatch suggestions state
@@ -204,14 +208,17 @@ export default function CommandCenter() {
         const outcome = await confirmDispatch(top, printerId);
         if (outcome.ok) {
           toast.success(
-            `Auto-dispatched ${top.production_order_code} → printer ${result.printer?.code || printerId}`
+            t("commandCenter.toast.autoDispatched", {
+              order: top.production_order_code,
+              printer: result.printer?.code || printerId,
+            })
           );
         }
       }
     } finally {
       autoDispatchRunning.current = false;
     }
-  }, [autoDispatch, toast]);
+  }, [autoDispatch, toast, t]);
 
   // ─── Initial load + settings ─────────────────────────────────────────────
   useEffect(() => {
@@ -259,8 +266,8 @@ export default function CommandCenter() {
   // Called after DispatchChip confirms an assignment — refresh all data
   const handleDispatchConfirmed = useCallback(async () => {
     await Promise.all([refetch(), refreshSuggestions()]);
-    toast.success('Operation assigned — queue updated');
-  }, [refetch, refreshSuggestions, toast]);
+    toast.success(t("commandCenter.toast.operationAssigned"));
+  }, [refetch, refreshSuggestions, toast, t]);
 
   // Called by DispatchChip "Pick different…" button
   const handlePickDifferent = useCallback((operation, productionOrder) => {
@@ -284,24 +291,24 @@ export default function CommandCenter() {
   });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-zh-skip>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Command Center</h1>
+          <h1 className="text-2xl font-bold text-white">{t("commandCenter.title")}</h1>
           <p className="text-[var(--color-text-muted,theme(colors.gray.400))] text-sm mt-1">{today}</p>
         </div>
         <div className="flex items-center gap-3">
           {autoDispatch && (
             <span className="text-xs text-blue-400/80 bg-blue-500/10 border border-blue-500/20 rounded-full px-2.5 py-1">
-              Auto-dispatch ON
+              {t("commandCenter.autoDispatchOn")}
             </span>
           )}
           <a
             href="/admin/dashboard"
             className="text-sm text-blue-400 hover:text-blue-300 transition-colors"
           >
-            Analytics →
+            {t("commandCenter.analyticsLink")}
           </a>
           <button
             onClick={handleRefresh}
@@ -316,7 +323,7 @@ export default function CommandCenter() {
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            Refresh
+            {t("commandCenter.refresh")}
           </button>
         </div>
       </div>
@@ -331,36 +338,40 @@ export default function CommandCenter() {
               <svg className="w-5 h-5 text-[var(--color-text-muted,theme(colors.gray.400))]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
               </svg>
-              Today's Summary
+              {t("commandCenter.todaysSummary")}
             </h2>
             {loading ? (
               <SummarySkeleton />
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <SummaryCard
-                  label="Orders Due Today"
+                  label={t("commandCenter.ordersDueToday")}
                   value={summary?.orders_due_today || 0}
-                  subtitle={`${summary?.orders_due_today_ready || 0} ready to ship`}
+                  subtitle={t("commandCenter.readyToShip", {
+                    count: summary?.orders_due_today_ready || 0,
+                  })}
                   variant={summary?.orders_due_today > 0 && summary?.orders_due_today_ready < summary?.orders_due_today ? 'warning' : 'default'}
                   href="/admin/orders?filter=due_today"
                 />
                 <SummaryCard
-                  label="Shipped Today"
+                  label={t("commandCenter.shippedToday")}
                   value={summary?.orders_shipped_today || 0}
                   variant="success"
                   href="/admin/orders?status=shipped"
                 />
                 <SummaryCard
-                  label="In Production"
+                  label={t("commandCenter.inProduction")}
                   value={summary?.production_in_progress || 0}
-                  subtitle={`${summary?.operations_running || 0} operations running`}
+                  subtitle={t("commandCenter.operationsRunning", {
+                    count: summary?.operations_running || 0,
+                  })}
                   variant="info"
                   href="/admin/production?status=in_progress"
                 />
                 <SummaryCard
-                  label="Blocked"
+                  label={t("commandCenter.blocked")}
                   value={(summary?.production_blocked || 0) + (summary?.orders_overdue || 0)}
-                  subtitle={summary?.orders_overdue ? `${summary.orders_overdue} overdue` : undefined}
+                  subtitle={summary?.orders_overdue ? t("commandCenter.overdue", { count: summary.orders_overdue }) : undefined}
                   variant={(summary?.production_blocked || 0) + (summary?.orders_overdue || 0) > 0 ? 'danger' : 'default'}
                 />
               </div>
@@ -373,7 +384,7 @@ export default function CommandCenter() {
               <svg className="w-5 h-5 text-[var(--color-text-muted,theme(colors.gray.400))]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
-              Action Items
+              {t("commandCenter.actionItems")}
               {actionCount > 0 && (
                 <span className="text-sm font-normal text-[var(--color-text-muted,theme(colors.gray.400))]">
                   ({actionCount})
@@ -401,10 +412,13 @@ export default function CommandCenter() {
               <svg className="w-5 h-5 text-[var(--color-text-muted,theme(colors.gray.400))]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
               </svg>
-              Machines
+              {t("commandCenter.machines")}
               {resources.length > 0 && (
                 <span className="text-sm font-normal text-[var(--color-text-muted,theme(colors.gray.400))]">
-                  ({resources.filter(r => r.status === 'running').length}/{resources.length} running)
+                  {t("commandCenter.machinesRunning", {
+                    running: resources.filter((r) => r.status === "running").length,
+                    total: resources.length,
+                  })}
                 </span>
               )}
             </h2>
@@ -442,7 +456,7 @@ export default function CommandCenter() {
 
       {/* Auto-refresh indicator */}
       <div className="fixed bottom-4 right-4 text-xs text-[var(--color-text-muted,theme(colors.gray.600))]">
-        Auto-refreshes every 60s
+        {t("commandCenter.autoRefresh")}
       </div>
     </div>
   );

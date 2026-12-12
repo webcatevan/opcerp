@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { API_URL } from "../../config/api";
 import ConfirmDialog from "../ConfirmDialog";
+import { useI18n } from "../../hooks/useI18n";
 
 async function errorMessage(res, fallback) {
   try {
@@ -22,6 +23,7 @@ async function errorMessage(res, fallback) {
 }
 
 export default function ItemActiveControls({ item, onChanged, disabled = false }) {
+  const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -52,7 +54,7 @@ export default function ItemActiveControls({ item, onChanged, disabled = false }
           method: "DELETE",
           credentials: "include",
         }),
-      "Failed to deactivate item",
+      t("items.form.deactivateFailed"),
       false
     );
 
@@ -65,28 +67,25 @@ export default function ItemActiveControls({ item, onChanged, disabled = false }
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ active: true }),
         }),
-      "Failed to reactivate item",
+      t("items.form.reactivateFailed"),
       true
     );
 
   return (
-    <div className="mb-4 space-y-2">
+    <div className="mb-4 space-y-2" data-zh-skip>
       {isInactive && (
         <div
           role="status"
           className="flex items-center justify-between gap-3 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300"
         >
-          <span>
-            <strong>Inactive.</strong> This item is hidden from the default
-            Items list.
-          </span>
+          <span>{t("items.form.inactiveBanner")}</span>
           <button
             type="button"
             onClick={reactivate}
             disabled={busy || disabled}
             className="rounded-lg bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700 disabled:opacity-50"
           >
-            {busy ? "Reactivating..." : "Reactivate"}
+            {busy ? t("items.form.reactivating") : t("items.form.reactivate")}
           </button>
         </div>
       )}
@@ -98,13 +97,13 @@ export default function ItemActiveControls({ item, onChanged, disabled = false }
             disabled={busy || disabled}
             className="rounded-lg border border-red-500/40 px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"
           >
-            Deactivate
+            {t("items.form.deactivate")}
           </button>
         </div>
       )}
       {disabled && (
         <p className="text-xs text-gray-400">
-          Save or discard your edits before changing the item's status.
+          {t("items.form.saveBeforeStatus")}
         </p>
       )}
       {error && (
@@ -114,9 +113,11 @@ export default function ItemActiveControls({ item, onChanged, disabled = false }
       )}
       <ConfirmDialog
         isOpen={confirming}
-        title="Deactivate Item"
-        message={`Deactivate ${item.sku || "this item"}? It will be hidden from the default Items list. You can reactivate it later.`}
-        confirmLabel="Deactivate"
+        title={t("items.form.confirmDeactivateTitle")}
+        message={t("items.form.confirmDeactivateMessage", {
+          sku: item.sku || t("items.form.confirmDeactivateSkuFallback"),
+        })}
+        confirmLabel={t("items.form.confirmDeactivate")}
         confirmVariant="danger"
         isLoading={busy}
         onConfirm={deactivate}

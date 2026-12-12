@@ -7,6 +7,7 @@ import { ItemCard } from "../../components/inventory/ItemCard";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import EmptyState from "../../components/EmptyState";
 import { useApi } from "../../hooks/useApi";
+import { useI18n } from "../../hooks/useI18n";
 import { useToast } from "../../components/Toast";
 import CategorySidebar from "../../components/items/CategorySidebar";
 import BulkUpdateModal from "../../components/items/BulkUpdateModal";
@@ -29,6 +30,7 @@ import VariantMatrixModal from "../../components/items/VariantMatrixModal";
 export default function AdminItems() {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [categoryTree, setCategoryTree] = useState([]);
@@ -326,7 +328,7 @@ export default function AdminItems() {
   const handleSaveQtyAdjustment = async (item) => {
     const inputQty = parseFloat(editingQtyValue);
     if (isNaN(inputQty) || inputQty < 0) {
-      toast.error("Please enter a valid quantity");
+      toast.error(t("items.toast.invalidQty"));
       return;
     }
 
@@ -360,7 +362,11 @@ export default function AdminItems() {
       const displayUnit = item.material_type_id ? "g" : (item.unit || "EA");
       const prevQty = item.material_type_id ? result.previous_quantity.toFixed(0) : result.previous_quantity.toFixed(0);
       toast.success(
-        `Inventory adjusted: ${prevQty} → ${displayQty} ${displayUnit}`
+        t("items.toast.adjustSuccess", {
+          prev: prevQty,
+          qty: displayQty,
+          unit: displayUnit,
+        })
       );
 
       setEditingQtyItem(null);
@@ -371,7 +377,7 @@ export default function AdminItems() {
 
       fetchItems();
     } catch (err) {
-      toast.error(err.message || "Failed to adjust inventory quantity");
+      toast.error(err.message || t("items.toast.adjustFailed"));
     } finally {
       setAdjustingQty(false);
     }
@@ -379,11 +385,11 @@ export default function AdminItems() {
 
   const handleConfirmAdjustment = () => {
     if (!adjustmentReason.trim()) {
-      toast.error("Please select an adjustment reason");
+      toast.error(t("items.toast.selectReason"));
       return;
     }
     if (adjustmentReason === "Other" && !adjustmentNotes.trim()) {
-      toast.error("Please specify the reason for 'Other'");
+      toast.error(t("items.toast.specifyOther"));
       return;
     }
     if (editingQtyItem) {
@@ -394,7 +400,7 @@ export default function AdminItems() {
   // Bulk update handler
   const handleBulkUpdate = async (updateData) => {
     if (selectedItems.size === 0) {
-      toast.warning("Please select at least one item");
+      toast.warning(t("items.toast.selectOne"));
       return;
     }
 
@@ -403,7 +409,7 @@ export default function AdminItems() {
         item_ids: Array.from(selectedItems),
         ...updateData,
       });
-      toast.success(`Successfully updated ${data.message}`);
+      toast.success(t("items.toast.bulkUpdated", { message: data.message }));
       setSelectedItems(new Set());
       setShowBulkUpdateModal(false);
       fetchItems();
@@ -430,7 +436,7 @@ export default function AdminItems() {
 
       const data = await api.post(`/api/v1/items/recost-all?${params}`);
       setRecostResult(data);
-      toast.success(`Recosted ${data.updated || 0} items`);
+      toast.success(t("items.toast.recosted", { count: data.updated || 0 }));
       fetchItems();
     } catch (err) {
       toast.error(err.message);
@@ -446,7 +452,7 @@ export default function AdminItems() {
   };
 
   return (
-    <div data-testid="items-page" className="flex gap-6 h-full">
+    <div data-testid="items-page" className="flex gap-6 h-full" data-zh-skip>
       {/* Left Sidebar - Categories */}
       <CategorySidebar
         categoryTree={categoryTree}
@@ -498,7 +504,7 @@ export default function AdminItems() {
         {loading && items.length > 0 && (
           <div className="flex items-center justify-center py-2">
             <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500 mr-2"></div>
-            <span className="text-gray-400 text-sm">Refreshing...</span>
+            <span className="text-gray-400 text-sm">{t("items.refreshing")}</span>
           </div>
         )}
         {/* Initial loading - only when no items yet */}
@@ -513,20 +519,19 @@ export default function AdminItems() {
           <div className="bg-blue-600/20 border border-blue-500/30 rounded-xl p-4 mb-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <span className="text-white font-medium">
-                {selectedItems.size} item{selectedItems.size !== 1 ? "s" : ""}{" "}
-                selected
+                {t("items.selected", { count: selectedItems.size })}
               </span>
               <button
                 onClick={() => setShowBulkUpdateModal(true)}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium"
               >
-                Bulk Update
+                {t("items.bulkUpdate")}
               </button>
               <button
                 onClick={() => setSelectedItems(new Set())}
                 className="px-4 py-2 text-gray-400 hover:text-white text-sm"
               >
-                Clear Selection
+                {t("items.clearSelection")}
               </button>
             </div>
           </div>
@@ -540,15 +545,15 @@ export default function AdminItems() {
                 {items.length === 0 ? (
                   <EmptyState
                     icon="items"
-                    title="No items yet"
-                    description="Add your first product, material, or component to get started."
-                    actionLabel="Add Item"
+                    title={t("items.empty.title")}
+                    description={t("items.empty.description")}
+                    actionLabel={t("items.empty.addItem")}
                     onAction={() => setShowItemModal(true)}
                   />
                 ) : (
                   <EmptyState
                     icon="filter"
-                    title="No items match your filters"
+                    title={t("items.empty.filteredTitle")}
                     onClearFilters={() => {
                       setFilters({ search: "", itemType: "all", includeVariants: false });
                       setActiveFilter("active");
@@ -577,15 +582,15 @@ export default function AdminItems() {
           items.length === 0 ? (
             <EmptyState
               icon="items"
-              title="No items yet"
-              description="Add your first product, material, or component to get started."
-              actionLabel="Add Item"
+              title={t("items.empty.title")}
+              description={t("items.empty.description")}
+              actionLabel={t("items.empty.addItem")}
               onAction={() => setShowItemModal(true)}
             />
           ) : (
             <EmptyState
               icon="filter"
-              title="No items match your filters"
+              title={t("items.empty.filteredTitle")}
               onClearFilters={() => {
                 setFilters({ search: "", itemType: "all", includeVariants: false });
                       setActiveFilter("active");
@@ -669,7 +674,11 @@ export default function AdminItems() {
         }}
         onSuccess={(newItem) => {
           setShowMaterialModal(false);
-          toast.success(`Material created: ${newItem?.sku || "Success"}`);
+          toast.success(
+            newItem?.sku
+              ? t("items.toast.materialCreated", { sku: newItem.sku })
+              : t("items.toast.materialCreatedOk")
+          );
           if (newItem?.sku) {
             setFilters((prev) => ({
               ...prev,
@@ -730,9 +739,9 @@ export default function AdminItems() {
       {/* Recost All Confirm Dialog */}
       <ConfirmDialog
         isOpen={showRecostConfirm}
-        title="Recost All Items"
-        message="This will update standard costs from BOM/Routing (manufactured) or average cost (purchased). This action may take a moment."
-        confirmLabel="Recost All"
+        title={t("items.confirm.recostTitle")}
+        message={t("items.confirm.recostMessage")}
+        confirmLabel={t("items.confirm.recostConfirm")}
         confirmVariant="warning"
         onConfirm={confirmRecostAll}
         onCancel={() => setShowRecostConfirm(false)}
@@ -774,7 +783,7 @@ export default function AdminItems() {
         <button
           onClick={scrollToTop}
           className="fixed bottom-6 right-6 z-50 bg-blue-600 hover:bg-blue-500 text-white p-3 rounded-full shadow-lg transition-all hover:scale-110"
-          title="Back to top"
+          title={t("items.backToTop")}
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />

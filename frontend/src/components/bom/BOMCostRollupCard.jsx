@@ -1,12 +1,17 @@
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function BOMCostRollupCard({ costRollup }) {
   const formatCurrency = useFormatCurrency();
+  const { t } = useI18n();
 
   if (!costRollup || !costRollup.has_sub_assemblies) return null;
 
   return (
-    <div className="bg-gradient-to-r from-purple-600/10 to-blue-600/10 border border-purple-500/30 rounded-lg p-4">
+    <div
+      className="bg-gradient-to-r from-purple-600/10 to-blue-600/10 border border-purple-500/30 rounded-lg p-4"
+      data-zh-skip
+    >
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
           <svg
@@ -23,28 +28,30 @@ export default function BOMCostRollupCard({ costRollup }) {
             />
           </svg>
           <span className="text-purple-300 font-medium">
-            Multi-Level BOM
+            {t("bom.cost.multiLevel")}
           </span>
         </div>
         <span className="text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded-full">
-          {costRollup.sub_assembly_count} Sub-Assemblies
+          {t("bom.cost.subAssemblies", {
+            count: costRollup.sub_assembly_count,
+          })}
         </span>
       </div>
       <div className="grid grid-cols-3 gap-4 text-sm">
         <div>
-          <span className="text-gray-400">Direct Cost:</span>
+          <span className="text-gray-400">{t("bom.cost.direct")}</span>
           <span className="text-white ml-2">
             {formatCurrency(parseFloat(costRollup.direct_cost || 0))}
           </span>
         </div>
         <div>
-          <span className="text-gray-400">Sub-Assembly Cost:</span>
+          <span className="text-gray-400">{t("bom.cost.subAssembly")}</span>
           <span className="text-purple-400 ml-2">
             {formatCurrency(parseFloat(costRollup.sub_assembly_cost || 0))}
           </span>
         </div>
         <div>
-          <span className="text-gray-400">Rolled-Up Total:</span>
+          <span className="text-gray-400">{t("bom.cost.rolledUp")}</span>
           <span className="text-green-400 ml-2 font-semibold">
             {formatCurrency(parseFloat(costRollup.rolled_up_cost || 0))}
           </span>

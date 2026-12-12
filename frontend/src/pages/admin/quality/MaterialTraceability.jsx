@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useApi } from "../../../hooks/useApi";
 import { useToast } from "../../../components/Toast";
+import { useI18n } from "../../../hooks/useI18n";
 
 /**
  * MaterialTraceability - Quality traceability system
@@ -11,6 +12,7 @@ import { useToast } from "../../../components/Toast";
  * - DHR export
  */
 export default function MaterialTraceability() {
+  const { t } = useI18n();
   const api = useApi();
   const [activeTab, setActiveTab] = useState("forward");
   const [spools, setSpools] = useState([]);
@@ -36,10 +38,10 @@ export default function MaterialTraceability() {
   }, [activeTab, spools.length, api]);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-6" data-zh-skip>
       <div>
-        <h1 className="text-2xl font-bold text-white">Material Traceability</h1>
-        <p className="text-gray-400 mt-1">Track materials from spool to customer and back</p>
+        <h1 className="text-2xl font-bold text-white">{t("quality.trace.title")}</h1>
+        <p className="text-gray-400 mt-1">{t("quality.trace.subtitle")}</p>
       </div>
 
       {/* Tabs */}
@@ -52,7 +54,7 @@ export default function MaterialTraceability() {
               : "text-gray-400 hover:text-gray-300"
           }`}
         >
-          Forward Trace
+          {t("quality.trace.tab.forward")}
         </button>
         <button
           onClick={() => setActiveTab("backward")}
@@ -62,7 +64,7 @@ export default function MaterialTraceability() {
               : "text-gray-400 hover:text-gray-300"
           }`}
         >
-          Backward Trace
+          {t("quality.trace.tab.backward")}
         </button>
       </div>
 
@@ -81,6 +83,7 @@ export default function MaterialTraceability() {
 function ForwardTrace({ spools, loadingSpools }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [spoolId, setSpoolId] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -89,7 +92,7 @@ function ForwardTrace({ spools, loadingSpools }) {
   const handleTrace = async (e) => {
     e.preventDefault();
     if (!spoolId) {
-      toast.error("Please select a spool");
+      toast.error(t("quality.trace.forward.selectSpool"));
       return;
     }
 
@@ -100,7 +103,7 @@ function ForwardTrace({ spools, loadingSpools }) {
       setResult(data);
     } catch (err) {
       setError(err.message);
-      toast.error(`Error: ${err.message}`);
+      toast.error(t("quality.trace.error", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -116,17 +119,17 @@ function ForwardTrace({ spools, loadingSpools }) {
     link.download = `DHR-${result.spool?.spool_number || "trace"}-${new Date().toISOString().split("T")[0]}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    toast.success("DHR exported");
+    toast.success(t("quality.trace.dhrExported"));
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {/* Search Form */}
       <div className="bg-gray-800 rounded-lg p-4">
         <form onSubmit={handleTrace} className="space-y-4">
           <div>
             <label className="block text-sm text-gray-400 mb-2">
-              Select Spool to Trace Forward
+              {t("quality.trace.forward.selectLabel")}
             </label>
             <select
               value={spoolId}
@@ -134,7 +137,7 @@ function ForwardTrace({ spools, loadingSpools }) {
               className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white"
               disabled={loadingSpools}
             >
-              <option value="">Select spool...</option>
+              <option value="">{t("quality.trace.forward.selectPlaceholder")}</option>
               {spools.map((spool) => (
                 <option key={spool.id} value={spool.id}>
                   {spool.spool_number} - {spool.product_name || spool.product_sku}
@@ -147,7 +150,7 @@ function ForwardTrace({ spools, loadingSpools }) {
             disabled={loading || !spoolId}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
           >
-            {loading ? "Tracing..." : "Trace Forward"}
+            {loading ? t("quality.trace.forward.tracing") : t("quality.trace.forward.submit")}
           </button>
         </form>
       </div>
@@ -165,25 +168,25 @@ function ForwardTrace({ spools, loadingSpools }) {
           {/* Summary Cards */}
           <div className="grid grid-cols-4 gap-4">
             <div className="bg-gray-800 rounded-lg p-4">
-              <div className="text-sm text-gray-400">Production Orders</div>
+              <div className="text-sm text-gray-400">{t("quality.trace.summary.productionOrders")}</div>
               <div className="text-2xl font-bold text-white">
                 {result.summary?.total_production_orders || 0}
               </div>
             </div>
             <div className="bg-gray-800 rounded-lg p-4">
-              <div className="text-sm text-gray-400">Units Produced</div>
+              <div className="text-sm text-gray-400">{t("quality.trace.summary.unitsProduced")}</div>
               <div className="text-2xl font-bold text-white">
                 {result.summary?.total_units_produced || 0}
               </div>
             </div>
             <div className="bg-gray-800 rounded-lg p-4">
-              <div className="text-sm text-gray-400">Sales Orders</div>
+              <div className="text-sm text-gray-400">{t("quality.trace.summary.salesOrders")}</div>
               <div className="text-2xl font-bold text-white">
                 {result.summary?.affected_sales_orders || 0}
               </div>
             </div>
             <div className="bg-gray-800 rounded-lg p-4">
-              <div className="text-sm text-gray-400">Customers</div>
+              <div className="text-sm text-gray-400">{t("quality.trace.summary.customers")}</div>
               <div className="text-2xl font-bold text-white">
                 {result.summary?.affected_customers || 0}
               </div>
@@ -193,20 +196,20 @@ function ForwardTrace({ spools, loadingSpools }) {
           {/* Spool Info */}
           {result.spool && (
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-lg font-semibold text-white mb-3">Spool Information</h3>
+              <h3 className="text-lg font-semibold text-white mb-3">{t("quality.trace.spoolInfo")}</h3>
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <span className="text-gray-400">Spool Number:</span>
+                  <span className="text-gray-400">{t("quality.trace.spoolNumber")}</span>
                   <span className="text-white ml-2">{result.spool.spool_number}</span>
                 </div>
                 <div>
-                  <span className="text-gray-400">Material:</span>
+                  <span className="text-gray-400">{t("quality.trace.material")}</span>
                   <span className="text-white ml-2">
                     {result.spool.material_name || result.spool.product_name}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-400">Weight:</span>
+                  <span className="text-gray-400">{t("quality.trace.weight")}</span>
                   <span className="text-white ml-2">
                     {result.spool.current_weight_g || result.spool.current_weight_kg}g /{" "}
                     {result.spool.initial_weight_g || result.spool.initial_weight_kg}g
@@ -214,7 +217,7 @@ function ForwardTrace({ spools, loadingSpools }) {
                 </div>
                 {result.spool.supplier_lot_number && (
                   <div>
-                    <span className="text-gray-400">Lot Number:</span>
+                    <span className="text-gray-400">{t("quality.trace.lotNumber")}</span>
                     <span className="text-white ml-2">{result.spool.supplier_lot_number}</span>
                   </div>
                 )}
@@ -226,12 +229,12 @@ function ForwardTrace({ spools, loadingSpools }) {
           {result.usage && result.usage.length > 0 && (
             <div className="bg-gray-800 rounded-lg p-4">
               <div className="flex justify-between items-center mb-3">
-                <h3 className="text-lg font-semibold text-white">Usage Details</h3>
+                <h3 className="text-lg font-semibold text-white">{t("quality.trace.usageDetails")}</h3>
                 <button
                   onClick={exportDHR}
                   className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white text-sm rounded"
                 >
-                  Export DHR
+                  {t("quality.trace.exportDhr")}
                 </button>
               </div>
               <div className="space-y-3">
@@ -239,24 +242,32 @@ function ForwardTrace({ spools, loadingSpools }) {
                   <div key={idx} className="bg-gray-700/50 rounded-lg p-3">
                     <div className="flex items-center justify-between mb-2">
                       <div className="font-medium text-white">
-                        {usage.production_order?.code || "Production Order"}
+                        {usage.production_order?.code || t("quality.trace.productionOrder")}
                       </div>
                       <div className="text-sm text-gray-400">
-                        {usage.material_consumed_g || usage.material_consumed_kg}g consumed
+                        {t("quality.trace.consumed", {
+                          amount: usage.material_consumed_g || usage.material_consumed_kg,
+                        })}
                       </div>
                     </div>
                     <div className="text-sm text-gray-400">
-                      Product: {usage.production_order?.product_name || "N/A"}
+                      {t("quality.trace.product", {
+                        name: usage.production_order?.product_name || t("quality.trace.na"),
+                      })}
                     </div>
                     {usage.sales_order && (
                       <div className="text-sm text-gray-400 mt-1">
-                        Sales Order: {usage.sales_order.order_number} →{" "}
-                        {usage.sales_order.customer_name || "Customer"}
+                        {t("quality.trace.salesOrder", {
+                          order: usage.sales_order.order_number,
+                          customer: usage.sales_order.customer_name || t("quality.trace.customer"),
+                        })}
                       </div>
                     )}
                     {usage.serial_numbers && usage.serial_numbers.length > 0 && (
                       <div className="text-sm text-gray-400 mt-1">
-                        Serial Numbers: {usage.serial_numbers.map((s) => s.serial_number).join(", ")}
+                        {t("quality.trace.serialNumbers", {
+                          numbers: usage.serial_numbers.map((s) => s.serial_number).join(", "),
+                        })}
                       </div>
                     )}
                   </div>
@@ -276,6 +287,7 @@ function ForwardTrace({ spools, loadingSpools }) {
 function BackwardTrace() {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const [traceType, setTraceType] = useState("serial");
   const [searchValue, setSearchValue] = useState("");
   const [loading, setLoading] = useState(false);
@@ -285,7 +297,7 @@ function BackwardTrace() {
   const handleTrace = async (e) => {
     e.preventDefault();
     if (!searchValue) {
-      toast.error("Please enter a search value");
+      toast.error(t("quality.trace.backward.enterValue"));
       return;
     }
 
@@ -301,7 +313,7 @@ function BackwardTrace() {
       setResult(data);
     } catch (err) {
       setError(err.message);
-      toast.error(`Error: ${err.message}`);
+      toast.error(t("quality.trace.error", { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -317,16 +329,16 @@ function BackwardTrace() {
     link.download = `DHR-backward-${traceType}-${searchValue}-${new Date().toISOString().split("T")[0]}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    toast.success("DHR exported");
+    toast.success(t("quality.trace.dhrExported"));
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-zh-skip>
       {/* Search Form */}
       <div className="bg-gray-800 rounded-lg p-4">
         <form onSubmit={handleTrace} className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-400 mb-2">Trace Type</label>
+            <label className="block text-sm text-gray-400 mb-2">{t("quality.trace.backward.traceType")}</label>
             <select
               value={traceType}
               onChange={(e) => {
@@ -336,13 +348,15 @@ function BackwardTrace() {
               }}
               className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white"
             >
-              <option value="serial">Serial Number</option>
-              <option value="sales_order">Sales Order</option>
+              <option value="serial">{t("quality.trace.backward.serial")}</option>
+              <option value="sales_order">{t("quality.trace.backward.salesOrder")}</option>
             </select>
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-2">
-              {traceType === "serial" ? "Serial Number" : "Sales Order ID"}
+              {traceType === "serial"
+                ? t("quality.trace.backward.serialLabel")
+                : t("quality.trace.backward.soLabel")}
             </label>
             <input
               type="text"
@@ -350,8 +364,8 @@ function BackwardTrace() {
               onChange={(e) => setSearchValue(e.target.value)}
               placeholder={
                 traceType === "serial"
-                  ? "e.g., SN-20250120-0001"
-                  : "Enter sales order ID"
+                  ? t("quality.trace.backward.serialPlaceholder")
+                  : t("quality.trace.backward.soPlaceholder")
               }
               className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white"
             />
@@ -361,7 +375,9 @@ function BackwardTrace() {
             disabled={loading || !searchValue}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
           >
-            {loading ? "Tracing..." : "Trace Backward"}
+            {loading
+              ? t("quality.trace.backward.tracing")
+              : t("quality.trace.backward.submit")}
           </button>
         </form>
       </div>
@@ -379,21 +395,21 @@ function BackwardTrace() {
           {/* Product Info */}
           {result.product && (
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-lg font-semibold text-white mb-3">Product Information</h3>
+              <h3 className="text-lg font-semibold text-white mb-3">{t("quality.trace.productInfo")}</h3>
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <span className="text-gray-400">Product:</span>
+                  <span className="text-gray-400">{t("quality.trace.productLabel")}</span>
                   <span className="text-white ml-2">{result.product.name || result.product.sku}</span>
                 </div>
                 {result.serial_number && (
                   <div>
-                    <span className="text-gray-400">Serial Number:</span>
+                    <span className="text-gray-400">{t("quality.trace.serialLabel")}</span>
                     <span className="text-white ml-2">{result.serial_number.serial_number}</span>
                   </div>
                 )}
                 {result.production_order && (
                   <div>
-                    <span className="text-gray-400">Production Order:</span>
+                    <span className="text-gray-400">{t("quality.trace.poLabel")}</span>
                     <span className="text-white ml-2">
                       {result.production_order.code || result.production_order.id}
                     </span>
@@ -407,33 +423,50 @@ function BackwardTrace() {
           {result.material_lineage && result.material_lineage.length > 0 && (
             <div className="bg-gray-800 rounded-lg p-4">
               <div className="flex justify-between items-center mb-3">
-                <h3 className="text-lg font-semibold text-white">Material Lineage</h3>
+                <h3 className="text-lg font-semibold text-white">{t("quality.trace.materialLineage")}</h3>
                 <button
                   onClick={exportDHR}
                   className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white text-sm rounded"
                 >
-                  Export DHR
+                  {t("quality.trace.exportDhr")}
                 </button>
               </div>
               <div className="space-y-3">
                 {result.material_lineage.map((material, idx) => (
                   <div key={idx} className="bg-gray-700/50 rounded-lg p-3">
                     <div className="font-medium text-white mb-2">
-                      {material.spool?.spool_number || `Spool ${material.spool_id}`}
+                      {material.spool?.spool_number ||
+                        t("quality.trace.spoolFallback", { id: material.spool_id })}
                     </div>
                     <div className="text-sm text-gray-400 space-y-1">
                       <div>
-                        Material: {material.material_name || material.product_name || "N/A"}
+                        {t("quality.trace.lineage.material", {
+                          name: material.material_name || material.product_name || t("quality.trace.na"),
+                        })}
                       </div>
-                      <div>Weight Used: {material.weight_consumed_g || material.weight_consumed_kg}g</div>
+                      <div>
+                        {t("quality.trace.lineage.weightUsed", {
+                          amount: material.weight_consumed_g || material.weight_consumed_kg,
+                        })}
+                      </div>
                       {material.supplier_lot_number && (
-                        <div>Lot Number: {material.supplier_lot_number}</div>
+                        <div>
+                          {t("quality.trace.lineage.lot", { lot: material.supplier_lot_number })}
+                        </div>
                       )}
                       {material.vendor && (
-                        <div>Vendor: {material.vendor.name || material.vendor_name}</div>
+                        <div>
+                          {t("quality.trace.lineage.vendor", {
+                            name: material.vendor.name || material.vendor_name,
+                          })}
+                        </div>
                       )}
                       {material.purchase_order && (
-                        <div>PO: {material.purchase_order.po_number || material.po_number}</div>
+                        <div>
+                          {t("quality.trace.lineage.po", {
+                            number: material.purchase_order.po_number || material.po_number,
+                          })}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -444,7 +477,7 @@ function BackwardTrace() {
 
           {(!result.material_lineage || result.material_lineage.length === 0) && (
             <div className="bg-gray-800 rounded-lg p-4 text-center text-gray-400">
-              No material lineage found
+              {t("quality.trace.noLineage")}
             </div>
           )}
         </div>
@@ -452,4 +485,3 @@ function BackwardTrace() {
     </div>
   );
 }
-
