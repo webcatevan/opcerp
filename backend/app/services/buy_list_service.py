@@ -9,6 +9,8 @@ Design
 - ZERO WRITES: pure read path; never calls run_mrp (which self-commits and
   deletes/regenerates planned orders, per PR #688).
 - Single-bucket netting (no time-phasing) — MVP per owner-approved design.
+- Lead-time offset: explosion sets made-item need dates; purchased items keep
+  plant need-by, and suggested_order_by = earliest_need − lead_time_days.
 - Reuses MRPService.explode_bom for BOM/routing-operation explosion (same
   routing-first / BOM-fallback semantics as the full MRP engine).
 - Reuses supply_netting.get_projected_available for on-hand + open-PO netting
@@ -35,7 +37,7 @@ Uses Product.preferred_vendor_id (FK to vendors table, set NULL on delete).
 This is what exists; HARD-13 will later wire VendorItem catalog pricing.
 """
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Dict, List, Optional
 
@@ -166,7 +168,14 @@ def _collect_open_so_demand(
                     demand[req.product_id] = _ComponentDemand(
                         product_id=req.product_id
                     )
-                demand[req.product_id].add(req.gross_quantity, source)
+                # Prefer lead-time-offset need date from explosion
+                need_source = _DemandSource(
+                    order_type=source.order_type,
+                    order_id=source.order_id,
+                    order_ref=source.order_ref,
+                    due_date=req.due_date or source.due_date,
+                )
+                demand[req.product_id].add(req.gross_quantity, need_source)
             exploded = bool(reqs)
 
         elif so.order_type == "line_item":
@@ -194,7 +203,13 @@ def _collect_open_so_demand(
                         demand[req.product_id] = _ComponentDemand(
                             product_id=req.product_id
                         )
-                    demand[req.product_id].add(req.gross_quantity, source)
+                    need_source = _DemandSource(
+                        order_type=source.order_type,
+                        order_id=source.order_id,
+                        order_ref=source.order_ref,
+                        due_date=req.due_date or source.due_date,
+                    )
+                    demand[req.product_id].add(req.gross_quantity, need_source)
                 if reqs:
                     exploded = True
 
@@ -243,7 +258,13 @@ def _collect_open_wo_demand(
         for req in reqs:
             if req.product_id not in demand:
                 demand[req.product_id] = _ComponentDemand(product_id=req.product_id)
-            demand[req.product_id].add(req.gross_quantity, source)
+            need_source = _DemandSource(
+                order_type=source.order_type,
+                order_id=source.order_id,
+                order_ref=source.order_ref,
+                due_date=req.due_date or source.due_date,
+            )
+            demand[req.product_id].add(req.gross_quantity, need_source)
 
         if reqs:
             count += 1
@@ -430,6 +451,16 @@ def get_buy_list(
             for d in avail.details
         ]
 
+        lead_days = int(product.lead_time_days or 0)
+        earliest_need = comp_demand.earliest_need
+        suggested_order_by = None
+        if earliest_need is not None:
+            suggested_order_by = (
+                earliest_need - timedelta(days=lead_days)
+                if lead_days > 0
+                else earliest_need
+            )
+
         items.append(
             BuyListItem(
                 product_id=pid,
@@ -454,7 +485,9 @@ def get_buy_list(
                 preferred_source_shop_name=source.shop_name if source else None,
                 preferred_source_url=source.product_url if source else None,
                 preferred_source_unit_cost=source_cost,
-                earliest_need=comp_demand.earliest_need,
+                earliest_need=earliest_need,
+                suggested_order_by=suggested_order_by,
+                lead_time_days=lead_days,
                 incoming_details=incoming_details,
             )
         )

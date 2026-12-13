@@ -44,7 +44,7 @@ any service without cycles:
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import List, Optional
 
@@ -59,6 +59,26 @@ from app.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+def offset_need_date(
+    parent_due: Optional[date],
+    lead_time_days: Optional[int],
+    *,
+    made: bool = False,
+) -> Optional[date]:
+    """Lead-time offset for multi-level MRP (提前期到排).
+
+    - Made sub-assemblies: due = parent_due − lead_time (must finish before parent).
+    - Purchased components: keep parent_due as plant need-by (order-by is
+      computed later as need − lead_time in Buy List / planned orders).
+    """
+    if parent_due is None:
+        return None
+    lt = int(lead_time_days or 0)
+    if made and lt > 0:
+        return parent_due - timedelta(days=lt)
+    return parent_due
+
+
 # ---------------------------------------------------------------------------
 # Re-export the dataclass so callers import from ONE place.
 # ComponentRequirement is defined in mrp.py because it predates HARD-12; we
@@ -68,7 +88,7 @@ logger = get_logger(__name__)
 # ---------------------------------------------------------------------------
 from app.services.mrp import ComponentRequirement  # noqa: E402 (after guard imports)
 
-__all__ = ["explode_requirements", "ComponentRequirement"]
+__all__ = ["explode_requirements", "ComponentRequirement", "offset_need_date"]
 
 
 # ---------------------------------------------------------------------------
@@ -256,6 +276,11 @@ def explode_requirements(
             converted_qty = _convert_uom(bom_qty, bom_unit, component_unit)
             adjusted_qty = quantity * converted_qty * (1 + scrap_factor / 100)
 
+            made = is_made(db, component)
+            component_due = offset_need_date(
+                due_date, component.lead_time_days, made=made
+            )
+
             req = ComponentRequirement(
                 product_id=component.id,
                 product_sku=component.sku,
@@ -266,20 +291,20 @@ def explode_requirements(
                 parent_product_id=parent_product_id or product_id,
                 source_demand_type=source_demand_type,
                 source_demand_id=source_demand_id,
-                due_date=due_date,
+                due_date=component_due,
             )
             requirements.append(req)
 
             # Recurse into sub-assemblies (made in-house: has_bom, or routing
             # materials too when MRP_ROUTING_MAKE_BUY is on)
-            if is_made(db, component):
+            if made:
                 sub_reqs = explode_requirements(
                     db=db,
                     product_id=component.id,
                     quantity=adjusted_qty,
                     source_demand_type=source_demand_type,
                     source_demand_id=source_demand_id,
-                    due_date=due_date,
+                    due_date=component_due,
                     level=level + 1,
                     parent_product_id=product_id,
                     visited=visited.copy(),
@@ -323,6 +348,11 @@ def explode_requirements(
                     converted_qty = _convert_uom(mat_qty, mat_unit, component_unit)
                     adjusted_qty = quantity * converted_qty * (1 + scrap_factor / 100)
 
+                    made = is_made(db, component)
+                    component_due = offset_need_date(
+                        due_date, component.lead_time_days, made=made
+                    )
+
                     req = ComponentRequirement(
                         product_id=component.id,
                         product_sku=component.sku,
@@ -333,19 +363,19 @@ def explode_requirements(
                         parent_product_id=parent_product_id or product_id,
                         source_demand_type=source_demand_type,
                         source_demand_id=source_demand_id,
-                        due_date=due_date,
+                        due_date=component_due,
                     )
                     requirements.append(req)
 
                     # Recurse into sub-assemblies (same test as the BOM path)
-                    if is_made(db, component):
+                    if made:
                         sub_reqs = explode_requirements(
                             db=db,
                             product_id=component.id,
                             quantity=adjusted_qty,
                             source_demand_type=source_demand_type,
                             source_demand_id=source_demand_id,
-                            due_date=due_date,
+                            due_date=component_due,
                             level=level + 1,
                             parent_product_id=product_id,
                             visited=visited.copy(),

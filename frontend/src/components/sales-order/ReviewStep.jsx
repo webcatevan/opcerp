@@ -3,6 +3,8 @@
  * Displays order summary: customer info, shipping, line items with totals, tax, and notes.
  * Supports both product and raw material line items.
  */
+import { useI18n } from "../../hooks/useI18n";
+
 const STATE_ALIASES = {
   INDIANA: "IN",
 };
@@ -28,6 +30,7 @@ export default function ReviewStep({
   taxSettings,
   customerDiscount = null,
 }) {
+  const { t } = useI18n();
   const subtotal = Number.isFinite(orderTotal) ? orderTotal : 0;
   const parsedShippingCost = parseFloat(orderData.shipping_cost);
   const shippingCost = Number.isNaN(parsedShippingCost)
@@ -42,14 +45,14 @@ export default function ReviewStep({
   const grandTotal = subtotal + shippingCost + taxAmount;
 
   return (
-    <div className="space-y-6">
-      <h3 className="text-lg font-semibold text-white">Review Order</h3>
+    <div className="space-y-6" data-zh-skip>
+      <h3 className="text-lg font-semibold text-white">{t("orders.wizard.review.title")}</h3>
 
       {/* Customer Discount Notice */}
       {customerDiscount && (
         <div className="bg-green-900/20 border border-green-500/30 rounded-lg px-4 py-3 flex items-center gap-2">
           <span className="text-green-400 font-medium text-sm">
-            {customerDiscount}% customer discount will be applied at checkout
+            {t("orders.wizard.review.discountNotice", { percent: customerDiscount })}
           </span>
         </div>
       )}
@@ -57,23 +60,23 @@ export default function ReviewStep({
       {/* Customer Info */}
       <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
         <h4 className="text-md font-medium text-white mb-3">
-          Customer
+          {t("orders.wizard.review.customer")}
         </h4>
         {selectedCustomer ? (
           <div>
-            <div className="text-white">{selectedCustomer.name}</div>
+            <div className="text-white" data-zh-skip>{selectedCustomer.name}</div>
             {selectedCustomer.company && (
-              <div className="text-gray-400 text-sm">
+              <div className="text-gray-400 text-sm" data-zh-skip>
                 {selectedCustomer.company}
               </div>
             )}
-            <div className="text-gray-400 text-sm">
+            <div className="text-gray-400 text-sm" data-zh-skip>
               {selectedCustomer.email}
             </div>
           </div>
         ) : (
           <div className="text-gray-500">
-            Walk-in / No customer selected
+            {t("orders.wizard.review.walkIn")}
           </div>
         )}
       </div>
@@ -82,9 +85,9 @@ export default function ReviewStep({
       {orderData.shipping_address_line1 && (
         <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
           <h4 className="text-md font-medium text-white mb-3">
-            Ship To
+            {t("orders.wizard.review.shipTo")}
           </h4>
-          <div className="text-gray-300 text-sm">
+          <div className="text-gray-300 text-sm" data-zh-skip>
             {orderData.shipping_address_line1}
             <br />
             {orderData.shipping_city}, {orderData.shipping_state}{" "}
@@ -97,23 +100,23 @@ export default function ReviewStep({
       <div className="bg-gray-800/50 rounded-lg border border-gray-700">
         <div className="p-4 border-b border-gray-700">
           <h4 className="text-md font-medium text-white">
-            Order Lines
+            {t("orders.wizard.review.orderLines")}
           </h4>
         </div>
         <table className="w-full">
           <thead className="bg-gray-800/50">
             <tr>
               <th className="text-left py-2 px-4 text-xs font-medium text-gray-400">
-                Item
+                {t("orders.wizard.review.col.item")}
               </th>
               <th className="text-right py-2 px-4 text-xs font-medium text-gray-400">
-                Qty
+                {t("orders.wizard.review.col.qty")}
               </th>
               <th className="text-right py-2 px-4 text-xs font-medium text-gray-400">
-                Price
+                {t("orders.wizard.review.col.price")}
               </th>
               <th className="text-right py-2 px-4 text-xs font-medium text-gray-400">
-                Total
+                {t("orders.wizard.review.col.total")}
               </th>
             </tr>
           </thead>
@@ -127,7 +130,7 @@ export default function ReviewStep({
                 ? li.material?.name
                 : li.product?.name;
               const sku = isService
-                ? "One-time line"
+                ? t("orders.wizard.review.oneTimeLine")
                 : isMaterial
                 ? li.material?.sku
                 : li.product?.sku;
@@ -141,17 +144,17 @@ export default function ReviewStep({
                     <div className="flex items-center gap-2">
                       {isMaterial && (
                         <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-orange-500/20 text-orange-400 border border-orange-500/30 rounded">
-                          RAW
+                          {t("orders.wizard.products.badgeRaw")}
                         </span>
                       )}
                       {isService && (
                         <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 rounded">
-                          FEE
+                          {t("orders.wizard.products.badgeFee")}
                         </span>
                       )}
                       <div>
-                        <div className="text-white">{name}</div>
-                        <div className="text-gray-500 text-xs font-mono">
+                        <div className="text-white" data-zh-skip>{name}</div>
+                        <div className="text-gray-500 text-xs font-mono" data-zh-skip={isService ? undefined : true}>
                           {sku}
                         </div>
                       </div>
@@ -176,7 +179,7 @@ export default function ReviewStep({
                 colSpan={3}
                 className="py-3 px-4 text-right text-gray-400"
               >
-                Subtotal
+                {t("orders.wizard.review.subtotal")}
               </td>
               <td className="py-3 px-4 text-right text-white font-medium">
                 ${subtotal.toFixed(2)}
@@ -188,7 +191,7 @@ export default function ReviewStep({
                   colSpan={3}
                   className="py-3 px-4 text-right text-gray-400"
                 >
-                  Shipping
+                  {t("orders.wizard.review.shipping")}
                 </td>
                 <td className="py-3 px-4 text-right text-white font-medium">
                   ${shippingCost.toFixed(2)}
@@ -201,7 +204,10 @@ export default function ReviewStep({
                   colSpan={3}
                   className="py-3 px-4 text-right text-gray-400"
                 >
-                  {taxSettings.tax_name} ({(taxRate * 100).toFixed(2)}%)
+                  {t("orders.wizard.review.taxWithRate", {
+                    name: taxSettings.tax_name,
+                    rate: (taxRate * 100).toFixed(2),
+                  })}
                 </td>
                 <td className="py-3 px-4 text-right text-white font-medium">
                   ${taxAmount.toFixed(2)}
@@ -213,7 +219,7 @@ export default function ReviewStep({
                 colSpan={3}
                 className="py-3 px-4 text-right text-white font-medium"
               >
-                Grand Total
+                {t("orders.wizard.review.grandTotal")}
               </td>
               <td className="py-3 px-4 text-right text-green-400 font-bold text-lg">
                 ${grandTotal.toFixed(2)}
@@ -227,9 +233,9 @@ export default function ReviewStep({
       {orderData.customer_notes && (
         <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
           <h4 className="text-md font-medium text-white mb-2">
-            Order Notes
+            {t("orders.wizard.review.notes")}
           </h4>
-          <p className="text-gray-300 text-sm">
+          <p className="text-gray-300 text-sm" data-zh-skip>
             {orderData.customer_notes}
           </p>
         </div>

@@ -3,6 +3,7 @@ import { useApi } from "../../hooks/useApi";
 import { useCRUD } from "../../hooks/useCRUD";
 import { useToast } from "../../components/Toast";
 import { useI18n } from "../../hooks/useI18n";
+import { scrapReasonDescription, scrapReasonName } from "../../lib/scrapReasonI18n";
 
 export default function AdminScrapReasons() {
   const toast = useToast();
@@ -186,9 +187,9 @@ export default function AdminScrapReasons() {
                   <td className="px-4 py-3 text-white font-mono">
                     {reason.code}
                   </td>
-                  <td className="px-4 py-3 text-white">{reason.name}</td>
+                  <td className="px-4 py-3 text-white">{scrapReasonName(t, reason)}</td>
                   <td className="px-4 py-3 text-gray-400 text-sm max-w-xs truncate">
-                    {reason.description || "—"}
+                    {scrapReasonDescription(t, reason) || "—"}
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -387,7 +388,7 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-blue-500"
               }`}
-              placeholder="e.g., nozzle_clog"
+              placeholder={t("scrapReasons.modal.codePlaceholder")}
               disabled={!!reason || isSubmitting}
             />
             {errors.code && (
@@ -415,7 +416,7 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-blue-500"
               }`}
-              placeholder="e.g., Nozzle Clog"
+              placeholder={t("scrapReasons.modal.namePlaceholder")}
               disabled={isSubmitting}
             />
             {errors.name && (
@@ -436,7 +437,7 @@ function ScrapReasonModal({ reason, onSave, onClose }) {
               }
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 h-20 resize-none"
               disabled={isSubmitting}
-              placeholder="e.g., Nozzle clogged mid-print causing under-extrusion or failure"
+              placeholder={t("scrapReasons.modal.descriptionPlaceholder")}
             />
             <p className="text-gray-500 text-xs mt-1">
               {t("scrapReasons.modal.descriptionHint")}

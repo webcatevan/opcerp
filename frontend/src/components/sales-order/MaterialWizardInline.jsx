@@ -2,6 +2,8 @@
  * MaterialWizardInline - Inline form for adding filament/material to inventory and BOM.
  * Shown within the BOM builder section of the Item Creation Wizard.
  */
+import { useI18n } from "../../hooks/useI18n";
+
 export default function MaterialWizardInline({
   newMaterial,
   setNewMaterial,
@@ -12,24 +14,26 @@ export default function MaterialWizardInline({
   onCreateMaterial,
   onCancel,
 }) {
+  const { t } = useI18n();
+
   return (
-    <div className="bg-pink-900/20 border border-pink-500/30 rounded-lg p-4 mb-3 space-y-3">
+    <div className="bg-pink-900/20 border border-pink-500/30 rounded-lg p-4 mb-3 space-y-3" data-zh-skip>
       <div className="flex justify-between items-center">
         <span className="text-pink-400 font-medium text-sm">
-          Add Filament to Inventory
+          {t("orders.wizard.material.title")}
         </span>
         <button
           type="button"
           onClick={onCancel}
           className="text-gray-400 hover:text-white text-xs"
         >
-          Cancel
+          {t("orders.wizard.cancel")}
         </button>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-gray-400 mb-1">
-            Material Type *
+            {t("orders.wizard.material.typeRequired")}
           </label>
           <select
             value={newMaterial.material_type_code}
@@ -44,9 +48,9 @@ export default function MaterialWizardInline({
             }}
             className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-white text-sm"
           >
-            <option value="">Select material...</option>
+            <option value="">{t("orders.wizard.material.selectMaterial")}</option>
             {materialTypes.map((mt) => (
-              <option key={mt.code} value={mt.code}>
+              <option key={mt.code} value={mt.code} data-zh-skip>
                 {mt.name}
               </option>
             ))}
@@ -54,7 +58,7 @@ export default function MaterialWizardInline({
         </div>
         <div>
           <label className="block text-xs text-gray-400 mb-1">
-            Color *
+            {t("orders.wizard.material.colorRequired")}
           </label>
           <select
             value={newMaterial.color_code}
@@ -69,11 +73,11 @@ export default function MaterialWizardInline({
           >
             <option value="">
               {newMaterial.material_type_code
-                ? "Select color..."
-                : "Select material first"}
+                ? t("orders.wizard.material.selectColor")
+                : t("orders.wizard.material.selectMaterialFirst")}
             </option>
             {allColors.map((c) => (
-              <option key={c.code} value={c.code}>
+              <option key={c.code} value={c.code} data-zh-skip>
                 {c.name}
               </option>
             ))}
@@ -81,7 +85,7 @@ export default function MaterialWizardInline({
         </div>
         <div>
           <label className="block text-xs text-gray-400 mb-1">
-            Quantity (kg)
+            {t("orders.wizard.material.quantityKg")}
           </label>
           <input
             type="number"
@@ -99,7 +103,7 @@ export default function MaterialWizardInline({
         </div>
         <div>
           <label className="block text-xs text-gray-400 mb-1">
-            Cost per kg ($)
+            {t("orders.wizard.material.costPerKg")}
           </label>
           <input
             type="number"
@@ -112,7 +116,7 @@ export default function MaterialWizardInline({
                   parseFloat(e.target.value) || null,
               })
             }
-            placeholder="Auto from material"
+            placeholder={t("orders.wizard.material.costPlaceholder")}
             className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-white text-sm"
           />
         </div>
@@ -129,8 +133,8 @@ export default function MaterialWizardInline({
           className="px-3 py-1.5 bg-pink-600 text-white text-sm rounded hover:bg-pink-500 disabled:opacity-50"
         >
           {loading
-            ? "Creating..."
-            : "Add to Inventory & BOM"}
+            ? t("orders.wizard.material.creating")
+            : t("orders.wizard.material.addToBom")}
         </button>
       </div>
     </div>

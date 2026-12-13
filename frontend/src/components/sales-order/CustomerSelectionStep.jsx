@@ -2,6 +2,8 @@
  * CustomerSelectionStep - Step 1 of the Sales Order Wizard.
  * Customer selection dropdown, customer info display, shipping address form, and order notes.
  */
+import { useI18n } from "../../hooks/useI18n";
+
 export default function CustomerSelectionStep({
   customers,
   orderData,
@@ -9,10 +11,12 @@ export default function CustomerSelectionStep({
   selectedCustomer,
   onNavigateToNewCustomer,
 }) {
+  const { t } = useI18n();
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       <h3 className="text-lg font-semibold text-white">
-        Select Customer
+        {t("orders.wizard.customer.title")}
       </h3>
 
       <div className="flex gap-4">
@@ -36,9 +40,9 @@ export default function CustomerSelectionStep({
             }}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white"
           >
-            <option value="">-- Walk-in / No Customer --</option>
+            <option value="">{t("orders.wizard.customer.walkIn")}</option>
             {customers.map((c) => (
-              <option key={c.id} value={c.id}>
+              <option key={c.id} value={c.id} data-zh-skip>
                 {c.customer_number || `#${c.id}`} -{" "}
                 {c.full_name || c.name || c.email}{" "}
                 {c.company_name ? `(${c.company_name})` : ""}
@@ -50,25 +54,25 @@ export default function CustomerSelectionStep({
           onClick={() => onNavigateToNewCustomer()}
           className="px-4 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-lg hover:bg-gray-700 hover:text-white whitespace-nowrap"
         >
-          + New Customer
+          {t("orders.wizard.customer.new")}
         </button>
       </div>
 
       {selectedCustomer && (
         <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
-          <div className="text-white font-medium">
+          <div className="text-white font-medium" data-zh-skip>
             {selectedCustomer.name}
           </div>
           {selectedCustomer.company && (
-            <div className="text-gray-400 text-sm">
+            <div className="text-gray-400 text-sm" data-zh-skip>
               {selectedCustomer.company}
             </div>
           )}
-          <div className="text-gray-400 text-sm">
+          <div className="text-gray-400 text-sm" data-zh-skip>
             {selectedCustomer.email}
           </div>
           {selectedCustomer.phone && (
-            <div className="text-gray-400 text-sm">
+            <div className="text-gray-400 text-sm" data-zh-skip>
               {selectedCustomer.phone}
             </div>
           )}
@@ -77,11 +81,11 @@ export default function CustomerSelectionStep({
 
       <div className="space-y-4">
         <h4 className="text-md font-medium text-white">
-          Shipping Address
+          {t("orders.wizard.customer.shippingAddress")}
         </h4>
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Address
+            {t("orders.wizard.customer.address")}
           </label>
           <input
             type="text"
@@ -92,14 +96,14 @@ export default function CustomerSelectionStep({
                 shipping_address_line1: e.target.value,
               })
             }
-            placeholder="Street address"
+            placeholder={t("orders.wizard.customer.addressPlaceholder")}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
           />
         </div>
         <div className="grid grid-cols-3 gap-4">
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              City
+              {t("orders.wizard.customer.city")}
             </label>
             <input
               type="text"
@@ -115,7 +119,7 @@ export default function CustomerSelectionStep({
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              State
+              {t("orders.wizard.customer.state")}
             </label>
             <input
               type="text"
@@ -131,7 +135,7 @@ export default function CustomerSelectionStep({
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              ZIP
+              {t("orders.wizard.customer.zip")}
             </label>
             <input
               type="text"
@@ -148,7 +152,7 @@ export default function CustomerSelectionStep({
         </div>
         <div>
           <label className="block text-sm text-gray-400 mb-1">
-            Order Notes
+            {t("orders.wizard.customer.notes")}
           </label>
           <textarea
             value={orderData.customer_notes}
@@ -159,7 +163,7 @@ export default function CustomerSelectionStep({
               })
             }
             rows={2}
-            placeholder="Special instructions..."
+            placeholder={t("orders.wizard.customer.notesPlaceholder")}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
           />
         </div>

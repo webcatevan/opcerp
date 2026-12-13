@@ -8,10 +8,12 @@ import { API_URL } from "../../config/api";
 import Modal from "../Modal";
 import { useFeatureFlags } from "../../hooks/useFeatureFlags";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { useI18n } from "../../hooks/useI18n";
 import { PAYMENT_TERMS_LABELS } from "./constants";
 
 // B2B Portal Settings Tab Component
 function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
+  const { t } = useI18n();
   const [priceLevels, setPriceLevels] = useState([]);
   const [customerPriceLevel, setCustomerPriceLevel] = useState(null);
   const [catalogs, setCatalogs] = useState([]);
@@ -115,11 +117,11 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
       <div className="bg-gray-800/50 rounded-lg p-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-medium text-white">Portal Access</h3>
+            <h3 className="text-sm font-medium text-white">{t("customers.details.portalAccess")}</h3>
             <p className="text-xs text-gray-400 mt-1">
               {portalDetails?.has_portal_access
-                ? `Linked to organization: ${portalDetails.customer_organization_name}`
-                : "No portal organization linked"}
+                ? t("customers.details.linkedOrg", { name: portalDetails.customer_organization_name })
+                : t("customers.details.noPortalOrg")}
             </p>
           </div>
           <span
@@ -129,12 +131,12 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
                 : "bg-gray-500/20 text-gray-400"
             }`}
           >
-            {portalDetails?.has_portal_access ? "Active" : "Not Configured"}
+            {portalDetails?.has_portal_access ? t("customers.status.active") : t("customers.details.notConfigured")}
           </span>
         </div>
         {portalDetails?.portal_users_count > 0 && (
           <p className="text-xs text-gray-500 mt-2">
-            {portalDetails.portal_users_count} portal user(s) linked
+            {t("customers.details.portalUsers", { count: portalDetails.portal_users_count })}
           </p>
         )}
       </div>
@@ -147,12 +149,14 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
             <div>
-              <p className="text-sm font-medium text-yellow-400">Pending Access Request</p>
+              <p className="text-sm font-medium text-yellow-400">{t("customers.details.pendingRequest")}</p>
               <p className="text-xs text-yellow-400/80 mt-1">
                 {portalDetails.pending_access_request.business_name} - {portalDetails.pending_access_request.contact_email}
               </p>
               <p className="text-xs text-gray-500 mt-1">
-                Submitted {new Date(portalDetails.pending_access_request.created_at).toLocaleDateString()}
+                {t("customers.details.submitted", {
+                  date: new Date(portalDetails.pending_access_request.created_at).toLocaleDateString(),
+                })}
               </p>
             </div>
           </div>
@@ -161,13 +165,13 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
 
       {/* Price Level Assignment */}
       <div className="bg-gray-800/50 rounded-lg p-4">
-        <h3 className="text-sm font-medium text-white mb-3">Price Level</h3>
+        <h3 className="text-sm font-medium text-white mb-3">{t("customers.details.priceLevel")}</h3>
         {customerPriceLevel ? (
           <div className="flex items-center justify-between">
             <div>
               <span className="text-white text-sm font-medium">{customerPriceLevel.name}</span>
               <span className="text-green-400 text-sm ml-2">
-                ({customerPriceLevel.discount_percent}% off)
+                {t("customers.details.percentOff", { percent: customerPriceLevel.discount_percent })}
               </span>
               <span className="text-gray-500 text-xs ml-2 font-mono">{customerPriceLevel.code}</span>
             </div>
@@ -176,12 +180,12 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
               disabled={assigning}
               className="text-xs text-gray-400 hover:text-red-400 transition-colors disabled:opacity-50"
             >
-              Remove
+              {t("customers.details.remove")}
             </button>
           </div>
         ) : (
           <div>
-            <p className="text-gray-500 text-xs mb-2">No price level assigned (base pricing)</p>
+            <p className="text-gray-500 text-xs mb-2">{t("customers.details.noPriceLevel")}</p>
             {priceLevels.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {priceLevels.filter((l) => l.active).map((level) => (
@@ -197,9 +201,9 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
               </div>
             ) : (
               <p className="text-gray-600 text-xs">
-                No price levels created yet.{" "}
+                {t("customers.details.noPriceLevelsYet")}{" "}
                 <a href="/admin/price-levels" className="text-blue-400 hover:text-blue-300">
-                  Create one
+                  {t("customers.details.createOne")}
                 </a>
               </p>
             )}
@@ -210,9 +214,9 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
       {/* Catalog Access */}
       <div className="bg-gray-800/50 rounded-lg p-4">
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-sm font-medium text-white">Catalog Access</h3>
+          <h3 className="text-sm font-medium text-white">{t("customers.details.catalogAccess")}</h3>
           <a href="/admin/catalogs" className="text-xs text-blue-400 hover:text-blue-300">
-            Manage Catalogs
+            {t("customers.details.manageCatalogs")}
           </a>
         </div>
         {catalogs.length > 0 ? (
@@ -223,15 +227,15 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
                 className="px-2 py-1 bg-gray-700 rounded text-xs text-gray-300"
               >
                 {cat.name}
-                {cat.is_public && <span className="text-green-400 ml-1">(public)</span>}
+                {cat.is_public && <span className="text-green-400 ml-1">{t("customers.details.public")}</span>}
               </span>
             ))}
           </div>
         ) : (
           <p className="text-gray-500 text-xs">
-            Only public catalogs visible. Assign this customer to private catalogs from the{" "}
+            {t("customers.details.onlyPublicCatalogs")}{" "}
             <a href="/admin/catalogs" className="text-blue-400 hover:text-blue-300">
-              Catalogs page
+              {t("customers.details.catalogsPage")}
             </a>.
           </p>
         )}
@@ -241,6 +245,7 @@ function PortalSettingsTab({ customerId, portalDetails, loading, onRefresh }) {
 }
 
 export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
+  const { t } = useI18n();
   const { isPro } = useFeatureFlags();
   const formatCurrency = useFormatCurrency();
   const [activeTab, setActiveTab] = useState("overview");
@@ -298,14 +303,20 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
     }
   };
 
+  const paymentTermsLabel = (() => {
+    const key = PAYMENT_TERMS_LABELS[customer.payment_terms];
+    if (key) return t(key);
+    return customer.payment_terms?.toUpperCase() || t("customers.modal.terms.cod");
+  })();
+
   const tabs = [
-    { id: "overview", label: "Overview" },
-    { id: "orders", label: "Orders" },
+    { id: "overview", labelKey: "customers.details.tab.overview" },
+    { id: "orders", labelKey: "customers.details.tab.orders" },
   ];
 
   // Add B2B Portal tab for PRO tier
   if (isPro) {
-    tabs.push({ id: "portal", label: "B2B Portal" });
+    tabs.push({ id: "portal", labelKey: "customers.details.tab.portal" });
   }
 
   return (
@@ -315,6 +326,7 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
       title={customer.full_name || customer.email}
       className="w-full max-w-3xl max-h-[90vh] overflow-auto"
     >
+      <div data-zh-skip>
       {/* Header */}
       <div className="p-6 border-b border-gray-800 flex justify-between items-center">
           <div>
@@ -331,7 +343,7 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
             onClick={onEdit}
             className="px-4 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-lg hover:bg-gray-700 hover:text-white"
           >
-            Edit
+            {t("customers.action.edit")}
           </button>
         </div>
 
@@ -348,7 +360,7 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
                     : "border-transparent text-gray-400 hover:text-white"
                 }`}
               >
-                {tab.label}
+                {t(tab.labelKey)}
               </button>
             ))}
           </div>
@@ -361,35 +373,35 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
               {/* Stats */}
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 <div className="bg-gray-800/50 rounded-lg p-4">
-                  <p className="text-gray-400 text-sm">Total Orders</p>
+                  <p className="text-gray-400 text-sm">{t("customers.details.totalOrders")}</p>
                   <p className="text-2xl font-bold text-white">
                     {customer.order_count || 0}
                   </p>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4">
-                  <p className="text-gray-400 text-sm">Booked Orders</p>
+                  <p className="text-gray-400 text-sm">{t("customers.stats.booked")}</p>
                   <p className="text-2xl font-bold text-emerald-400">
                     {formatCurrency(customer.total_spent || 0)}
                   </p>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4">
-                  <p className="text-gray-400 text-sm">Paid Cash</p>
+                  <p className="text-gray-400 text-sm">{t("customers.stats.paid")}</p>
                   <p className="text-2xl font-bold text-blue-300">
                     {formatCurrency(customer.total_paid || 0)}
                   </p>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4">
-                  <p className="text-gray-400 text-sm">Outstanding</p>
+                  <p className="text-gray-400 text-sm">{t("customers.stats.outstanding")}</p>
                   <p className="text-2xl font-bold text-amber-300">
                     {formatCurrency(customer.outstanding_balance || 0)}
                   </p>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4">
-                  <p className="text-gray-400 text-sm">Last Order</p>
+                  <p className="text-gray-400 text-sm">{t("customers.details.lastOrder")}</p>
                   <p className="text-lg font-medium text-white">
                     {customer.last_order_date
                       ? new Date(customer.last_order_date).toLocaleDateString()
-                      : "Never"}
+                      : t("customers.details.never")}
                   </p>
                 </div>
               </div>
@@ -397,25 +409,25 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
               {/* Contact Info */}
               <div>
                 <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-                  Contact Information
+                  {t("customers.details.contactInfo")}
                 </h3>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
-                    <span className="text-gray-500">Email:</span>{" "}
+                    <span className="text-gray-500">{t("customers.details.email")}</span>{" "}
                     <span className="text-white">{customer.email}</span>
                   </div>
                   <div>
-                    <span className="text-gray-500">Phone:</span>{" "}
+                    <span className="text-gray-500">{t("customers.details.phone")}</span>{" "}
                     <span className="text-white">{customer.phone || "-"}</span>
                   </div>
                   <div>
-                    <span className="text-gray-500">Company:</span>{" "}
+                    <span className="text-gray-500">{t("customers.details.company")}</span>{" "}
                     <span className="text-white">
                       {customer.company_name || "-"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-gray-500">Status:</span>{" "}
+                    <span className="text-gray-500">{t("customers.details.status")}</span>{" "}
                     <span
                       className={`px-2 py-0.5 rounded-full text-xs ${
                         customer.status === "active"
@@ -425,7 +437,9 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
                           : "bg-gray-500/20 text-gray-400"
                       }`}
                     >
-                      {customer.status}
+                      {customer.status === "active" || customer.status === "inactive" || customer.status === "suspended"
+                        ? t(`customers.status.${customer.status}`)
+                        : customer.status}
                     </span>
                   </div>
                 </div>
@@ -434,27 +448,27 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
               {/* Payment Terms */}
               <div>
                 <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-                  Payment Terms
+                  {t("customers.details.paymentTerms")}
                 </h3>
                 <div className="grid grid-cols-3 gap-4 text-sm">
                   <div>
-                    <span className="text-gray-500">Terms:</span>{" "}
+                    <span className="text-gray-500">{t("customers.details.terms")}</span>{" "}
                     <span className="text-white">
-                      {PAYMENT_TERMS_LABELS[customer.payment_terms] || customer.payment_terms?.toUpperCase() || "COD"}
+                      {paymentTermsLabel}
                     </span>
                   </div>
                   <div>
-                    <span className="text-gray-500">Credit Limit:</span>{" "}
+                    <span className="text-gray-500">{t("customers.details.creditLimit")}</span>{" "}
                     <span className="text-white">
                       {customer.credit_limit != null
                         ? formatCurrency(customer.credit_limit)
-                        : "No limit"}
+                        : t("customers.details.noLimit")}
                     </span>
                   </div>
                   <div>
-                    <span className="text-gray-500">Approved for Terms:</span>{" "}
+                    <span className="text-gray-500">{t("customers.details.approvedForTerms")}</span>{" "}
                     <span className={customer.approved_for_terms ? "text-green-400" : "text-gray-400"}>
-                      {customer.approved_for_terms ? "Yes" : "No"}
+                      {customer.approved_for_terms ? t("customers.details.yes") : t("customers.details.no")}
                     </span>
                     {customer.approved_for_terms && customer.approved_for_terms_at && (
                       <span className="text-gray-500 text-xs ml-1">
@@ -469,7 +483,7 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
               <div className="grid grid-cols-2 gap-6">
                 <div>
                   <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-                    Billing Address
+                    {t("customers.details.billingAddress")}
                   </h3>
                   <div className="text-sm text-gray-300">
                     {customer.billing_address_line1 ? (
@@ -485,13 +499,13 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
                         <p>{customer.billing_country}</p>
                       </>
                     ) : (
-                      <p className="text-gray-500">No billing address</p>
+                      <p className="text-gray-500">{t("customers.details.noBilling")}</p>
                     )}
                   </div>
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-                    Shipping Address
+                    {t("customers.details.shippingAddress")}
                   </h3>
                   <div className="text-sm text-gray-300">
                     {customer.shipping_address_line1 ? (
@@ -507,7 +521,7 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
                         <p>{customer.shipping_country}</p>
                       </>
                     ) : (
-                      <p className="text-gray-500">No shipping address</p>
+                      <p className="text-gray-500">{t("customers.details.noShipping")}</p>
                     )}
                   </div>
                 </div>
@@ -519,7 +533,7 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
           {activeTab === "orders" && (
             <div>
               <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-                Order History
+                {t("customers.details.orderHistory")}
               </h3>
               {loadingOrders ? (
                 <div className="flex items-center justify-center h-20">
@@ -530,12 +544,12 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
                   <table className="w-full text-sm">
                     <thead className="bg-gray-800">
                       <tr>
-                        <th className="text-left py-2 px-3 text-gray-400">Order #</th>
-                        <th className="text-left py-2 px-3 text-gray-400">Date</th>
-                        <th className="text-left py-2 px-3 text-gray-400">Status</th>
-                        <th className="text-right py-2 px-3 text-gray-400">Total</th>
-                        <th className="text-right py-2 px-3 text-gray-400">Paid</th>
-                        <th className="text-right py-2 px-3 text-gray-400">Balance</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.details.col.order")}</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.details.col.date")}</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.details.col.status")}</th>
+                        <th className="text-right py-2 px-3 text-gray-400">{t("customers.details.col.total")}</th>
+                        <th className="text-right py-2 px-3 text-gray-400">{t("customers.details.col.paid")}</th>
+                        <th className="text-right py-2 px-3 text-gray-400">{t("customers.details.col.balance")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -567,7 +581,7 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
                   </table>
                 </div>
               ) : (
-                <p className="text-gray-500 text-sm">No orders yet</p>
+                <p className="text-gray-500 text-sm">{t("customers.details.noOrders")}</p>
               )}
             </div>
           )}
@@ -588,9 +602,10 @@ export default function CustomerDetailsModal({ customer, onClose, onEdit }) {
             onClick={onClose}
             className="px-4 py-2 text-gray-400 hover:text-white"
           >
-            Close
+            {t("customers.details.close")}
           </button>
         </div>
+      </div>
     </Modal>
   );
 }

@@ -1,11 +1,11 @@
 // Quote status options and styling (static for Tailwind purge safety)
 export const STATUS_OPTIONS = [
-  { value: "pending", label: "Pending", color: "yellow" },
-  { value: "approved", label: "Approved", color: "blue" },
-  { value: "accepted", label: "Accepted", color: "cyan" },
-  { value: "rejected", label: "Rejected", color: "red" },
-  { value: "converted", label: "Converted", color: "green" },
-  { value: "cancelled", label: "Cancelled", color: "gray" },
+  { value: "pending", label: "Pending", labelKey: "quotes.status.pending", color: "yellow" },
+  { value: "approved", label: "Approved", labelKey: "quotes.status.approved", color: "blue" },
+  { value: "accepted", label: "Accepted", labelKey: "quotes.status.accepted", color: "cyan" },
+  { value: "rejected", label: "Rejected", labelKey: "quotes.status.rejected", color: "red" },
+  { value: "converted", label: "Converted", labelKey: "quotes.status.converted", color: "green" },
+  { value: "cancelled", label: "Cancelled", labelKey: "quotes.status.cancelled", color: "gray" },
 ];
 
 const STATUS_CLASS = {

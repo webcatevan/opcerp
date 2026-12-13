@@ -9,6 +9,8 @@ import DiscountSummaryRows from "../discounts/DiscountSummaryRows";
 import LineDescription from "../discounts/LineDescription";
 import { savedLineGross, savedSummaryRows } from "../../lib/discounts";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
+import { STATUS_OPTIONS } from "./constants";
 
 const QUOTE_FILE_EXTENSIONS = [".3mf", ".stl", ".obj", ".step", ".stp"];
 const QUOTE_FILE_ACCEPT = QUOTE_FILE_EXTENSIONS.join(",");
@@ -29,6 +31,7 @@ export default function QuoteDetailModal({
   onRefresh,
 }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [quoteFiles, setQuoteFiles] = useState([]);
@@ -127,13 +130,13 @@ export default function QuoteDetailModal({
 
     // Validate file type
     if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
+      toast.error(t("quotes.detail.toast.selectImage"));
       return;
     }
 
     // Validate file size (5MB)
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image must be less than 5MB");
+      toast.error(t("quotes.detail.toast.imageTooLarge"));
       return;
     }
 
@@ -150,10 +153,10 @@ export default function QuoteDetailModal({
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to upload image");
+        throw new Error(err.detail || t("quotes.detail.toast.imageUploadFailed"));
       }
 
-      toast.success("Image uploaded successfully");
+      toast.success(t("quotes.detail.toast.imageUploaded"));
       // Refresh image by fetching with auth
       const imgRes = await fetch(`${API_URL}/api/v1/quotes/${quote.id}/image`, {
         credentials: "include",
@@ -176,7 +179,7 @@ export default function QuoteDetailModal({
   };
 
   const handleImageDelete = async () => {
-    if (!confirm("Delete this product image?")) return;
+    if (!confirm(t("quotes.detail.confirm.deleteImage"))) return;
 
     try {
       const res = await fetch(`${API_URL}/api/v1/quotes/${quote.id}/image`, {
@@ -186,10 +189,10 @@ export default function QuoteDetailModal({
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to delete image");
+        throw new Error(err.detail || t("quotes.detail.toast.imageDeleteFailed"));
       }
 
-      toast.success("Image deleted");
+      toast.success(t("quotes.detail.toast.imageDeleted"));
       if (imageUrlRef.current) {
         URL.revokeObjectURL(imageUrlRef.current);
         imageUrlRef.current = null;
@@ -210,12 +213,12 @@ export default function QuoteDetailModal({
       ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase()
       : "";
     if (!QUOTE_FILE_EXTENSIONS.includes(extension)) {
-      toast.error("Unsupported file type");
+      toast.error(t("quotes.detail.toast.unsupportedFile"));
       return;
     }
 
     if (file.size > QUOTE_FILE_MAX_SIZE_BYTES) {
-      toast.error("File must be less than 50MB");
+      toast.error(t("quotes.detail.toast.fileTooLarge"));
       return;
     }
 
@@ -231,10 +234,10 @@ export default function QuoteDetailModal({
       });
 
       if (!res.ok) {
-        throw new Error(await parseErrorResponse(res, "Failed to upload quote file"));
+        throw new Error(await parseErrorResponse(res, t("quotes.detail.toast.fileUploadFailed")));
       }
 
-      toast.success("Quote file uploaded");
+      toast.success(t("quotes.detail.toast.fileUploaded"));
       await loadQuoteFiles();
       if (onRefresh) onRefresh();
     } catch (err) {
@@ -251,7 +254,7 @@ export default function QuoteDetailModal({
         { credentials: "include" },
       );
       if (!res.ok) {
-        throw new Error(await parseErrorResponse(res, "Failed to download quote file"));
+        throw new Error(await parseErrorResponse(res, t("quotes.detail.toast.fileDownloadFailed")));
       }
 
       const blob = await res.blob();
@@ -269,7 +272,7 @@ export default function QuoteDetailModal({
   };
 
   const handleFileDelete = async (quoteFile) => {
-    if (!confirm(`Delete ${quoteFile.original_filename}?`)) return;
+    if (!confirm(t("quotes.detail.confirm.deleteFile", { name: quoteFile.original_filename }))) return;
 
     try {
       const res = await fetch(`${API_URL}/api/v1/quotes/${quote.id}/files/${quoteFile.id}`, {
@@ -278,10 +281,10 @@ export default function QuoteDetailModal({
       });
 
       if (!res.ok) {
-        throw new Error(await parseErrorResponse(res, "Failed to delete quote file"));
+        throw new Error(await parseErrorResponse(res, t("quotes.detail.toast.fileDeleteFailed")));
       }
 
-      toast.success("Quote file deleted");
+      toast.success(t("quotes.detail.toast.fileDeleted"));
       await loadQuoteFiles();
       if (onRefresh) onRefresh();
     } catch (err) {
@@ -290,14 +293,19 @@ export default function QuoteDetailModal({
   };
 
   const formatFileSize = (bytes) => {
-    if (!bytes) return "0 B";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (!bytes) return t("quotes.detail.fileSize.bytes", { size: 0 });
+    if (bytes < 1024) return t("quotes.detail.fileSize.bytes", { size: bytes });
+    if (bytes < 1024 * 1024) {
+      return t("quotes.detail.fileSize.kb", { size: (bytes / 1024).toFixed(1) });
+    }
+    return t("quotes.detail.fileSize.mb", { size: (bytes / (1024 * 1024)).toFixed(1) });
   };
 
+  const statusMeta = STATUS_OPTIONS.find((s) => s.value === q.status);
+  const statusText = statusMeta?.labelKey ? t(statusMeta.labelKey) : q.status;
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto" data-zh-skip>
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20">
         <div className="fixed inset-0 bg-black/70" onClick={onClose} />
         <div className="relative bg-gray-900 border border-gray-700 rounded-xl shadow-xl max-w-2xl w-full mx-auto p-6">
@@ -305,15 +313,17 @@ export default function QuoteDetailModal({
             <div>
               <h3 className="text-lg font-semibold text-white">{q.quote_number}</h3>
               <p className="text-gray-400 text-sm">
-                Created {new Date(q.created_at).toLocaleDateString()}
+                {t("quotes.detail.created", { date: new Date(q.created_at).toLocaleDateString() })}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <span className={`px-3 py-1 rounded-full text-sm ${getStatusStyle(q.status)}`}>
-                {q.status}
+                {statusText}
               </span>
               {isExpired && q.status !== "converted" && (
-                <span className="px-3 py-1 rounded-full text-sm bg-red-500/20 text-red-400">Expired</span>
+                <span className="px-3 py-1 rounded-full text-sm bg-red-500/20 text-red-400">
+                  {t("quotes.expired")}
+                </span>
               )}
               <button onClick={onClose} className="text-gray-400 hover:text-white ml-2">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -327,7 +337,9 @@ export default function QuoteDetailModal({
           <div className="space-y-4">
             <div className="bg-gray-800 rounded-lg p-4">
               <h4 className="text-sm font-medium text-gray-300 mb-3">
-                {q.lines?.length > 0 ? `Items (${q.lines.length})` : "Product Details"}
+                {q.lines?.length > 0
+                  ? t("quotes.detail.itemsCount", { count: q.lines.length })
+                  : t("quotes.detail.productDetails")}
               </h4>
 
               {/* Multi-line items */}
@@ -356,16 +368,16 @@ export default function QuoteDetailModal({
                 /* Legacy single-item display */
                 <div className="grid grid-cols-2 gap-4 text-sm mb-4">
                   <div>
-                    <span className="text-gray-400">Product:</span>
+                    <span className="text-gray-400">{t("quotes.detail.product")}:</span>
                     <span className="text-white ml-2">{q.product_name || "—"}</span>
                   </div>
                   <div>
-                    <span className="text-gray-400">Quantity:</span>
+                    <span className="text-gray-400">{t("quotes.detail.quantity")}:</span>
                     <span className="text-white ml-2">{q.quantity}</span>
                   </div>
                   {q.material_type && (
                     <div>
-                      <span className="text-gray-400">Material:</span>
+                      <span className="text-gray-400">{t("quotes.detail.material")}:</span>
                       <span className="text-white ml-2">
                         {q.material_type}
                         {q.color ? ` / ${q.color}` : ""}
@@ -373,7 +385,7 @@ export default function QuoteDetailModal({
                     </div>
                   )}
                   <div>
-                    <span className="text-gray-400">Unit Price:</span>
+                    <span className="text-gray-400">{t("quotes.detail.unitPrice")}:</span>
                     <span className="text-white ml-2">${parseFloat(q.unit_price || 0).toFixed(2)}</span>
                   </div>
                 </div>
@@ -383,7 +395,7 @@ export default function QuoteDetailModal({
               <div className="border-t border-gray-700 pt-3 space-y-2">
                 <DiscountSummaryRows rows={savedSummaryRows(q.lines, q)} labelSuffix=":" />
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">Subtotal:</span>
+                  <span className="text-gray-400">{t("quotes.detail.subtotal")}:</span>
                   <span className="text-white">
                     ${parseFloat(q.subtotal || (q.unit_price * q.quantity) || 0).toFixed(2)}
                   </span>
@@ -391,15 +403,21 @@ export default function QuoteDetailModal({
                 {q.discount_percent && parseFloat(q.discount_percent) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-green-400">
-                      Customer Discount ({parseFloat(q.discount_percent)}%):
+                      {t("quotes.detail.customerDiscount", {
+                        percent: parseFloat(q.discount_percent),
+                      })}
+                      :
                     </span>
-                    <span className="text-green-400">Applied per line</span>
+                    <span className="text-green-400">{t("quotes.detail.appliedPerLine")}</span>
                   </div>
                 )}
                 {q.tax_rate && q.tax_amount && (
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-400">
-                      Tax ({(parseFloat(q.tax_rate) * 100).toFixed(2)}%):
+                      {t("quotes.detail.tax", {
+                        percent: (parseFloat(q.tax_rate) * 100).toFixed(2),
+                      })}
+                      :
                     </span>
                     <span className="text-white">${parseFloat(q.tax_amount).toFixed(2)}</span>
                   </div>
@@ -408,12 +426,12 @@ export default function QuoteDetailModal({
                     so an approver sees a Quoter quote that has none ($0.00). */}
                 {(parseFloat(q.shipping_cost || 0) > 0 || Boolean(q.shipping_address_line1)) && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-400">Shipping:</span>
+                    <span className="text-gray-400">{t("quotes.detail.shipping")}:</span>
                     <span className="text-white">${parseFloat(q.shipping_cost || 0).toFixed(2)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm font-medium pt-2 border-t border-gray-700">
-                  <span className="text-white">Total:</span>
+                  <span className="text-white">{t("quotes.detail.total")}:</span>
                   <span className="text-green-400 text-lg font-bold">
                     ${parseFloat(q.total_price || 0).toFixed(2)}
                   </span>
@@ -423,30 +441,34 @@ export default function QuoteDetailModal({
 
             {/* Customer */}
             <div className="bg-gray-800 rounded-lg p-4">
-              <h4 className="text-sm font-medium text-gray-300 mb-3">Customer</h4>
+              <h4 className="text-sm font-medium text-gray-300 mb-3">{t("quotes.col.customer")}</h4>
               <div className="text-sm">
-                <p className="text-white">{q.customer_name || "No name"}</p>
-                <p className="text-gray-400">{q.customer_email || "No email"}</p>
+                <p className="text-white">{q.customer_name || t("quotes.detail.noName")}</p>
+                <p className="text-gray-400">{q.customer_email || t("quotes.detail.noEmail")}</p>
                 {q.customer_id && (
-                  <p className="text-blue-400 text-xs mt-1">Linked to Customer #{q.customer_id}</p>
+                  <p className="text-blue-400 text-xs mt-1">
+                    {t("quotes.detail.linkedCustomer", { id: q.customer_id })}
+                  </p>
                 )}
               </div>
             </div>
 
             {/* Product Image */}
             <div className="bg-gray-800 rounded-lg p-4">
-              <h4 className="text-sm font-medium text-gray-300 mb-3">Product Image</h4>
+              <h4 className="text-sm font-medium text-gray-300 mb-3">
+                {t("quotes.detail.productImage")}
+              </h4>
               {imageUrl ? (
                 <div className="space-y-3">
                   <img
                     src={imageUrl}
-                    alt="Product"
+                    alt={t("quotes.col.product")}
                     className="max-h-48 rounded-lg object-contain bg-gray-900"
                     onError={() => setImageUrl(null)}
                   />
                   <div className="flex gap-2">
                     <label className="px-3 py-1.5 text-sm bg-gray-700 text-white rounded cursor-pointer hover:bg-gray-600">
-                      Replace
+                      {t("quotes.detail.replace")}
                       <input
                         type="file"
                         accept="image/*"
@@ -459,7 +481,7 @@ export default function QuoteDetailModal({
                       onClick={handleImageDelete}
                       className="px-3 py-1.5 text-sm bg-red-600/20 text-red-400 rounded hover:bg-red-600/30"
                     >
-                      Delete
+                      {t("quotes.detail.delete")}
                     </button>
                   </div>
                 </div>
@@ -468,13 +490,13 @@ export default function QuoteDetailModal({
                   <label className="cursor-pointer">
                     <div className="text-gray-400 mb-2">
                       {uploadingImage ? (
-                        "Uploading..."
+                        t("quotes.detail.uploading")
                       ) : (
                         <>
                           <svg className="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                           </svg>
-                          Click to upload product image
+                          {t("quotes.detail.uploadImageHint")}
                         </>
                       )}
                     </div>
@@ -485,7 +507,7 @@ export default function QuoteDetailModal({
                       className="hidden"
                       disabled={uploadingImage}
                     />
-                    <span className="text-xs text-gray-500">PNG, JPG, WebP up to 5MB</span>
+                    <span className="text-xs text-gray-500">{t("quotes.detail.imageFormats")}</span>
                   </label>
                 </div>
               )}
@@ -494,9 +516,9 @@ export default function QuoteDetailModal({
             {/* Quote Files */}
             <div className="bg-gray-800 rounded-lg p-4">
               <div className="flex items-center justify-between gap-3 mb-3">
-                <h4 className="text-sm font-medium text-gray-300">Quote Files</h4>
+                <h4 className="text-sm font-medium text-gray-300">{t("quotes.detail.quoteFiles")}</h4>
                 <label className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded cursor-pointer hover:bg-blue-700 disabled:opacity-50">
-                  {uploadingFile ? "Uploading..." : "Upload"}
+                  {uploadingFile ? t("quotes.detail.uploading") : t("quotes.detail.upload")}
                   <input
                     type="file"
                     accept={QUOTE_FILE_ACCEPT}
@@ -525,14 +547,14 @@ export default function QuoteDetailModal({
                           onClick={() => handleFileDownload(quoteFile)}
                           className="px-2.5 py-1.5 text-xs bg-gray-700 text-white rounded hover:bg-gray-600"
                         >
-                          Download
+                          {t("quotes.detail.download")}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleFileDelete(quoteFile)}
                           className="px-2.5 py-1.5 text-xs bg-red-600/20 text-red-400 rounded hover:bg-red-600/30"
                         >
-                          Delete
+                          {t("quotes.detail.delete")}
                         </button>
                       </div>
                     </div>
@@ -542,8 +564,8 @@ export default function QuoteDetailModal({
                 <label className="block cursor-pointer border-2 border-dashed border-gray-700 rounded-lg p-4 text-center hover:border-gray-600">
                   <p className="text-sm text-gray-400">
                     {uploadingFile
-                      ? "Uploading..."
-                      : "Click to attach model files or customer-provided documents for this quote."}
+                      ? t("quotes.detail.uploading")
+                      : t("quotes.detail.attachFilesHint")}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">3MF, STL, OBJ, STEP, STP</p>
                   <input
@@ -559,26 +581,31 @@ export default function QuoteDetailModal({
 
             {/* Validity */}
             <div className="bg-gray-800 rounded-lg p-4">
-              <h4 className="text-sm font-medium text-gray-300 mb-2">Validity</h4>
+              <h4 className="text-sm font-medium text-gray-300 mb-2">{t("quotes.detail.validity")}</h4>
               <p className={`text-sm ${isExpired ? "text-red-400" : "text-white"}`}>
-                {isExpired ? "Expired on " : "Valid until "}
-                {new Date(q.expires_at).toLocaleDateString()}
+                {isExpired
+                  ? t("quotes.detail.expiredOn", {
+                      date: new Date(q.expires_at).toLocaleDateString(),
+                    })
+                  : t("quotes.detail.validUntil", {
+                      date: new Date(q.expires_at).toLocaleDateString(),
+                    })}
               </p>
             </div>
 
             {/* Notes */}
             {(q.customer_notes || q.admin_notes) && (
               <div className="bg-gray-800 rounded-lg p-4">
-                <h4 className="text-sm font-medium text-gray-300 mb-2">Notes</h4>
+                <h4 className="text-sm font-medium text-gray-300 mb-2">{t("quotes.detail.notes")}</h4>
                 {q.customer_notes && (
                   <p className="text-sm text-white mb-2">
-                    <span className="text-gray-400">On quote PDF: </span>
+                    <span className="text-gray-400">{t("quotes.detail.notesOnPdf")} </span>
                     {q.customer_notes}
                   </p>
                 )}
                 {q.admin_notes && (
                   <p className="text-sm text-white">
-                    <span className="text-gray-400">Internal (not printed): </span>
+                    <span className="text-gray-400">{t("quotes.detail.notesInternal")} </span>
                     {q.admin_notes}
                   </p>
                 )}
@@ -589,8 +616,12 @@ export default function QuoteDetailModal({
             {q.sales_order_id && (
               <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
                 <p className="text-green-400 text-sm">
-                  Converted to Order #{q.sales_order_id}
-                  {q.converted_at && ` on ${new Date(q.converted_at).toLocaleDateString()}`}
+                  {q.converted_at
+                    ? t("quotes.detail.convertedOn", {
+                        id: q.sales_order_id,
+                        date: new Date(q.converted_at).toLocaleDateString(),
+                      })
+                    : t("quotes.detail.convertedTo", { id: q.sales_order_id })}
                 </p>
               </div>
             )}
@@ -606,18 +637,18 @@ export default function QuoteDetailModal({
                     onClick={() => onUpdateStatus(quote.id, "approved")}
                     className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                   >
-                    Approve
+                    {t("quotes.action.approve")}
                   </button>
                   <button
                     onClick={() => {
-                      const reason = prompt("Rejection reason:");
+                      const reason = prompt(t("quotes.detail.rejectReason"));
                       if (reason !== null) {
                         onUpdateStatus(quote.id, "rejected", reason);
                       }
                     }}
                     className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
                   >
-                    Reject
+                    {t("quotes.detail.reject")}
                   </button>
                 </>
               )}
@@ -627,7 +658,7 @@ export default function QuoteDetailModal({
                   onClick={() => onUpdateStatus(quote.id, "accepted")}
                   className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700"
                 >
-                  Mark as Accepted
+                  {t("quotes.detail.markAccepted")}
                 </button>
               )}
 
@@ -639,7 +670,7 @@ export default function QuoteDetailModal({
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                   </svg>
-                  Convert to Order
+                  {t("quotes.action.convert")}
                 </button>
               )}
             </div>
@@ -653,7 +684,7 @@ export default function QuoteDetailModal({
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                 </svg>
-                Print
+                {t("quotes.detail.print")}
               </button>
               <button
                 onClick={() => onDownloadPDF(q)}
@@ -662,7 +693,7 @@ export default function QuoteDetailModal({
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                Download PDF
+                {t("quotes.action.downloadPdf")}
               </button>
               <button
                 onClick={() => onCopyLink(q)}
@@ -671,7 +702,7 @@ export default function QuoteDetailModal({
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
-                Copy Link
+                {t("quotes.detail.copyLink")}
               </button>
               <button
                 onClick={() => onDuplicate(q)}
@@ -680,7 +711,7 @@ export default function QuoteDetailModal({
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
                 </svg>
-                Duplicate
+                {t("quotes.detail.duplicate")}
               </button>
 
               {canModify && (
@@ -692,7 +723,7 @@ export default function QuoteDetailModal({
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
-                    Edit
+                    {t("quotes.detail.edit")}
                   </button>
                   <button
                     onClick={() => onDelete(q.id)}
@@ -701,7 +732,7 @@ export default function QuoteDetailModal({
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
-                    Delete
+                    {t("quotes.detail.delete")}
                   </button>
                 </>
               )}

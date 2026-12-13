@@ -238,6 +238,7 @@ export default function BuyListTab() {
                   <th className="px-4 py-3 font-medium">{t("purchasing.buyList.col.vendor")}</th>
                   <th className="px-4 py-3 font-medium text-right">{t("purchasing.buyList.col.value")}</th>
                   <th className="px-4 py-3 font-medium">{t("purchasing.buyList.col.needBy")}</th>
+                  <th className="px-4 py-3 font-medium">{t("purchasing.buyList.col.orderBy")}</th>
                   <th className="px-4 py-3 font-medium" />
                 </tr>
               </thead>
@@ -372,6 +373,18 @@ export default function BuyListTab() {
                         {/* Need by */}
                         <td className="px-4 py-3 text-gray-400">
                           {formatDate(item.earliest_need)}
+                        </td>
+
+                        {/* Suggested order-by (need − lead time) */}
+                        <td className="px-4 py-3 text-gray-400">
+                          {formatDate(item.suggested_order_by)}
+                          {item.lead_time_days > 0 && (
+                            <div className="text-xs text-gray-600">
+                              {t("purchasing.buyList.leadDays", {
+                                days: item.lead_time_days,
+                              })}
+                            </div>
+                          )}
                         </td>
 
                         {/* Create PO button */}

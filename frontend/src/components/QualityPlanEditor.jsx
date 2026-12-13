@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import Modal from "./Modal";
 import { useApi } from "../hooks/useApi";
+import { useI18n } from "../hooks/useI18n";
 import { useToast } from "./Toast";
 import { slugifyCode } from "./qualityPlanEditor.utils";
 
@@ -51,6 +52,7 @@ const labelCls = "block text-xs font-medium text-[var(--text-muted)] mb-1";
 export default function QualityPlanEditor({ plan, onClose, onSaved }) {
   const api = useApi();
   const toast = useToast();
+  const { t } = useI18n();
   const isEdit = Boolean(plan?.id);
 
   const [isTemplate, setIsTemplate] = useState(plan?.is_template ?? false);
@@ -91,7 +93,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
         if (active) setProductLabel(`${item.sku} — ${item.name}`);
       })
       .catch(() => {
-        /* fall back to "Product #id" below */
+        /* fall back to productFallback below */
       });
     return () => {
       active = false;
@@ -106,7 +108,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
     const q = search.trim();
     if (!q) return;
     let active = true;
-    const t = setTimeout(async () => {
+    const tmr = setTimeout(async () => {
       if (active) setSearching(true);
       try {
         const data = await api.get(
@@ -124,7 +126,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
     }, 250);
     return () => {
       active = false;
-      clearTimeout(t);
+      clearTimeout(tmr);
     };
   }, [search, isTemplate, api]);
 
@@ -175,11 +177,11 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
     // or zeroed field can't silently overwrite a stored value on edit.
     const parsedVersion = Number(version);
     if (!Number.isInteger(parsedVersion) || parsedVersion < 1) {
-      throw new Error("Version must be a positive integer.");
+      throw new Error(t("quality.editor.error.version"));
     }
     const trimmedRevision = revision.trim();
     if (!trimmedRevision) {
-      throw new Error("Revision is required.");
+      throw new Error(t("quality.editor.error.revision"));
     }
 
     const cleaned = [];
@@ -196,20 +198,20 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
         r.acceptance_criteria.trim() ||
         r.severity;
       if (!anyData) continue; // skip an untouched scaffold row
-      if (!ch) throw new Error("Each characteristic needs a name.");
+      if (!ch) throw new Error(t("quality.editor.error.characteristicName"));
       if (
         !isAttr &&
         r.lower_limit !== "" &&
         r.upper_limit !== "" &&
         Number(r.lower_limit) > Number(r.upper_limit)
       ) {
-        throw new Error(`"${ch}": lower limit cannot exceed upper limit.`);
+        throw new Error(t("quality.editor.error.limitOrder", { name: ch }));
       }
       cleaned.push(r);
     }
     const codes = cleaned.map((r) => r.code.trim()).filter(Boolean);
     const dupe = codes.find((c, i) => codes.indexOf(c) !== i);
-    if (dupe) throw new Error(`Duplicate characteristic code: ${dupe}`);
+    if (dupe) throw new Error(t("quality.editor.error.duplicateCode", { code: dupe }));
 
     return {
       product_id: isTemplate ? null : productId,
@@ -247,15 +249,15 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
   const handleSave = async () => {
     setFormError(null);
     if (!name.trim()) {
-      setFormError("Plan name is required.");
+      setFormError(t("quality.editor.error.nameRequired"));
       return;
     }
     if (!code.trim()) {
-      setFormError("Plan code is required.");
+      setFormError(t("quality.editor.error.codeRequired"));
       return;
     }
     if (!isTemplate && productId == null) {
-      setFormError("Pick a product, or mark this plan as a template.");
+      setFormError(t("quality.editor.error.productRequired"));
       return;
     }
     let payload;
@@ -272,34 +274,42 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
       } else {
         await api.post(`/api/v1/quality-plans`, payload);
       }
-      toast.success(isEdit ? "Quality plan updated" : "Quality plan created");
+      toast.success(
+        isEdit
+          ? t("quality.editor.toast.updated")
+          : t("quality.editor.toast.created")
+      );
       onSaved?.();
     } catch (err) {
-      setFormError(err?.message || "Failed to save the quality plan.");
+      setFormError(err?.message || t("quality.editor.error.saveFailed"));
     } finally {
       setSaving(false);
     }
   };
+
+  const title = isEdit
+    ? t("quality.editor.titleEdit")
+    : t("quality.editor.titleNew");
 
   return (
     <Modal
       isOpen
       onClose={onClose}
       disableClose={saving}
-      title={isEdit ? "Edit quality plan" : "New quality plan"}
+      title={title}
       className="w-full max-w-3xl"
     >
-      <div className="flex flex-col max-h-[85vh]">
+      <div className="flex flex-col max-h-[85vh]" data-zh-skip>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-subtle)]">
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-            {isEdit ? "Edit quality plan" : "New quality plan"}
+            {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
-            aria-label="Close"
+            aria-label={t("quality.editor.close")}
             className="text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-50"
           >
             ✕
@@ -326,19 +336,20 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                 onChange={(e) => onToggleTemplate(e.target.checked)}
                 className="rounded border-[var(--border-subtle)]"
               />
-              Reusable template (not tied to a product)
+              {t("quality.editor.template")}
             </label>
 
             {!isTemplate && (
               <div>
                 <label className={labelCls} htmlFor="qp-product-search">
-                  Product
+                  {t("quality.editor.product")}
                 </label>
                 {productId != null && (
                   <div className="mb-2 text-sm text-[var(--text-secondary)]">
-                    Selected:{" "}
+                    {t("quality.editor.selected")}{" "}
                     <span className="text-[var(--text-primary)] font-medium">
-                      {productLabel || `Product #${productId}`}
+                      {productLabel ||
+                        t("quality.editor.productFallback", { id: productId })}
                     </span>
                   </div>
                 )}
@@ -347,7 +358,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search products by SKU or name…"
+                  placeholder={t("quality.editor.searchPlaceholder")}
                   className={inputCls}
                 />
                 {search.trim() && searching && (
@@ -355,7 +366,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                     role="status"
                     className="mt-1 text-xs text-[var(--text-muted)]"
                   >
-                    Searching…
+                    {t("quality.editor.searching")}
                   </div>
                 )}
                 {/* Gate results on `queried === search` so a previous term's
@@ -366,7 +377,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                   // sized select fires onChange per keypress and would commit +
                   // unmount on the first option, trapping keyboard users.
                   <ul
-                    aria-label="Matching products"
+                    aria-label={t("quality.editor.matchingProducts")}
                     className="mt-1 max-h-48 overflow-y-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-secondary)] divide-y divide-[var(--border-subtle)]"
                   >
                     {results.map((item) => (
@@ -390,7 +401,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                       role="status"
                       className="mt-1 text-xs text-[var(--text-muted)]"
                     >
-                      No matching products.
+                      {t("quality.editor.noMatching")}
                     </div>
                   )}
               </div>
@@ -401,28 +412,28 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={labelCls} htmlFor="qp-code">
-                Plan code *
+                {t("quality.editor.code")}
               </label>
               <input
                 id="qp-code"
                 type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="e.g. QP-WIDGET-A"
+                placeholder={t("quality.editor.codePlaceholder")}
                 maxLength={50}
                 className={inputCls}
               />
             </div>
             <div>
               <label className={labelCls} htmlFor="qp-name">
-                Plan name *
+                {t("quality.editor.name")}
               </label>
               <input
                 id="qp-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Incoming inspection plan"
+                placeholder={t("quality.editor.namePlaceholder")}
                 maxLength={200}
                 className={inputCls}
               />
@@ -430,7 +441,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls} htmlFor="qp-version">
-                  Version
+                  {t("quality.editor.version")}
                 </label>
                 <input
                   id="qp-version"
@@ -444,7 +455,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
               </div>
               <div>
                 <label className={labelCls} htmlFor="qp-revision">
-                  Revision *
+                  {t("quality.editor.revision")}
                 </label>
                 <input
                   id="qp-revision"
@@ -458,7 +469,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
             </div>
             <div>
               <label className={labelCls} htmlFor="qp-effective">
-                Effective date
+                {t("quality.editor.effectiveDate")}
               </label>
               <input
                 id="qp-effective"
@@ -472,7 +483,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
 
           <div>
             <label className={labelCls} htmlFor="qp-notes">
-              Notes
+              {t("quality.editor.notes")}
             </label>
             <textarea
               id="qp-notes"
@@ -490,21 +501,21 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
               onChange={(e) => setIsActive(e.target.checked)}
               className="rounded border-[var(--border-subtle)]"
             />
-            Active
+            {t("quality.editor.active")}
           </label>
 
           {/* Characteristic grid */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-semibold text-[var(--text-primary)] uppercase tracking-wider">
-                Characteristics
+                {t("quality.editor.characteristics")}
               </h3>
               <button
                 type="button"
                 onClick={addRow}
                 className="text-xs px-2 py-1 rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]"
               >
-                + Add characteristic
+                {t("quality.editor.addCharacteristic")}
               </button>
             </div>
             <div className="overflow-x-auto border border-[var(--border-subtle)] rounded-lg">
@@ -512,28 +523,28 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] text-left">
                     <th className="px-2 py-2 text-[var(--text-muted)] font-medium">
-                      Code
+                      {t("quality.editor.col.code")}
                     </th>
                     <th className="px-2 py-2 text-[var(--text-muted)] font-medium">
-                      Characteristic *
+                      {t("quality.editor.col.characteristic")}
                     </th>
                     <th className="px-2 py-2 text-[var(--text-muted)] font-medium">
-                      Type
+                      {t("quality.editor.col.type")}
                     </th>
                     <th className="px-2 py-2 text-[var(--text-muted)] font-medium">
-                      Nominal
+                      {t("quality.editor.col.nominal")}
                     </th>
                     <th className="px-2 py-2 text-[var(--text-muted)] font-medium">
-                      LSL
+                      {t("quality.editor.col.lsl")}
                     </th>
                     <th className="px-2 py-2 text-[var(--text-muted)] font-medium">
-                      USL
+                      {t("quality.editor.col.usl")}
                     </th>
                     <th className="px-2 py-2 text-[var(--text-muted)] font-medium">
-                      Unit
+                      {t("quality.editor.col.unit")}
                     </th>
                     <th className="px-2 py-2 text-[var(--text-muted)] font-medium">
-                      Severity
+                      {t("quality.editor.col.severity")}
                     </th>
                     <th className="px-2 py-2" />
                   </tr>
@@ -551,9 +562,9 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                               codeTouched: true,
                             })
                           }
-                          placeholder="auto"
+                          placeholder={t("quality.editor.placeholder.auto")}
                           maxLength={50}
-                          aria-label="Characteristic code"
+                          aria-label={t("quality.editor.aria.code")}
                           className={`${inputCls} min-w-[7rem]`}
                         />
                       </td>
@@ -566,7 +577,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                           }
                           onBlur={() => onCharacteristicBlur(r)}
                           maxLength={100}
-                          aria-label="Characteristic name"
+                          aria-label={t("quality.editor.aria.name")}
                           className={`${inputCls} min-w-[10rem]`}
                         />
                       </td>
@@ -574,11 +585,15 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                         <select
                           value={r.characteristic_type}
                           onChange={(e) => setRowType(r.key, e.target.value)}
-                          aria-label="Characteristic type"
+                          aria-label={t("quality.editor.aria.type")}
                           className={`${inputCls} min-w-[7rem]`}
                         >
-                          <option value="variable">Variable</option>
-                          <option value="attribute">Attribute</option>
+                          <option value="variable">
+                            {t("quality.editor.type.variable")}
+                          </option>
+                          <option value="attribute">
+                            {t("quality.editor.type.attribute")}
+                          </option>
                         </select>
                       </td>
                       {r.characteristic_type === "attribute" ? (
@@ -591,8 +606,10 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                                 acceptance_criteria: e.target.value,
                               })
                             }
-                            placeholder="Pass/fail acceptance criteria (e.g. no visible defects)"
-                            aria-label="Acceptance criteria"
+                            placeholder={t(
+                              "quality.editor.placeholder.acceptance"
+                            )}
+                            aria-label={t("quality.editor.aria.acceptance")}
                             className={`${inputCls} min-w-[12rem]`}
                           />
                         </td>
@@ -606,7 +623,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                               onChange={(e) =>
                                 updateRow(r.key, { nominal: e.target.value })
                               }
-                              aria-label="Nominal"
+                              aria-label={t("quality.editor.aria.nominal")}
                               className={`${inputCls} min-w-[5rem]`}
                             />
                           </td>
@@ -618,7 +635,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                               onChange={(e) =>
                                 updateRow(r.key, { lower_limit: e.target.value })
                               }
-                              aria-label="Lower spec limit"
+                              aria-label={t("quality.editor.aria.lsl")}
                               className={`${inputCls} min-w-[5rem]`}
                             />
                           </td>
@@ -630,7 +647,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                               onChange={(e) =>
                                 updateRow(r.key, { upper_limit: e.target.value })
                               }
-                              aria-label="Upper spec limit"
+                              aria-label={t("quality.editor.aria.usl")}
                               className={`${inputCls} min-w-[5rem]`}
                             />
                           </td>
@@ -642,7 +659,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                                 updateRow(r.key, { unit: e.target.value })
                               }
                               maxLength={20}
-                              aria-label="Unit"
+                              aria-label={t("quality.editor.aria.unit")}
                               className={`${inputCls} min-w-[4rem]`}
                             />
                           </td>
@@ -654,13 +671,15 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                           onChange={(e) =>
                             updateRow(r.key, { severity: e.target.value })
                           }
-                          aria-label="Severity"
+                          aria-label={t("quality.editor.aria.severity")}
                           className={`${inputCls} min-w-[6rem]`}
                         >
-                          <option value="">—</option>
+                          <option value="">
+                            {t("quality.editor.severity.none")}
+                          </option>
                           {SEVERITIES.map((s) => (
                             <option key={s} value={s}>
-                              {s}
+                              {t(`quality.editor.severity.${s}`)}
                             </option>
                           ))}
                         </select>
@@ -669,7 +688,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                         <button
                           type="button"
                           onClick={() => removeRow(r.key)}
-                          aria-label="Remove characteristic"
+                          aria-label={t("quality.editor.aria.remove")}
                           className="text-[var(--text-muted)] hover:text-red-400 px-1"
                         >
                           ✕
@@ -683,7 +702,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
                         colSpan={9}
                         className="px-2 py-4 text-center text-[var(--text-muted)]"
                       >
-                        No characteristics. Add one to inspect against this plan.
+                        {t("quality.editor.emptyCharacteristics")}
                       </td>
                     </tr>
                   )}
@@ -691,8 +710,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
               </table>
             </div>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Code is derived from the name and stays stable if you rename the
-              characteristic — it&apos;s the key SPC trends are grouped by.
+              {t("quality.editor.codeHint")}
             </p>
           </div>
         </div>
@@ -705,7 +723,7 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
             disabled={saving}
             className="px-4 py-2 rounded-md text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] disabled:opacity-50"
           >
-            Cancel
+            {t("quality.editor.cancel")}
           </button>
           <button
             type="button"
@@ -713,7 +731,11 @@ export default function QualityPlanEditor({ plan, onClose, onSaved }) {
             disabled={saving}
             className="px-4 py-2 rounded-md text-sm font-medium bg-cyan-600 text-white hover:bg-cyan-500 disabled:opacity-50"
           >
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Create plan"}
+            {saving
+              ? t("quality.editor.saving")
+              : isEdit
+                ? t("quality.editor.saveChanges")
+                : t("quality.editor.createPlan")}
           </button>
         </div>
       </div>

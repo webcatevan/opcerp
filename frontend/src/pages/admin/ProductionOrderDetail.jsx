@@ -42,7 +42,7 @@ const ACTIVE_STATUSES = new Set(["in_progress", "scheduled"]);
 const formatStatusLabel = (status) =>
   (status || "unknown").replace(/_/g, " ");
 
-function buildProductionWorkflowSteps(order, t) {
+function buildProductionWorkflowSteps(order) {
   const status = order?.status || "draft";
   const isReleased = status === "released";
   const isActive = ACTIVE_STATUSES.has(status);
@@ -51,39 +51,38 @@ function buildProductionWorkflowSteps(order, t) {
   return [
     {
       key: "draft",
-      step: t("production.detail.step1"),
-      title: t("production.detail.workOrder"),
+      step: "Step 1",
+      title: "Work Order",
       status: status === "draft" ? "current" : "done",
-      headline:
-        status === "draft"
-          ? t("production.detail.headline.draft")
-          : t("production.detail.headline.created"),
+      headline: status === "draft" ? "Draft" : "Created",
       detail: order?.sales_order_id
-        ? t("production.detail.detail.draftFromSo")
-        : t("production.detail.detail.draftStock"),
+        ? "Created from the sales order and waiting for shop release."
+        : "Created for stock or internal production.",
       icon: FileText,
     },
     {
       key: "release",
-      step: t("production.detail.step2"),
-      title: t("production.detail.release"),
+      step: "Step 2",
+      title: "Release",
       status: status === "draft" ? "waiting" : isReleased ? "current" : "done",
       headline:
         status === "draft"
-          ? t("production.detail.headline.notReleased")
-          : t("production.detail.headline.released"),
+          ? "Not Released"
+          : isReleased
+            ? "Released"
+            : "Released",
       detail:
         status === "draft"
-          ? t("production.detail.detail.releaseWaiting")
-          : t("production.detail.detail.released"),
+          ? "Release when material and commercial checks are satisfied."
+          : "This order is released to production.",
       action: status === "draft" ? "release" : null,
-      actionLabel: t("production.detail.releaseToFloor"),
+      actionLabel: "Release to Floor",
       icon: CheckCircle2,
     },
     {
       key: "build",
-      step: t("production.detail.step3"),
-      title: t("production.detail.build"),
+      step: "Step 3",
+      title: "Build",
       status: isDone
         ? "done"
         : isActive
@@ -92,46 +91,47 @@ function buildProductionWorkflowSteps(order, t) {
             ? "waiting"
             : "blocked",
       headline: isActive
-        ? t("production.detail.headline.inProduction")
+        ? "In Production"
         : isDone
-          ? t("production.detail.headline.productionDone")
+          ? "Production Done"
           : isReleased
-            ? t("production.detail.headline.readyToStart")
-            : t("production.detail.headline.waiting"),
+            ? "Ready to Start"
+            : "Waiting",
       detail: isReleased
-        ? t("production.detail.detail.readyToStart")
+        ? "Start production when the operator is ready to run."
         : isActive
-          ? t("production.detail.detail.inProduction")
+          ? "Operations are being worked on the floor."
           : isDone
-            ? t("production.detail.detail.productionDone")
-            : t("production.detail.detail.waitRelease"),
+            ? "Finished goods are ready for fulfillment."
+            : "Release the work order before starting production.",
       action: isReleased ? "start" : null,
-      actionLabel: t("production.detail.startProduction"),
+      actionLabel: "Start Production",
       icon: PlayCircle,
     },
     {
       key: "complete",
-      step: t("production.detail.step4"),
-      title: t("production.detail.complete"),
+      step: "Step 4",
+      title: "Complete",
       status: isDone ? "done" : isActive ? "waiting" : "blocked",
-      headline: isDone
-        ? t("production.detail.headline.complete")
-        : isActive
-          ? t("production.detail.headline.readyToComplete")
-          : t("production.detail.headline.waiting"),
+      headline: isDone ? "Complete" : isActive ? "Ready to Complete" : "Waiting",
       detail: isActive
-        ? t("production.detail.detail.readyToComplete")
+        ? "Complete after the accepted quantity is produced."
         : isDone
-          ? t("production.detail.detail.completeDone")
-          : t("production.detail.detail.waitStart"),
+          ? "Production is complete for this work order."
+          : "Start production before completion.",
       action: isActive ? "complete" : null,
-      actionLabel: t("production.detail.completeProduction"),
+      actionLabel: "Complete Production",
       icon: PackageCheck,
     },
   ];
 }
 
 function WorkflowStepCard({ step, onAction, updating }) {
+  const Icon = step.icon || Circle;
+  const statusStyles = {
+    done: {
+      container: "border-[var(--status-green)]/30 bg-[var(--status-green-tint)]",
+      icon: "bg-[var(--status-green-tint)] text-[var(--status-green)]",
   const { t } = useI18n();
   const Icon = step.icon || Circle;
   const statusStyles = {
@@ -179,11 +179,6 @@ function WorkflowStepCard({ step, onAction, updating }) {
         </div>
         <span className={`rounded-full px-2 py-1 text-xs ${styles.badge}`}>
           {badgeText}
-        </span>
-      </div>
-      <div className={`mt-4 text-sm font-semibold ${styles.label}`}>
-        {step.headline}
-      </div>
       <p className="mt-2 min-h-10 text-sm text-[var(--ink-2)]">{step.detail}</p>
       {step.action && (
         <button
@@ -232,6 +227,11 @@ export default function ProductionOrderDetail() {
   const navigate = useNavigate();
   const toast = useToast();
   const api = useApi();
+
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [updating, setUpdating] = useState(false);
   const { t } = useI18n();
   const { locale } = useLocale();
 
@@ -240,11 +240,6 @@ export default function ProductionOrderDetail() {
     const label = t(key);
     return label === key ? formatStatusLabel(status) : label;
   };
-
-  const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [updating, setUpdating] = useState(false);
   const [schedulerOpen, setSchedulerOpen] = useState(false);
   const [selectedOperation, setSelectedOperation] = useState(null);
   // SCHED-3b: guided initial-schedule wizard
@@ -285,12 +280,12 @@ export default function ProductionOrderDetail() {
     try {
       await api.post(`/api/v1/production-orders/${orderId}/${action}`);
 
-      toast.success(t("production.detail.toast.actionOk", { action }));
+      toast.success(`Order ${action} successfully`);
       fetchOrder();
 
       // SCHED-3b: after a successful release, offer the guided schedule wizard
       if (action === "release") {
-        setWizardOpen(true);
+      toast.success(t("production.detail.toast.actionOk", { action }));
       }
     } catch (err) {
       toast.error(err.message);
@@ -319,6 +314,11 @@ export default function ProductionOrderDetail() {
             onClick={() => navigate("/admin/production")}
             className="px-4 py-2 bg-[var(--paper-sunk)] border border-[var(--rule-hair)] text-[var(--ink-2)] rounded-lg hover:text-[var(--ink)]"
           >
+            Back to Production
+          </button>
+        </div>
+      </div>
+    );
             {t("production.detail.back")}
           </button>
         </div>
@@ -343,25 +343,25 @@ export default function ProductionOrderDetail() {
   }
 
   const workflowSteps = buildProductionWorkflowSteps(order, t);
-  const hasLinkedSalesOrder = Boolean(order.sales_order_id);
-
-  const progress =
-    order.quantity_ordered > 0
-      ? Math.round((order.quantity_completed / order.quantity_ordered) * 100)
       : 0;
 
   return (
-    <div className="space-y-6 p-6" data-zh-skip>
+    <div className="space-y-6 p-6">
       {/* Header — own paper card: the AdminLayout shell behind this page is
           still the un-migrated dark background (a later #846 slice), so
           ink-toned text needs its own light surface here. */}
       <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-4 shadow-[var(--shadow-pop)] flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
+    <div className="space-y-6 p-6" data-zh-skip>
           <button
             onClick={() => navigate("/admin/production")}
             className="mb-2 inline-flex items-center gap-2 text-[var(--ink-3)] hover:text-[var(--ink)]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to Production
+          </button>
+          <h1 className="text-2xl font-bold text-[var(--ink)]">
+            Production Order: {order.code}
+          </h1>
             {t("production.detail.back")}
           </button>
           <h1 className="text-2xl font-bold text-[var(--ink)]">
@@ -369,11 +369,6 @@ export default function ProductionOrderDetail() {
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[var(--ink-3)]">
             <span>{t("production.detail.commandCenter")}</span>
-            {hasLinkedSalesOrder && (
-              <>
-                <span className="text-[var(--ink-4)]">-</span>
-                <button
-                  type="button"
                   onClick={() => navigate(`/admin/orders/${order.sales_order_id}`)}
                   className="inline-flex items-center gap-1 text-[var(--ink-2)] hover:text-[var(--ink)]"
                 >
@@ -390,6 +385,11 @@ export default function ProductionOrderDetail() {
             className="inline-flex items-center gap-2 rounded-lg bg-[var(--paper-sunk)] border border-[var(--rule-hair)] px-4 py-2 text-[var(--ink-2)] hover:text-[var(--ink)]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Refresh
+          </button>
+          {order.status === "draft" && (
+            <button
+              onClick={() => handleStatusUpdate("release")}
             {t("production.detail.refresh")}
           </button>
           {order.status === "draft" && (
@@ -420,17 +420,17 @@ export default function ProductionOrderDetail() {
             >
               <PackageCheck className="h-4 w-4" aria-hidden="true" />
               {t("production.detail.completeProduction")}
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* Production Workflow */}
       <div className="rounded-xl border border-[var(--rule-hair)] bg-[var(--paper)] p-6 shadow-[var(--shadow-pop)]">
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--ink)]">
               <Factory className="h-5 w-5 text-[var(--ink-3)]" aria-hidden="true" />
+              Production Workflow
+            </h2>
+            <p className="mt-1 text-sm text-[var(--ink-3)]">
+              Draft, release, run, then complete the work order.
+            </p>
               {t("production.detail.workflowTitle")}
             </h2>
             <p className="mt-1 text-sm text-[var(--ink-3)]">
@@ -440,11 +440,6 @@ export default function ProductionOrderDetail() {
           <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[var(--paper-sunk)] px-3 py-1 text-sm text-[var(--ink-2)]">
             <Clock3 className="h-4 w-4" aria-hidden="true" />
             {productionStatusLabel(order.status)}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {workflowSteps.map((step) => (
-            <WorkflowStepCard
               key={step.key}
               step={step}
               onAction={handleStatusUpdate}
@@ -456,6 +451,11 @@ export default function ProductionOrderDetail() {
 
       {/* Order Summary */}
       <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
+        <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">Order Summary</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div>
+            <div className="text-sm text-[var(--ink-3)]">Product</div>
+            <div className="text-[var(--ink)] font-medium">
         <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">
           {t("production.detail.orderSummary")}
         </h2>
@@ -514,11 +514,6 @@ export default function ProductionOrderDetail() {
             <span className="text-[var(--ink-3)]">
               {t("production.detail.progress")}
             </span>
-            <span className="text-[var(--ink)]">{progress}%</span>
-          </div>
-          <div className="w-full bg-[var(--rule-hair)] rounded-full h-2">
-            <div
-              className="bg-[var(--status-green)] h-2 rounded-full transition-all"
               style={{ width: `${progress}%` }}
             ></div>
           </div>
@@ -583,6 +578,11 @@ export default function ProductionOrderDetail() {
               />
             </svg>
             <h2 className="text-lg font-semibold text-[var(--status-amber)]">
+              Remake Order
+            </h2>
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
               {t("production.detail.remakeTitle")}
             </h2>
           </div>
@@ -609,17 +609,17 @@ export default function ProductionOrderDetail() {
               className="px-4 py-2 bg-[var(--paper-sunk)] border border-[var(--rule-hair)] text-[var(--ink-2)] rounded-lg hover:text-[var(--ink)]"
             >
               {t("production.detail.viewOriginal")}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Linked Sales Order */}
       {order.sales_order_id && (
         <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
           <div className="mb-4 flex items-center gap-2">
             <FileText className="h-5 w-5 text-[var(--ink-3)]" aria-hidden="true" />
             <h2 className="text-lg font-semibold text-[var(--ink)]">
+              Linked Sales Order
+            </h2>
+          </div>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
               {t("production.detail.linkedSo")}
             </h2>
           </div>
@@ -641,22 +641,17 @@ export default function ProductionOrderDetail() {
             >
               <ArrowLeft className="h-4 w-4 rotate-180" aria-hidden="true" />
               {t("production.detail.viewSo")}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Notes */}
       {order.notes && (
         <div className="bg-[var(--paper)] border border-[var(--rule-hair)] rounded-xl p-6 shadow-[var(--shadow-pop)]">
-          <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">
-            {t("production.detail.notes")}
-          </h2>
+          <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">Notes</h2>
           <p className="text-[var(--ink-2)]">{order.notes}</p>
         </div>
       )}
 
-      {/* SCHED-3b: Guided initial-schedule wizard (shown after release) */}
+          <h2 className="text-lg font-semibold text-[var(--ink)] mb-4">
+            {t("production.detail.notes")}
+          </h2>
       <ReleaseScheduleWizard
         isOpen={wizardOpen}
         productionOrder={order}
@@ -679,10 +674,10 @@ export default function ProductionOrderDetail() {
         operation={selectedOperation}
         productionOrder={order}
         onScheduled={() => {
-          toast.success(t("production.detail.toast.scheduled"));
+          toast.success("Operation scheduled successfully");
           fetchOrder({ silent: true });
         }}
       />
     </div>
-  );
+          toast.success(t("production.detail.toast.scheduled"));
 }

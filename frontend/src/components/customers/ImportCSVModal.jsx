@@ -6,8 +6,10 @@
 import { useState } from "react";
 import { API_URL } from "../../config/api";
 import Modal from "../Modal";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ImportCSVModal({ onClose, onImportComplete }) {
+  const { t } = useI18n();
   const [step, setStep] = useState("upload"); // upload, preview, importing, complete
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -37,7 +39,7 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
 
   const handleFile = async (selectedFile) => {
     if (!selectedFile.name.endsWith(".csv")) {
-      setError("Please select a CSV file");
+      setError(t("customers.import.csvOnly"));
       return;
     }
     setFile(selectedFile);
@@ -56,7 +58,7 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to preview file");
+        throw new Error(err.detail || t("customers.import.previewFailed"));
       }
 
       const data = await res.json();
@@ -84,7 +86,7 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Import failed");
+        throw new Error(err.detail || t("customers.import.importFailed"));
       }
 
       const data = await res.json();
@@ -105,12 +107,13 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
     <Modal
       isOpen={true}
       onClose={onClose}
-      title="Import Customers from CSV"
+      title={t("customers.import.title")}
       className="w-full max-w-4xl max-h-[90vh] overflow-auto"
       disableClose={importing}
     >
+      <div data-zh-skip>
       <div className="p-6 border-b border-gray-800 flex justify-between items-center">
-        <h2 className="text-xl font-bold text-white">Import Customers from CSV</h2>
+        <h2 className="text-xl font-bold text-white">{t("customers.import.title")}</h2>
         <button onClick={onClose} className="text-gray-400 hover:text-white">
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -123,7 +126,7 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
           {step === "upload" && (
             <div className="space-y-6">
               <div className="flex justify-between items-center">
-                <p className="text-gray-400">Upload a CSV file with your customer data</p>
+                <p className="text-gray-400">{t("customers.import.uploadHint")}</p>
                 <button
                   onClick={downloadTemplate}
                   className="text-blue-400 hover:text-blue-300 text-sm flex items-center gap-1"
@@ -131,7 +134,7 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                   </svg>
-                  Download Template
+                  {t("customers.import.downloadTemplate")}
                 </button>
               </div>
 
@@ -150,10 +153,10 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
                 <svg className="w-12 h-12 mx-auto text-gray-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                 </svg>
-                <p className="text-gray-400 mb-2">Drag and drop your CSV file here, or</p>
+                <p className="text-gray-400 mb-2">{t("customers.import.dragDrop")}</p>
                 <label className="cursor-pointer">
                   <span className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-300 hover:bg-gray-700 hover:text-white inline-block">
-                    Browse Files
+                    {t("customers.import.browseFiles")}
                   </span>
                   <input
                     type="file"
@@ -166,15 +169,12 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
 
               {/* Expected Format */}
               <div className="bg-gray-800/50 rounded-lg p-4">
-                <h3 className="text-sm font-medium text-gray-300 mb-2">Supported Formats:</h3>
+                <h3 className="text-sm font-medium text-gray-300 mb-2">{t("customers.import.supportedFormats")}</h3>
                 <p className="text-xs text-gray-400 mb-2">
-                  Automatically detects exports from <span className="text-blue-400">Shopify</span>,{" "}
-                  <span className="text-purple-400">WooCommerce</span>,{" "}
-                  <span className="text-orange-400">Squarespace</span>,{" "}
-                  <span className="text-green-400">Etsy</span>, and generic CSV files.
+                  {t("customers.import.autoDetect")}
                 </p>
                 <p className="text-xs text-gray-500 font-mono">
-                  Required: email • Optional: first_name, last_name, company, phone, address fields
+                  {t("customers.import.requiredFields")}
                 </p>
               </div>
 
@@ -192,7 +192,7 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
               {/* Detected Format */}
               {preview.detected_format && (
                 <div className="bg-gray-800/50 rounded-lg px-4 py-2 flex items-center gap-2">
-                  <span className="text-gray-400 text-sm">Detected format:</span>
+                  <span className="text-gray-400 text-sm">{t("customers.import.detectedFormat")}</span>
                   <span className={`px-2 py-0.5 rounded text-xs font-medium ${
                     preview.detected_format === "Shopify" ? "bg-blue-500/20 text-blue-400" :
                     preview.detected_format === "WooCommerce" ? "bg-purple-500/20 text-purple-400" :
@@ -209,21 +209,21 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
               <div className="grid grid-cols-3 gap-4">
                 <div className="bg-gray-800/50 rounded-lg p-4 text-center">
                   <p className="text-2xl font-bold text-white">{preview.total_rows}</p>
-                  <p className="text-sm text-gray-400">Total Rows</p>
+                  <p className="text-sm text-gray-400">{t("customers.import.totalRows")}</p>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4 text-center">
                   <p className="text-2xl font-bold text-green-400">{preview.valid_rows}</p>
-                  <p className="text-sm text-gray-400">Valid</p>
+                  <p className="text-sm text-gray-400">{t("customers.import.valid")}</p>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4 text-center">
                   <p className="text-2xl font-bold text-red-400">{preview.error_rows}</p>
-                  <p className="text-sm text-gray-400">Errors</p>
+                  <p className="text-sm text-gray-400">{t("customers.import.errors")}</p>
                 </div>
               </div>
 
               {preview.truncated && (
                 <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 text-yellow-400 text-sm">
-                  Showing first 100 rows. Full file contains {preview.total_rows} rows.
+                  {t("customers.import.truncated", { count: preview.total_rows })}
                 </div>
               )}
 
@@ -233,12 +233,12 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
                   <table className="w-full text-sm">
                     <thead className="bg-gray-800 sticky top-0">
                       <tr>
-                        <th className="text-left py-2 px-3 text-gray-400">Row</th>
-                        <th className="text-left py-2 px-3 text-gray-400">Status</th>
-                        <th className="text-left py-2 px-3 text-gray-400">Email</th>
-                        <th className="text-left py-2 px-3 text-gray-400">Name</th>
-                        <th className="text-left py-2 px-3 text-gray-400">Company</th>
-                        <th className="text-left py-2 px-3 text-gray-400">Errors</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.import.col.row")}</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.import.col.status")}</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.import.col.email")}</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.import.col.name")}</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.import.col.company")}</th>
+                        <th className="text-left py-2 px-3 text-gray-400">{t("customers.import.col.errors")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -286,7 +286,7 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
                   }}
                   className="px-4 py-2 text-gray-400 hover:text-white"
                 >
-                  ← Back
+                  {t("customers.import.back")}
                 </button>
                 <button
                   onClick={handleImport}
@@ -296,10 +296,10 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
                   {importing ? (
                     <>
                       <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                      Importing...
+                      {t("customers.import.importing")}
                     </>
                   ) : (
-                    `Import ${preview.valid_rows} Customers`
+                    t("customers.import.importCount", { count: preview.valid_rows })
                   )}
                 </button>
               </div>
@@ -314,26 +314,26 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <h3 className="text-xl font-bold text-white">Import Complete!</h3>
+              <h3 className="text-xl font-bold text-white">{t("customers.import.complete")}</h3>
               <div className="grid grid-cols-2 gap-4 max-w-xs mx-auto">
                 <div className="bg-gray-800/50 rounded-lg p-4">
                   <p className="text-2xl font-bold text-green-400">{result.imported}</p>
-                  <p className="text-sm text-gray-400">Imported</p>
+                  <p className="text-sm text-gray-400">{t("customers.import.imported")}</p>
                 </div>
                 <div className="bg-gray-800/50 rounded-lg p-4">
                   <p className="text-2xl font-bold text-gray-400">{result.skipped}</p>
-                  <p className="text-sm text-gray-400">Skipped</p>
+                  <p className="text-sm text-gray-400">{t("customers.import.skipped")}</p>
                 </div>
               </div>
               {result.errors && result.errors.length > 0 && (
                 <div className="bg-gray-800/50 rounded-lg p-4 text-left max-w-md mx-auto">
-                  <p className="text-sm text-gray-400 mb-2">Skipped rows:</p>
+                  <p className="text-sm text-gray-400 mb-2">{t("customers.import.skippedRows")}</p>
                   <ul className="text-xs text-gray-500 space-y-1">
                     {result.errors.slice(0, 5).map((err, i) => (
-                      <li key={i}>Row {err.row}: {err.reason}</li>
+                      <li key={i}>{t("customers.import.rowReason", { row: err.row, reason: err.reason })}</li>
                     ))}
                     {result.errors.length > 5 && (
-                      <li>...and {result.errors.length - 5} more</li>
+                      <li>{t("customers.import.andMore", { count: result.errors.length - 5 })}</li>
                     )}
                   </ul>
                 </div>
@@ -342,10 +342,11 @@ export default function ImportCSVModal({ onClose, onImportComplete }) {
                 onClick={onImportComplete}
                 className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-500 hover:to-purple-500"
               >
-                Done
+                {t("customers.import.done")}
               </button>
             </div>
           )}
+      </div>
       </div>
     </Modal>
   );

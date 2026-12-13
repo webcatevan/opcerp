@@ -3,6 +3,7 @@
  * items total, line discounts, quote discount, subtotal, tax, shipping, total.
  */
 import { money, negativeMoney } from "../../lib/discounts";
+import { useI18n } from "../../hooks/useI18n";
 
 const Row = ({ label, value, discount = false }) => (
   <div className="flex justify-between items-center text-sm">
@@ -12,25 +13,41 @@ const Row = ({ label, value, discount = false }) => (
 );
 
 export default function QuoteTotalsPanel({ totals, itemCount, discountLabel, taxName }) {
+  const { t } = useI18n();
   const discounted = totals.lineDiscounts > 0 || totals.discountAmount > 0;
   const taxPercent = totals.taxRate > 0 ? ` (${(totals.taxRate * 100).toFixed(2)}%)` : "";
   return (
-    <div className="bg-gray-800 rounded-lg p-4 space-y-2">
-      {discounted && <Row label="Items total" value={money(totals.itemsGross)} />}
+    <div className="bg-gray-800 rounded-lg p-4 space-y-2" data-zh-skip>
+      {discounted && <Row label={t("quotes.form.totals.itemsTotal")} value={money(totals.itemsGross)} />}
       {totals.lineDiscounts > 0 && (
-        <Row label="Line discounts" value={negativeMoney(totals.lineDiscounts)} discount />
+        <Row label={t("quotes.form.totals.lineDiscounts")} value={negativeMoney(totals.lineDiscounts)} discount />
       )}
       {totals.discountAmount > 0 && (
-        <Row label={discountLabel || "Discount"} value={negativeMoney(totals.discountAmount)} discount />
+        <Row
+          label={discountLabel || t("quotes.form.totals.discount")}
+          value={negativeMoney(totals.discountAmount)}
+          discount
+        />
       )}
       <Row
-        label={`Subtotal (${itemCount} item${itemCount !== 1 ? "s" : ""})`}
+        label={
+          itemCount === 1
+            ? t("quotes.form.totals.subtotalOne", { count: itemCount })
+            : t("quotes.form.totals.subtotal", { count: itemCount })
+        }
         value={money(totals.subtotal)}
       />
-      {totals.taxAmount > 0 && <Row label={`${taxName || "Tax"}${taxPercent}`} value={money(totals.taxAmount)} />}
-      {totals.shipping > 0 && <Row label="Shipping" value={money(totals.shipping)} />}
+      {totals.taxAmount > 0 && (
+        <Row
+          label={`${taxName || t("quotes.form.totals.tax")}${taxPercent}`}
+          value={money(totals.taxAmount)}
+        />
+      )}
+      {totals.shipping > 0 && (
+        <Row label={t("quotes.form.totals.shipping")} value={money(totals.shipping)} />
+      )}
       <div className="flex justify-between items-center pt-2 border-t border-gray-700">
-        <span className="text-gray-400 font-medium">Total:</span>
+        <span className="text-gray-400 font-medium">{t("quotes.form.totals.total")}:</span>
         <span className="text-2xl font-bold text-green-400">{money(totals.total)}</span>
       </div>
     </div>

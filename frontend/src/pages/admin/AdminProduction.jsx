@@ -4,6 +4,7 @@ import ProductionOrderModal from "../../components/production/ProductionOrderMod
 import ProductionQueueList from "../../components/production/ProductionQueueList";
 import OperationSchedulerModal from "../../components/production/OperationSchedulerModal";
 import SchedulerBoard from "../../components/production/SchedulerBoard";
+import CapacityLoadBoard from "../../components/production/CapacityLoadBoard";
 import SplitOrderModal from "../../components/SplitOrderModal";
 import ScrapOrderModal from "../../components/ScrapOrderModal";
 import CompleteOrderModal from "../../components/CompleteOrderModal";
@@ -306,10 +307,12 @@ export default function AdminProduction() {
     productionOrder: null,
   });
 
-  // SCHED-5: Queue list vs Scheduler (Gantt) view
-  const [pageView, setPageView] = useState(
-    searchParams.get("view") === "scheduler" ? "scheduler" : "queue"
-  );
+  // Queue / Scheduler (Gantt) / Capacity load views
+  const [pageView, setPageView] = useState(() => {
+    const view = searchParams.get("view");
+    if (view === "scheduler" || view === "capacity") return view;
+    return "queue";
+  });
   // Bumped after the scheduler modal saves so the board refetches.
   const [boardRefresh, setBoardRefresh] = useState(0);
 
@@ -489,6 +492,17 @@ export default function AdminProduction() {
             >
               {t("production.view.scheduler")}
             </button>
+            <button
+              type="button"
+              onClick={() => setPageView("capacity")}
+              className={`px-3 py-2 text-sm transition-colors ${
+                pageView === "capacity"
+                  ? "bg-[var(--ink)] text-[var(--paper)]"
+                  : "bg-[var(--paper-sunk)] text-[var(--ink-3)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {t("production.view.capacity")}
+            </button>
           </div>
           <button
             onClick={() => { setShowCreateModal(true); setCreateError(null); }}
@@ -508,6 +522,8 @@ export default function AdminProduction() {
           }
         />
       )}
+
+      {pageView === "capacity" && <CapacityLoadBoard />}
 
       {pageView === "queue" && (
         <>

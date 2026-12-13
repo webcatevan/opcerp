@@ -317,7 +317,9 @@ export default function AdminCustomers() {
                     {customer.company_name || "-"}
                   </td>
                   <td className="py-3 px-4 text-center text-gray-300 text-sm">
-                    {PAYMENT_TERMS_LABELS[customer.payment_terms] || customer.payment_terms?.toUpperCase() || "COD"}
+                    {PAYMENT_TERMS_LABELS[customer.payment_terms]
+                      ? t(PAYMENT_TERMS_LABELS[customer.payment_terms])
+                      : customer.payment_terms?.toUpperCase() || "COD"}
                   </td>
                   <td className="py-3 px-4 text-right text-gray-300">
                     {customer.order_count || 0}

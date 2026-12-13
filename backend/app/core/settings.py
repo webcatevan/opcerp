@@ -594,7 +594,8 @@ class Settings(BaseSettings):
     # Same constraint as AUTO_MRP_ON_ORDER_CREATE above.
     AUTO_MRP_ON_SHIPMENT: bool = False
     AUTO_MRP_ON_CONFIRMATION: bool = False
-    MRP_ENABLE_SUB_ASSEMBLY_CASCADING: bool = False
+    # Offset sub-assembly planned-order dates from parent demand due dates
+    MRP_ENABLE_SUB_ASSEMBLY_CASCADING: bool = True
     MRP_VALIDATION_STRICT_MODE: bool = True
     # MRP_ROUTING_MAKE_BUY — make-vs-buy by routing materials (print-batch plan S0).
     # Off (default): a shortage plans as production only when the product has a

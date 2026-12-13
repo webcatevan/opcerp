@@ -2,6 +2,8 @@
  * SubComponentWizardInline - Inline form for creating a new component and adding it to BOM.
  * Shown within the BOM builder section of the Item Creation Wizard.
  */
+import { useI18n } from "../../hooks/useI18n";
+
 export default function SubComponentWizardInline({
   subComponent,
   setSubComponent,
@@ -9,24 +11,26 @@ export default function SubComponentWizardInline({
   onSave,
   onCancel,
 }) {
+  const { t } = useI18n();
+
   return (
-    <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-4 mb-3 space-y-3">
+    <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-4 mb-3 space-y-3" data-zh-skip>
       <div className="flex justify-between items-center">
         <span className="text-purple-400 font-medium text-sm">
-          New Component
+          {t("orders.wizard.sub.title")}
         </span>
         <button
           type="button"
           onClick={onCancel}
           className="text-gray-400 hover:text-white text-xs"
         >
-          Cancel
+          {t("orders.wizard.cancel")}
         </button>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-gray-400 mb-1">
-            Component Name *
+            {t("orders.wizard.sub.name")}
           </label>
           <input
             type="text"
@@ -37,13 +41,13 @@ export default function SubComponentWizardInline({
                 name: e.target.value,
               })
             }
-            placeholder="e.g. M3 Heat Insert"
+            placeholder={t("orders.wizard.sub.namePlaceholder")}
             className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-white text-sm"
           />
         </div>
         <div>
           <label className="block text-xs text-gray-400 mb-1">
-            SKU
+            {t("orders.wizard.sub.sku")}
           </label>
           <input
             type="text"
@@ -59,7 +63,7 @@ export default function SubComponentWizardInline({
         </div>
         <div>
           <label className="block text-xs text-gray-400 mb-1">
-            Unit Cost ($)
+            {t("orders.wizard.sub.unitCost")}
           </label>
           <input
             type="number"
@@ -78,7 +82,7 @@ export default function SubComponentWizardInline({
         </div>
         <div>
           <label className="block text-xs text-gray-400 mb-1">
-            Unit
+            {t("items.wizard.unit")}
           </label>
           <input
             type="text"
@@ -101,8 +105,8 @@ export default function SubComponentWizardInline({
           className="px-3 py-1.5 bg-purple-600 text-white text-sm rounded hover:bg-purple-500 disabled:opacity-50"
         >
           {loading
-            ? "Creating..."
-            : "Create & Add to BOM"}
+            ? t("orders.wizard.sub.creating")
+            : t("orders.wizard.sub.createAndAdd")}
         </button>
       </div>
     </div>

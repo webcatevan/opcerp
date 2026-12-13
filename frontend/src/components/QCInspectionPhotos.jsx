@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { API_URL } from "../config/api";
+import { useI18n } from "../hooks/useI18n";
 import { useToast } from "./Toast";
 
 /**
@@ -11,6 +12,7 @@ import { useToast } from "./Toast";
  */
 export default function QCInspectionPhotos({ inspectionId }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [photos, setPhotos] = useState([]);
   const [thumbs, setThumbs] = useState({}); // photoId -> object URL
   const [uploading, setUploading] = useState(false);
@@ -84,10 +86,10 @@ export default function QCInspectionPhotos({ inspectionId }) {
         await load();
       } else {
         const err = await res.json().catch(() => ({}));
-        toast.error(err.detail || "Upload failed");
+        toast.error(err.detail || t("quality.qc.photos.uploadFailed"));
       }
     } catch (err) {
-      toast.error(err.message || "Upload failed");
+      toast.error(err.message || t("quality.qc.photos.uploadFailed"));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -98,31 +100,33 @@ export default function QCInspectionPhotos({ inspectionId }) {
     try {
       const res = await fetch(`${base}/${id}`, { method: "DELETE", credentials: "include" });
       if (res.ok) await load();
-      else toast.error("Failed to delete photo");
+      else toast.error(t("quality.qc.photos.deleteFailed"));
     } catch (err) {
-      toast.error(err.message || "Failed to delete photo");
+      toast.error(err.message || t("quality.qc.photos.deleteFailed"));
     }
   };
 
   return (
-    <div>
+    <div data-zh-skip>
       <div className="flex items-center justify-between mb-3">
-        <label className="text-sm text-gray-400">Photos</label>
+        <label className="text-sm text-gray-400">{t("quality.qc.photos.label")}</label>
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
           className="text-sm text-blue-400 hover:text-blue-300 disabled:opacity-50"
         >
-          {uploading ? "Uploading…" : "+ Upload photo"}
+          {uploading
+            ? t("quality.qc.photos.uploading")
+            : t("quality.qc.photos.upload")}
         </button>
         <input ref={fileRef} type="file" accept="image/*" onChange={onPick} className="hidden" />
       </div>
 
       {error ? (
-        <p className="text-xs text-red-400">Couldn&apos;t load photos. Please try again.</p>
+        <p className="text-xs text-red-400">{t("quality.qc.photos.loadFailed")}</p>
       ) : photos.length === 0 ? (
-        <p className="text-xs text-gray-500">No photos attached.</p>
+        <p className="text-xs text-gray-500">{t("quality.qc.photos.empty")}</p>
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
           {photos.map((p) => (
@@ -141,8 +145,8 @@ export default function QCInspectionPhotos({ inspectionId }) {
               <button
                 type="button"
                 onClick={() => remove(p.id)}
-                aria-label={`Delete ${p.file_name}`}
-                title="Delete photo"
+                aria-label={t("quality.qc.photos.deleteAria", { name: p.file_name })}
+                title={t("quality.qc.photos.delete")}
                 className="absolute -top-2 -right-2 bg-red-600 hover:bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100 transition-opacity"
               >
                 &times;

@@ -3,6 +3,7 @@ import { useApi } from "../../../hooks/useApi";
 import { useToast } from "../../../components/Toast";
 import Modal from "../../../components/Modal";
 import { useI18n } from "../../../hooks/useI18n";
+import { scrapReasonName } from "../../../lib/scrapReasonI18n";
 import { BATCH_API, partsOnPlate } from "./printBatchHelpers";
 
 /** Minutes since the plate started, as a suggestion for the run time. */
@@ -159,7 +160,7 @@ export default function ConfirmBatchCountsModal({ batch, isOpen, onClose, onComp
               </option>
               {reasons.map((r) => (
                 <option key={r.code} value={r.code}>
-                  {r.name || r.code}
+                  {scrapReasonName(t, r)}
                 </option>
               ))}
             </select>

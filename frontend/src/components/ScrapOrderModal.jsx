@@ -2,9 +2,12 @@ import { useState, useEffect } from "react";
 import { API_URL } from "../config/api";
 import { useToast } from "./Toast";
 import Modal from "./Modal";
+import { useI18n } from "../hooks/useI18n";
+import { scrapReasonDescription, scrapReasonName } from "../lib/scrapReasonI18n";
 
 export default function ScrapOrderModal({ productionOrder, onClose, onScrap }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [scrapReason, setScrapReason] = useState("");
   const [quantityScrapped, setQuantityScrapped] = useState(
     productionOrder.quantity_ordered - (productionOrder.quantity_completed || 0) - (productionOrder.quantity_scrapped || 0)
@@ -211,16 +214,18 @@ export default function ScrapOrderModal({ productionOrder, onClose, onScrap }) {
               <option value="">Select reason...</option>
               {scrapReasons.map((reason) => (
                 <option key={reason.code} value={reason.code}>
-                  {reason.name}
+                  {scrapReasonName(t, reason)}
                 </option>
               ))}
             </select>
           )}
-          {scrapReason && (
-            <p className="text-[var(--ink-4)] text-sm mt-1">
-              {scrapReasons.find(r => r.code === scrapReason)?.description}
-            </p>
-          )}
+          {(() => {
+            const selected = scrapReasons.find((r) => r.code === scrapReason);
+            const desc = selected ? scrapReasonDescription(t, selected) : "";
+            return desc ? (
+              <p className="text-[var(--ink-4)] text-sm mt-1">{desc}</p>
+            ) : null;
+          })()}
         </div>
 
         {/* Notes */}

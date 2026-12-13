@@ -5,9 +5,11 @@
  */
 import { useState } from "react";
 import Modal from "../Modal";
+import { useI18n } from "../../hooks/useI18n";
 import { STATUS_OPTIONS, PAYMENT_TERMS_OPTIONS, formatPhoneNumber } from "./constants";
 
 export default function CustomerModal({ customer, onSave, onClose }) {
+  const { t } = useI18n();
   const [form, setForm] = useState({
     email: customer?.email || "",
     first_name: customer?.first_name || "",
@@ -40,7 +42,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
     e.preventDefault();
     setTermsError("");
     if ((form.payment_terms === "net15" || form.payment_terms === "net30") && !form.approved_for_terms) {
-      setTermsError("Customer must be approved for terms before assigning Net 15 or Net 30.");
+      setTermsError(t("customers.modal.termsError"));
       return;
     }
     const payload = {
@@ -62,16 +64,19 @@ export default function CustomerModal({ customer, onSave, onClose }) {
     });
   };
 
+  const title = customer ? t("customers.modal.editTitle") : t("customers.modal.createTitle");
+
   return (
     <Modal
       isOpen={true}
       onClose={onClose}
-      title={customer ? "Edit Customer" : "Add New Customer"}
+      title={title}
       className="w-full max-w-3xl max-h-[90vh] overflow-auto"
     >
+      <div data-zh-skip>
       <div className="p-6 border-b border-gray-800">
         <h2 className="text-xl font-bold text-white">
-          {customer ? "Edit Customer" : "Add New Customer"}
+          {title}
         </h2>
       </div>
 
@@ -79,12 +84,12 @@ export default function CustomerModal({ customer, onSave, onClose }) {
           {/* Basic Info */}
           <div>
             <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-              Basic Information
+              {t("customers.modal.basicInfo")}
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Email *
+                  {t("customers.modal.email")}
                 </label>
                 <input
                   type="email"
@@ -96,7 +101,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Status
+                  {t("customers.modal.status")}
                 </label>
                 <select
                   value={form.status}
@@ -105,7 +110,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                 >
                   {STATUS_OPTIONS.map((s) => (
                     <option key={s.value} value={s.value}>
-                      {s.label}
+                      {t(s.labelKey)}
                     </option>
                   ))}
                 </select>
@@ -116,7 +121,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                First Name
+                {t("customers.modal.firstName")}
               </label>
               <input
                 type="text"
@@ -129,7 +134,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Last Name
+                {t("customers.modal.lastName")}
               </label>
               <input
                 type="text"
@@ -141,12 +146,12 @@ export default function CustomerModal({ customer, onSave, onClose }) {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-1">Phone</label>
+              <label className="block text-sm text-gray-400 mb-1">{t("customers.modal.phone")}</label>
               <input
                 type="text"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: formatPhoneNumber(e.target.value) })}
-                placeholder="(512) 555-9067"
+                placeholder={t("customers.modal.phonePlaceholder")}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
               />
             </div>
@@ -154,7 +159,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
 
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              Company Name
+              {t("customers.modal.companyName")}
             </label>
             <input
               type="text"
@@ -169,12 +174,12 @@ export default function CustomerModal({ customer, onSave, onClose }) {
           {/* Payment Terms */}
           <div>
             <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-              Payment Terms
+              {t("customers.modal.paymentTerms")}
             </h3>
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Terms
+                  {t("customers.modal.terms")}
                 </label>
                 <select
                   value={form.payment_terms}
@@ -186,14 +191,14 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                 >
                   {PAYMENT_TERMS_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {t(opt.labelKey)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Credit Limit
+                  {t("customers.modal.creditLimit")}
                 </label>
                 <input
                   type="number"
@@ -203,7 +208,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                   onChange={(e) =>
                     setForm({ ...form, credit_limit: e.target.value })
                   }
-                  placeholder="No limit"
+                  placeholder={t("customers.modal.creditLimitPlaceholder")}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
                 />
               </div>
@@ -218,7 +223,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                     }}
                     className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-blue-500 focus:ring-blue-500"
                   />
-                  <span className="text-sm text-gray-300">Approved for Terms</span>
+                  <span className="text-sm text-gray-300">{t("customers.modal.approvedForTerms")}</span>
                 </label>
               </div>
             </div>
@@ -227,7 +232,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
             )}
             {(form.payment_terms === "net15" || form.payment_terms === "net30") && !form.approved_for_terms && !termsError && (
               <p className="mt-2 text-sm text-yellow-400">
-                Net terms require approval before saving.
+                {t("customers.modal.termsWarning")}
               </p>
             )}
           </div>
@@ -235,12 +240,12 @@ export default function CustomerModal({ customer, onSave, onClose }) {
           {/* Billing Address */}
           <div>
             <h3 className="text-sm font-medium text-gray-400 uppercase mb-3">
-              Billing Address
+              {t("customers.modal.billingAddress")}
             </h3>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Address Line 1
+                  {t("customers.modal.addressLine1")}
                 </label>
                 <input
                   type="text"
@@ -253,7 +258,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Address Line 2
+                  {t("customers.modal.addressLine2")}
                 </label>
                 <input
                   type="text"
@@ -267,7 +272,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
               <div className="grid grid-cols-4 gap-4">
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    City
+                    {t("customers.modal.city")}
                   </label>
                   <input
                     type="text"
@@ -280,7 +285,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    State
+                    {t("customers.modal.state")}
                   </label>
                   <input
                     type="text"
@@ -293,7 +298,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    ZIP
+                    {t("customers.modal.zip")}
                   </label>
                   <input
                     type="text"
@@ -306,7 +311,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    Country
+                    {t("customers.modal.country")}
                   </label>
                   <input
                     type="text"
@@ -325,20 +330,20 @@ export default function CustomerModal({ customer, onSave, onClose }) {
           <div>
             <div className="flex justify-between items-center mb-3">
               <h3 className="text-sm font-medium text-gray-400 uppercase">
-                Shipping Address
+                {t("customers.modal.shippingAddress")}
               </h3>
               <button
                 type="button"
                 onClick={copyBillingToShipping}
                 className="text-sm text-blue-400 hover:text-blue-300"
               >
-                Copy from Billing
+                {t("customers.modal.copyFromBilling")}
               </button>
             </div>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Address Line 1
+                  {t("customers.modal.addressLine1")}
                 </label>
                 <input
                   type="text"
@@ -351,7 +356,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Address Line 2
+                  {t("customers.modal.addressLine2")}
                 </label>
                 <input
                   type="text"
@@ -365,7 +370,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
               <div className="grid grid-cols-4 gap-4">
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    City
+                    {t("customers.modal.city")}
                   </label>
                   <input
                     type="text"
@@ -378,7 +383,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    State
+                    {t("customers.modal.state")}
                   </label>
                   <input
                     type="text"
@@ -391,7 +396,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    ZIP
+                    {t("customers.modal.zip")}
                   </label>
                   <input
                     type="text"
@@ -404,7 +409,7 @@ export default function CustomerModal({ customer, onSave, onClose }) {
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    Country
+                    {t("customers.modal.country")}
                   </label>
                   <input
                     type="text"
@@ -426,16 +431,17 @@ export default function CustomerModal({ customer, onSave, onClose }) {
               onClick={onClose}
               className="px-4 py-2 text-gray-400 hover:text-white"
             >
-              Cancel
+              {t("customers.modal.cancel")}
             </button>
             <button
               type="submit"
               className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-500 hover:to-purple-500"
             >
-              {customer ? "Save Changes" : "Create Customer"}
+              {customer ? t("customers.modal.saveChanges") : t("customers.modal.createCustomer")}
             </button>
           </div>
       </form>
+      </div>
     </Modal>
   );
 }

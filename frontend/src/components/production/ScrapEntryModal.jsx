@@ -9,6 +9,8 @@ import { API_URL } from '../../config/api';
 import { useToast } from '../Toast';
 import Modal from '../Modal';
 import { formatCurrency } from '../../lib/number';
+import { useI18n } from '../../hooks/useI18n';
+import { scrapReasonDescription, scrapReasonName } from '../../lib/scrapReasonI18n';
 
 /**
  * Cascading materials table showing breakdown by operation
@@ -100,6 +102,7 @@ export default function ScrapEntryModal({
   onScrapComplete,
 }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [scrapReasons, setScrapReasons] = useState([]);
@@ -309,13 +312,13 @@ export default function ScrapEntryModal({
               <option value="">Select reason...</option>
               {scrapReasons.map((reason) => (
                 <option key={reason.code} value={reason.code}>
-                  {reason.name}
+                  {scrapReasonName(t, reason)}
                 </option>
               ))}
             </select>
-            {selectedReason?.description && (
+            {selectedReason && scrapReasonDescription(t, selectedReason) && (
               <p className="text-[var(--ink-4)] text-sm mt-1">
-                {selectedReason.description}
+                {scrapReasonDescription(t, selectedReason)}
               </p>
             )}
           </div>

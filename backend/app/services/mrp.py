@@ -314,25 +314,30 @@ class MRPService:
             for req in all_requirements.values():
                 requirement_by_product[req.product_id] = req
 
-            # Generate planned orders with parent due date cascading if enabled
+            # Generate planned orders with demand due dates + optional cascading
             planned_orders = []
             for shortage in shortages:
                 # Find the original requirement to get parent info and due date
                 original_req = requirement_by_product.get(shortage.product_id)
                 parent_due_date = None
-                
-                if (settings.MRP_ENABLE_SUB_ASSEMBLY_CASCADING and 
-                    original_req and 
+                demand_due_date = original_req.due_date if original_req else None
+
+                if (settings.MRP_ENABLE_SUB_ASSEMBLY_CASCADING and
+                    original_req and
                     original_req.parent_product_id and
                     shortage.is_made):
                     # This is a sub-assembly - find parent's due date
                     parent_req = requirement_by_product.get(original_req.parent_product_id)
                     if parent_req and parent_req.due_date:
                         parent_due_date = parent_req.due_date
-                
+
                 # Generate order for this shortage
                 orders = self.generate_planned_orders(
-                    [shortage], int(mrp_run.id), user_id, parent_due_date=parent_due_date
+                    [shortage],
+                    int(mrp_run.id),
+                    user_id,
+                    parent_due_date=parent_due_date,
+                    demand_due_date=demand_due_date,
                 )
                 planned_orders.extend(orders)
             
@@ -502,7 +507,8 @@ class MRPService:
         shortages: List[NetRequirement],
         mrp_run_id: int,
         user_id: Optional[int] = None,
-        parent_due_date: Optional[date] = None
+        parent_due_date: Optional[date] = None,
+        demand_due_date: Optional[date] = None,
     ) -> List[PlannedOrder]:
         """
         Generate planned orders for material shortages.
@@ -517,6 +523,7 @@ class MRPService:
             mrp_run_id: ID of the MRP run
             user_id: User running MRP
             parent_due_date: Optional due date from parent product (for sub-assembly cascading)
+            demand_due_date: Component need-by from explosion (lead-time offset)
 
         Returns:
             List of created PlannedOrder records
@@ -545,42 +552,39 @@ class MRPService:
             if shortage.min_order_qty and order_qty < shortage.min_order_qty:
                 order_qty = shortage.min_order_qty
 
-            # Calculate dates with lead time offset
-            # If sub-assembly cascading is enabled and we have a parent due date,
-            # calculate backwards from parent
-            if (settings.MRP_ENABLE_SUB_ASSEMBLY_CASCADING and 
-                parent_due_date and 
+            lead_time = shortage.lead_time_days or 7
+            today = date.today()
+
+            # Calculate dates with lead time offset (提前期到排)
+            if (settings.MRP_ENABLE_SUB_ASSEMBLY_CASCADING and
+                parent_due_date and
                 order_type == "production"):
                 # Sub-assembly must be ready before parent production starts
-                lead_time = shortage.lead_time_days or 7
                 buffer_days = 1  # Safety buffer
                 due_date = parent_due_date - timedelta(days=lead_time + buffer_days)
-                
-                # Ensure due_date is not in the past
-                today = date.today()
                 due_date = max(due_date, today)
-                
-                # Recompute start_date based on capped due_date
                 start_date = due_date - timedelta(days=lead_time)
-                
-                # Ensure start_date is also not in the past
                 if start_date < today:
                     start_date = today
-                    # Preserve lead time by shifting due_date forward
                     due_date = start_date + timedelta(days=lead_time)
             else:
-                # Standard calculation
-                due_date = date.today() + timedelta(days=14)  # Default 2 weeks
-                lead_time = shortage.lead_time_days or 7
-                start_date = due_date - timedelta(days=lead_time)
+                # Prefer exploded need-by; purchase orders release earlier by LT
+                if demand_due_date:
+                    due_date = demand_due_date
+                else:
+                    due_date = today + timedelta(days=14)
 
-                # Don't create orders with start dates in the past
-                today = date.today()
+                if order_type == "purchase":
+                    start_date = due_date - timedelta(days=lead_time)
+                else:
+                    start_date = due_date - timedelta(days=lead_time)
+
                 if start_date < today:
                     start_date = today
-                    # Adjust due date if needed to preserve lead time
                     if due_date < start_date + timedelta(days=lead_time):
                         due_date = start_date + timedelta(days=lead_time)
+                if due_date < today:
+                    due_date = today
 
             planned_order = PlannedOrder(
                 order_type=order_type,

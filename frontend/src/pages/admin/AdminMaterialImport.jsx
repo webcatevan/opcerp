@@ -48,21 +48,77 @@ export default function AdminMaterialImport() {
     }
   };
 
-  const downloadTemplate = async () => {
+  const downloadTemplate = () => {
     try {
-      const res = await fetch(`${API_URL}/api/v1/materials/import/template`, {
-        credentials: "include",
+      // Localized headers; backend also accepts these aliases for import.
+      const headers = [
+        t("materialImport.header.category"),
+        t("materialImport.header.sku"),
+        t("materialImport.header.name"),
+        t("materialImport.header.materialType"),
+        t("materialImport.header.colorName"),
+        t("materialImport.header.hex"),
+        t("materialImport.header.unit"),
+        t("materialImport.header.status"),
+        t("materialImport.header.price"),
+        t("materialImport.header.onHand"),
+      ];
+      const sampleRows = [
+        [
+          "PLA Matte",
+          "MAT-FDM-PLA-MATTE-CHAR",
+          "PLA Matte Charcoal",
+          "PLA_MATTE",
+          "Charcoal",
+          "#0C0C0C",
+          "kg",
+          t("materialImport.sample.active"),
+          "19.99",
+          "0",
+        ],
+        [
+          "PLA Basic",
+          "MAT-FDM-PLA-BASIC-RED",
+          "PLA Basic Red",
+          "PLA_BASIC",
+          "Red",
+          "#FF0000",
+          "kg",
+          t("materialImport.sample.active"),
+          "19.99",
+          "0",
+        ],
+        [
+          "PLA Silk",
+          "MAT-FDM-PLA-SILK-GOLD",
+          "PLA Silk Gold",
+          "PLA_SILK",
+          "Gold",
+          "#F4A925",
+          "kg",
+          t("materialImport.sample.active"),
+          "22.99",
+          "0",
+        ],
+      ];
+
+      const escapeCsv = (value) => {
+        const s = String(value ?? "");
+        if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+        return s;
+      };
+      const lines = [
+        headers.map(escapeCsv).join(","),
+        ...sampleRows.map((row) => row.map(escapeCsv).join(",")),
+      ];
+      // BOM so Excel opens UTF-8 correctly for zh headers
+      const blob = new Blob(["\ufeff" + lines.join("\n")], {
+        type: "text/csv;charset=utf-8",
       });
-
-      if (!res.ok) {
-        throw new Error(t("materialImport.err.template"));
-      }
-
-      const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "material_inventory_template.csv";
+      a.download = t("materialImport.downloadFilename");
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);

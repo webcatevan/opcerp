@@ -3,6 +3,7 @@ import { useApi } from "../../../hooks/useApi";
 import { useI18n } from "../../../hooks/useI18n";
 import StatCard from "../../../components/StatCard";
 import QCInspectionModal from "../../../components/QCInspectionModal";
+import { scrapReasonName } from "../../../lib/scrapReasonI18n";
 
 /**
  * QualityDashboard — Overview of quality management metrics.
@@ -287,7 +288,12 @@ export default function QualityDashboard() {
                 {scrapSummary.map((row) => (
                   <tr key={row.reason_code}>
                     <td className="px-4 py-2 text-[var(--text-primary)]">
-                      <span className="font-medium">{row.reason_name}</span>
+                      <span className="font-medium">
+                        {scrapReasonName(t, {
+                          code: row.reason_code,
+                          name: row.reason_name,
+                        })}
+                      </span>
                       <span className="ml-2 text-xs text-[var(--text-muted)]">
                         {row.reason_code}
                       </span>

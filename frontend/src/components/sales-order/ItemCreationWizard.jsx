@@ -13,6 +13,7 @@
  */
 import MaterialWizardInline from "./MaterialWizardInline";
 import SubComponentWizardInline from "./SubComponentWizardInline";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function ItemCreationWizard({
   // Constants
@@ -81,18 +82,22 @@ export default function ItemCreationWizard({
   onSave,
   onCancel,
 }) {
+  const { t } = useI18n();
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-white">
-          Create New Product - Step {itemWizardStep} of{" "}
-          {itemNeedsBom ? 3 : 2}
+          {t("orders.wizard.item.title", {
+            step: itemWizardStep,
+            total: itemNeedsBom ? 3 : 2,
+          })}
         </h3>
         <button
           onClick={onCancel}
           className="text-gray-400 hover:text-white text-sm"
         >
-          Cancel
+          {t("orders.wizard.cancel")}
         </button>
       </div>
 
@@ -125,13 +130,13 @@ export default function ItemCreationWizard({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Item Type
+                {t("items.wizard.itemType")}
               </label>
               <select
                 value={newItem.item_type}
                 onChange={(e) => {
                   const itemType = ITEM_TYPES.find(
-                    (t) => t.value === e.target.value
+                    (type) => type.value === e.target.value
                   );
                   setNewItem({
                     ...newItem,
@@ -143,16 +148,16 @@ export default function ItemCreationWizard({
                 }}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
               >
-                {ITEM_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
+                {ITEM_TYPES.map((type) => (
+                  <option key={type.value} value={type.value}>
+                    {t(type.labelKey)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Category
+                {t("items.wizard.category")}
               </label>
               <select
                 value={newItem.category_id ?? ""}
@@ -166,9 +171,9 @@ export default function ItemCreationWizard({
                 }
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
               >
-                <option value="">-- None --</option>
+                <option value="">{t("items.wizard.categoryNone")}</option>
                 {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <option key={c.id} value={c.id} data-zh-skip>
                     {c.full_path || c.name}
                   </option>
                 ))}
@@ -179,7 +184,7 @@ export default function ItemCreationWizard({
           {/* Make vs Buy selector */}
           <div>
             <label className="block text-sm text-gray-400 mb-2">
-              Procurement Type (Make vs Buy)
+              {t("orders.wizard.item.procurementMakeVsBuy")}
             </label>
             <div className="grid grid-cols-3 gap-2">
               {PROCUREMENT_TYPES.map((pt) => (
@@ -203,24 +208,24 @@ export default function ItemCreationWizard({
                   }`}
                 >
                   <div className="font-medium text-sm">
-                    {pt.label}
+                    {t(pt.labelKey)}
                   </div>
                   <div className="text-xs opacity-70 mt-1">
-                    {pt.description}
+                    {t(pt.descKey)}
                   </div>
                 </button>
               ))}
             </div>
             {itemNeedsBom && (
               <p className="text-xs text-green-400 mt-2">
-                This item will have a BOM and/or routing
+                {t("items.wizard.needsBomHint")}
               </p>
             )}
           </div>
 
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              Product Name *
+              {t("orders.wizard.item.productName")}
             </label>
             <input
               type="text"
@@ -228,7 +233,7 @@ export default function ItemCreationWizard({
               onChange={(e) =>
                 setNewItem({ ...newItem, name: e.target.value })
               }
-              placeholder="e.g. Custom Widget Assembly"
+              placeholder={t("orders.wizard.item.productNamePlaceholder")}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
             />
           </div>
@@ -236,7 +241,7 @@ export default function ItemCreationWizard({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                SKU (auto-generated)
+                {t("orders.wizard.item.skuAuto")}
               </label>
               <input
                 type="text"
@@ -250,12 +255,12 @@ export default function ItemCreationWizard({
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white font-mono"
               />
               <p className="text-xs text-gray-500 mt-1">
-                Auto-generated from type + timestamp
+                {t("orders.wizard.item.skuHint")}
               </p>
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Unit
+                {t("items.wizard.unit")}
               </label>
               <input
                 type="text"
@@ -273,7 +278,7 @@ export default function ItemCreationWizard({
 
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              Description
+              {t("items.wizard.description")}
             </label>
             <textarea
               value={newItem.description}
@@ -297,8 +302,8 @@ export default function ItemCreationWizard({
               className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-500 disabled:opacity-50"
             >
               {itemNeedsBom
-                ? "Next: Add BOM Components"
-                : "Next: Set Pricing"}
+                ? t("orders.wizard.item.nextBom")
+                : t("orders.wizard.item.nextPricing")}
             </button>
           </div>
         </div>
@@ -309,20 +314,19 @@ export default function ItemCreationWizard({
         <div className="space-y-4 max-h-[60vh] overflow-auto pr-2">
           <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
             <p className="text-blue-400 text-sm">
-              Add components, processes, and images for this
-              product. Costs are calculated automatically.
+              {t("orders.wizard.item.bomIntro")}
             </p>
           </div>
 
           {/* Image Dropbox */}
           <div>
             <label className="block text-sm text-gray-400 mb-2">
-              Product Images
+              {t("orders.wizard.item.productImages")}
             </label>
             <div
               role="button"
               tabIndex={0}
-              aria-label="Add product images"
+              aria-label={t("orders.wizard.item.addImagesAria")}
               onDrop={handleImageDrop}
               onDragOver={(e) => e.preventDefault()}
               onKeyDown={(e) => {
@@ -358,10 +362,10 @@ export default function ItemCreationWizard({
                 />
               </svg>
               <p className="text-gray-400 text-sm">
-                Drop images here or click to browse
+                {t("orders.wizard.item.dropImages")}
               </p>
               <p className="text-gray-500 text-xs mt-1">
-                For online marketplaces
+                {t("orders.wizard.item.forMarketplaces")}
               </p>
             </div>
             {imagePreviewUrls.length > 0 && (
@@ -370,7 +374,7 @@ export default function ItemCreationWizard({
                   <div key={idx} className="relative group">
                     <img
                       src={url}
-                      alt={`Preview ${idx + 1}`}
+                      alt={t("orders.wizard.item.previewAlt", { n: idx + 1 })}
                       className="w-16 h-16 object-cover rounded-lg border border-gray-700"
                     />
                     <button
@@ -392,7 +396,7 @@ export default function ItemCreationWizard({
           <div className="border-t border-gray-700 pt-4">
             <div className="flex justify-between items-center mb-2">
               <label className="text-sm text-gray-400">
-                BOM Components (Materials)
+                {t("orders.wizard.item.bomComponentsMaterials")}
               </label>
               <div className="flex gap-2">
                 <button
@@ -400,14 +404,14 @@ export default function ItemCreationWizard({
                   onClick={() => setShowMaterialWizard(true)}
                   className="text-xs px-2 py-1 bg-pink-600/20 border border-pink-500/30 text-pink-400 rounded hover:bg-pink-600/30"
                 >
-                  + Add Filament
+                  {t("items.wizard.addFilament")}
                 </button>
                 <button
                   type="button"
                   onClick={startSubComponent}
                   className="text-xs px-2 py-1 bg-purple-600/20 border border-purple-500/30 text-purple-400 rounded hover:bg-purple-600/30"
                 >
-                  + Create Component
+                  {t("items.wizard.createComponent")}
                 </button>
               </div>
             </div>
@@ -450,9 +454,9 @@ export default function ItemCreationWizard({
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
             >
               <option value="">
-                -- Select component or material to add --
+                {t("items.wizard.selectComponent")}
               </option>
-              <optgroup label="📦 Components & Supplies">
+              <optgroup label={t("items.wizard.optgroupComponents")}>
                 {components
                   .filter(
                     (c) =>
@@ -462,7 +466,7 @@ export default function ItemCreationWizard({
                       )
                   )
                   .map((c) => (
-                    <option key={c.id} value={c.id}>
+                    <option key={c.id} value={c.id} data-zh-skip>
                       {c.sku} - {c.name} ($
                       {parseFloat(
                         c.standard_cost ||
@@ -474,7 +478,7 @@ export default function ItemCreationWizard({
                     </option>
                   ))}
               </optgroup>
-              <optgroup label="🎨 Filament / Materials">
+              <optgroup label={t("items.wizard.optgroupMaterials")}>
                 {components
                   .filter(
                     (c) =>
@@ -484,8 +488,8 @@ export default function ItemCreationWizard({
                       )
                   )
                   .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} {c.in_stock ? "" : "(Out of Stock)"}{" "}
+                    <option key={c.id} value={c.id} data-zh-skip>
+                      {c.name} {c.in_stock ? "" : t("items.wizard.outOfStock")}{" "}
                       ($
                       {parseFloat(c.standard_cost || 0).toFixed(3)}/
                       {c.unit})
@@ -510,7 +514,7 @@ export default function ItemCreationWizard({
                       </span>
                       {line.is_material && (
                         <span className="text-xs bg-purple-600/30 text-purple-300 px-1.5 py-0.5 rounded">
-                          Filament
+                          {t("items.wizard.filamentBadge")}
                         </span>
                       )}
                     </div>
@@ -520,7 +524,7 @@ export default function ItemCreationWizard({
                   </div>
                   <div className="flex items-center gap-2">
                     <label className="text-gray-400 text-sm">
-                      Qty:
+                      {t("items.wizard.qty")}
                     </label>
                     <input
                       type="number"
@@ -570,7 +574,7 @@ export default function ItemCreationWizard({
               ))}
               <div className="p-3 flex justify-between items-center bg-gray-800/80">
                 <span className="text-white font-medium">
-                  Material Cost
+                  {t("items.wizard.materialCost")}
                 </span>
                 <span className="text-green-400 font-bold">
                   ${calculatedCost.toFixed(2)}
@@ -583,23 +587,23 @@ export default function ItemCreationWizard({
           <div className="border-t border-gray-700 pt-4">
             <div className="flex justify-between items-center mb-2">
               <label className="text-sm text-gray-400">
-                Manufacturing Processes
+                {t("orders.wizard.item.manufacturingProcesses")}
               </label>
               {routingTemplates.length > 0 && (
                 <select
                   value={selectedTemplate?.id ?? ""}
                   onChange={(e) => {
                     const tpl = routingTemplates.find(
-                      (t) => t.id === parseInt(e.target.value)
+                      (rt) => rt.id === parseInt(e.target.value)
                     );
                     applyRoutingTemplate(tpl || null);
                   }}
                   className="text-xs bg-gray-800 border border-gray-700 rounded px-2 py-1 text-gray-300"
                 >
-                  <option value="">Use Template...</option>
-                  {routingTemplates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name || t.code}
+                  <option value="">{t("orders.wizard.item.useTemplate")}</option>
+                  {routingTemplates.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id} data-zh-skip>
+                      {tpl.name || tpl.code}
                     </option>
                   ))}
                 </select>
@@ -615,9 +619,9 @@ export default function ItemCreationWizard({
               }}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
             >
-              <option value="">-- Add process step --</option>
+              <option value="">{t("orders.wizard.item.addProcess")}</option>
               {workCenters.map((wc) => (
-                <option key={wc.id} value={wc.id}>
+                <option key={wc.id} value={wc.id} data-zh-skip>
                   {wc.name} ($
                   {parseFloat(wc.total_rate_per_hour || 0).toFixed(
                     2
@@ -649,7 +653,7 @@ export default function ItemCreationWizard({
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="text-xs text-gray-400">
-                      Setup:
+                      {t("orders.wizard.item.setup")}
                     </div>
                     <input
                       type="number"
@@ -666,12 +670,12 @@ export default function ItemCreationWizard({
                       className="w-14 bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-center text-sm"
                     />
                     <span className="text-gray-500 text-xs">
-                      min
+                      {t("orders.wizard.item.min")}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="text-xs text-gray-400">
-                      Run:
+                      {t("orders.wizard.item.run")}
                     </div>
                     <input
                       type="number"
@@ -688,7 +692,7 @@ export default function ItemCreationWizard({
                       className="w-14 bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white text-center text-sm"
                     />
                     <span className="text-gray-500 text-xs">
-                      min
+                      {t("orders.wizard.item.min")}
                     </span>
                   </div>
                   <div className="text-purple-400 font-medium w-16 text-right text-sm">
@@ -722,7 +726,7 @@ export default function ItemCreationWizard({
               ))}
               <div className="p-3 flex justify-between items-center bg-purple-900/30">
                 <span className="text-white font-medium">
-                  Labor Cost
+                  {t("items.wizard.laborCost")}
                 </span>
                 <span className="text-purple-400 font-bold">
                   ${laborCost.toFixed(2)}
@@ -738,10 +742,10 @@ export default function ItemCreationWizard({
               <div className="flex justify-between items-center">
                 <div>
                   <span className="text-gray-400 text-sm">
-                    Total Product Cost
+                    {t("orders.wizard.item.totalProductCost")}
                   </span>
                   <div className="text-xs text-gray-500">
-                    Materials + Labor
+                    {t("orders.wizard.item.materialsPlusLabor")}
                   </div>
                 </div>
                 <span className="text-green-400 font-bold text-xl">
@@ -756,13 +760,13 @@ export default function ItemCreationWizard({
               onClick={() => setItemWizardStep(1)}
               className="px-4 py-2 text-gray-400 hover:text-white"
             >
-              Back
+              {t("orders.wizard.back")}
             </button>
             <button
               onClick={() => setItemWizardStep(3)}
               className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-500"
             >
-              Next: Set Pricing
+              {t("orders.wizard.item.nextPricing")}
             </button>
           </div>
         </div>
@@ -775,7 +779,7 @@ export default function ItemCreationWizard({
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <div className="text-gray-400 text-sm">
-                  Material Cost
+                  {t("items.wizard.materialCost")}
                 </div>
                 <div className="text-xl font-bold text-green-400">
                   ${calculatedCost.toFixed(2)}
@@ -783,7 +787,7 @@ export default function ItemCreationWizard({
               </div>
               <div>
                 <div className="text-gray-400 text-sm">
-                  Labor Cost
+                  {t("items.wizard.laborCost")}
                 </div>
                 <div className="text-xl font-bold text-purple-400">
                   ${laborCost.toFixed(2)}
@@ -791,7 +795,7 @@ export default function ItemCreationWizard({
               </div>
               <div>
                 <div className="text-gray-400 text-sm">
-                  Total Cost
+                  {t("items.wizard.totalCost")}
                 </div>
                 <div className="text-xl font-bold text-white">
                   ${totalCost.toFixed(2)}
@@ -802,7 +806,7 @@ export default function ItemCreationWizard({
 
           <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
             <div className="text-gray-400 text-sm mb-2">
-              <label>Target Margin %</label>
+              <label>{t("orders.wizard.item.targetMarginPct")}</label>
             </div>
             <input
               type="number"
@@ -820,13 +824,13 @@ export default function ItemCreationWizard({
             <div className="flex justify-between items-center">
               <div>
                 <div className="text-gray-400 text-sm">
-                  Suggested Selling Price
+                  {t("orders.wizard.item.suggestedPrice")}
                 </div>
                 <div className="text-3xl font-bold text-green-400">
                   ${suggestedPrice.toFixed(2)}
                 </div>
                 <div className="text-gray-500 text-xs mt-1">
-                  Based on {targetMargin}% margin
+                  {t("orders.wizard.item.basedOnMargin", { margin: targetMargin })}
                 </div>
               </div>
               <button
@@ -838,7 +842,7 @@ export default function ItemCreationWizard({
                 }
                 className="px-4 py-2 bg-green-600/20 border border-green-500/30 text-green-400 rounded-lg hover:bg-green-600/30"
               >
-                Use Suggested
+                {t("orders.wizard.item.useSuggested")}
               </button>
             </div>
           </div>
@@ -846,7 +850,7 @@ export default function ItemCreationWizard({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Standard Cost
+                {t("items.wizard.standardCost")}
               </label>
               <input
                 type="number"
@@ -862,12 +866,12 @@ export default function ItemCreationWizard({
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white"
               />
               <p className="text-xs text-gray-500 mt-1">
-                Auto-filled from BOM + Labor
+                {t("items.wizard.standardCostHint")}
               </p>
             </div>
             <div>
               <label className="block text-sm text-gray-400 mb-1">
-                Selling Price *
+                {t("orders.wizard.item.sellingPriceRequired")}
               </label>
               <input
                 type="number"
@@ -890,12 +894,12 @@ export default function ItemCreationWizard({
           {newItem.selling_price > 0 && totalCost > 0 && (
             <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
               <div className="text-gray-400 text-sm mb-2">
-                Actual Margin Preview
+                {t("orders.wizard.item.actualMarginPreview")}
               </div>
               <div className="flex gap-8">
                 <div>
                   <div className="text-gray-500 text-xs">
-                    Gross Profit
+                    {t("orders.wizard.item.grossProfit")}
                   </div>
                   <div className="text-white font-medium">
                     $
@@ -904,7 +908,7 @@ export default function ItemCreationWizard({
                 </div>
                 <div>
                   <div className="text-gray-500 text-xs">
-                    Margin %
+                    {t("orders.wizard.item.marginPct")}
                   </div>
                   <div
                     className={`font-medium ${
@@ -926,7 +930,7 @@ export default function ItemCreationWizard({
                 </div>
                 <div>
                   <div className="text-gray-500 text-xs">
-                    Markup %
+                    {t("orders.wizard.item.markupPct")}
                   </div>
                   <div className="text-white font-medium">
                     {(
@@ -948,7 +952,7 @@ export default function ItemCreationWizard({
               }
               className="px-4 py-2 text-gray-400 hover:text-white"
             >
-              Back
+              {t("orders.wizard.back")}
             </button>
             <button
               onClick={onSave}
@@ -956,8 +960,8 @@ export default function ItemCreationWizard({
               className="px-6 py-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-500 hover:to-emerald-500 disabled:opacity-50"
             >
               {loading
-                ? "Creating..."
-                : "Create Product & Add to Order"}
+                ? t("orders.wizard.item.creating")
+                : t("orders.wizard.item.createAndAdd")}
             </button>
           </div>
         </div>

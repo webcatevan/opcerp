@@ -704,22 +704,28 @@ def _infer_base_material(material_type_code: str) -> str:
     return "PLA"
 
 
-# Column name variations for CSV parsing
+# Column name variations for CSV parsing (EN + zh-CN / zh-TW aliases)
 _SKU_COLS = ["sku", "SKU", "Sku"]
-_NAME_COLS = ["name", "Name", "Product Name"]
-_CATEGORY_COLS = ["category", "Category", "CATEGORY", "Category Name"]
+_NAME_COLS = ["name", "Name", "Product Name", "名称", "名稱"]
+_CATEGORY_COLS = [
+    "category", "Category", "CATEGORY", "Category Name", "分类", "分類",
+]
 _MATERIAL_TYPE_COLS = [
     "material type", "Material Type", "material_type", "Material_Type",
+    "材料类型", "材料類型",
 ]
 _COLOR_NAME_COLS = [
     "material color name", "Material Color Name", "material_color_name",
-    "Color Name", "color name",
+    "Color Name", "color name", "材料颜色名称", "材料顏色名稱", "颜色名称", "顏色名稱",
 ]
-_HEX_COLS = ["hex code", "HEX Code", "hex_code", "HEX", "hex"]
-_PRICE_COLS = ["price", "Price", "PRICE"]
+_HEX_COLS = [
+    "hex code", "HEX Code", "hex_code", "HEX", "hex",
+    "十六进制色值", "十六進位色值", "色值",
+]
+_PRICE_COLS = ["price", "Price", "PRICE", "价格", "價格"]
 _ON_HAND_COLS = [
     "on hand (g)", "On Hand (g)", "on_hand_g", "On Hand", "on hand",
-    "quantity", "Quantity",
+    "quantity", "Quantity", "库存(克)", "庫存(克)", "库存", "庫存",
 ]
 
 

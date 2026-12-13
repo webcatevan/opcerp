@@ -10,6 +10,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../../config/api";
 import { useToast } from "../Toast";
+import { useI18n } from "../../hooks/useI18n";
 import DiscountFields from "../discounts/DiscountFields";
 import QuoteLineExtras from "./QuoteLineExtras";
 import QuoteTotalsPanel from "./QuoteTotalsPanel";
@@ -47,6 +48,7 @@ const isShippingTaxable = (state) => {
 export default function QuoteFormModal({ quote, onSave, onClose }) {
   const navigate = useNavigate();
   const toast = useToast();
+  const { t } = useI18n();
   const [step, setStep] = useState(quote ? 2 : 1);
   const [products, setProducts] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -265,18 +267,18 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (lineItems.length === 0) {
-      toast.error("Add at least one line item");
+      toast.error(t("quotes.form.toast.addLine"));
       return;
     }
 
     for (const li of lineItems) {
       const unitPrice = Number(li.unit_price);
       if (!li.product_name || li.unit_price === "" || li.unit_price === null || Number.isNaN(unitPrice)) {
-        toast.error("Each line item needs a description and unit price");
+        toast.error(t("quotes.form.toast.lineNeedsPrice"));
         return;
       }
       if (unitPrice < 0) {
-        toast.error("Line item unit prices cannot be negative");
+        toast.error(t("quotes.form.toast.negativePrice"));
         return;
       }
     }
@@ -288,7 +290,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
     }
 
     if (saveAsCustomer && !form.customer_email) {
-      toast.error("Customer email is required to save as new customer");
+      toast.error(t("quotes.form.toast.emailRequired"));
       return;
     }
 
@@ -316,11 +318,13 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
         if (customerRes.ok) {
           const newCustomer = await customerRes.json();
           customerId = newCustomer.id;
-          toast.success(`Customer ${newCustomer.customer_number} created`);
+          toast.success(
+            t("quotes.form.toast.customerCreated", { number: newCustomer.customer_number }),
+          );
         } else {
           const err = await customerRes.json();
           if (err.detail?.includes("already exists")) {
-            toast.info("Customer already exists, linking to quote");
+            toast.info(t("quotes.form.toast.customerExists"));
           }
         }
       } catch (err) {
@@ -383,14 +387,16 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
   const quoteDiscountLabel =
     quoteDiscount.discount_label || defaultDiscountLabel(quoteDiscount.discount_type, quoteDiscount.discount_value);
 
+  const formTitle = quote ? t("quotes.form.editTitle") : t("quotes.new");
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto" data-zh-skip>
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20">
         <div className="fixed inset-0 bg-black/70" onClick={onClose} />
         <div className="relative bg-gray-900 border border-gray-700 rounded-xl shadow-xl max-w-4xl w-full mx-auto p-6">
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-lg font-semibold text-white">
-              {quote ? "Edit Quote" : "New Quote"} - Step {step} of 2
+              {t("quotes.form.stepOf", { title: formTitle, step })}
             </h3>
             <button onClick={onClose} className="text-gray-400 hover:text-white">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -408,21 +414,21 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
           {step === 1 && (
             <div className="space-y-4">
               <div>
-                <h4 className="text-white font-medium mb-2">Add Products</h4>
+                <h4 className="text-white font-medium mb-2">{t("quotes.form.addProducts")}</h4>
                 <p className="text-gray-400 text-sm mb-4">
-                  Select products or add one-time fees for this quote, or{" "}
+                  {t("quotes.form.addProductsHint")}{" "}
                   <button
                     onClick={() => navigate("/admin/items?action=new")}
                     className="text-blue-400 hover:underline"
                   >
-                    create a new product first
+                    {t("quotes.form.createProductFirst")}
                   </button>
                 </p>
               </div>
 
               <div
                 role="tablist"
-                aria-label="Quote line item type"
+                aria-label={t("quotes.form.lineTypeAria")}
                 className="flex gap-1 bg-gray-800 p-1 rounded-lg"
               >
                 <button
@@ -439,7 +445,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                       : "text-gray-400 hover:text-white hover:bg-gray-700"
                   }`}
                 >
-                  Products
+                  {t("quotes.form.tab.products")}
                 </button>
                 <button
                   type="button"
@@ -455,7 +461,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                       : "text-gray-400 hover:text-white hover:bg-gray-700"
                   }`}
                 >
-                  Fees
+                  {t("quotes.form.tab.fees")}
                 </button>
               </div>
 
@@ -470,7 +476,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                   <div className="relative">
                     <input
                       type="text"
-                      placeholder="Search products by SKU or name..."
+                      placeholder={t("quotes.form.searchPlaceholder")}
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white pl-10"
@@ -499,8 +505,8 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                     ) : filteredProducts.length === 0 ? (
                       <div className="col-span-full text-center py-8 text-gray-500">
                         {productSearch.trim()
-                          ? `No products found matching "${productSearch}"`
-                          : "No finished goods available."}
+                          ? t("quotes.form.noProductsMatch", { search: productSearch })
+                          : t("quotes.form.noFinishedGoods")}
                       </div>
                     ) : (
                       filteredProducts.map((product) => {
@@ -521,7 +527,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                               </span>
                               {inCart && (
                                 <span className="text-xs bg-blue-600 text-white px-2 py-0.5 rounded-full">
-                                  Added
+                                  {t("quotes.form.added")}
                                 </span>
                               )}
                             </div>
@@ -543,19 +549,19 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_96px_140px_auto] gap-3 items-end">
                     <div>
                       <label className="block text-xs font-medium text-gray-400 mb-1">
-                        Description
+                        {t("quotes.form.fee.description")}
                       </label>
                       <input
                         type="text"
                         value={feeDescription}
                         onChange={(e) => setFeeDescription(e.target.value)}
-                        placeholder="Engineering fee"
+                        placeholder={t("quotes.form.fee.descriptionPlaceholder")}
                         className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-gray-400 mb-1">
-                        Qty
+                        {t("quotes.col.qty")}
                       </label>
                       <input
                         type="number"
@@ -568,7 +574,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-gray-400 mb-1">
-                        Unit Price
+                        {t("quotes.form.fee.unitPrice")}
                       </label>
                       <input
                         type="number"
@@ -591,7 +597,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                       }
                       className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Add
+                      {t("quotes.form.fee.add")}
                     </button>
                   </div>
                 </div>
@@ -601,7 +607,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
               {lineItems.length > 0 && (
                 <div className="border-t border-gray-700 pt-4">
                   <h4 className="text-white font-medium mb-3">
-                    Selected Items ({lineItems.length})
+                    {t("quotes.form.selectedItems", { count: lineItems.length })}
                   </h4>
                   <div className="bg-gray-800/50 rounded-lg border border-gray-700 divide-y divide-gray-700">
                     {lineItems.map((li, idx) => (
@@ -611,7 +617,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                             <div className="flex items-center gap-2">
                               {li.line_type === "service" && (
                                 <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 rounded">
-                                  FEE
+                                  {t("quotes.form.feeBadge")}
                                 </span>
                               )}
                               {li.line_type === "service" ? (
@@ -630,7 +636,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                             )}
                           </div>
                           <div className="flex items-center gap-2">
-                            <label className="text-gray-400 text-sm">Qty:</label>
+                            <label className="text-gray-400 text-sm">{t("quotes.form.qtyLabel")}</label>
                             <input
                               type="number"
                               min="1"
@@ -660,7 +666,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                           <button
                             onClick={() => handleRemoveLine(idx)}
                             className="text-red-400 hover:text-red-300 p-1"
-                            title="Remove"
+                            title={t("quotes.form.remove")}
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -676,7 +682,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                       </div>
                     ))}
                     <div className="p-3 flex justify-between bg-gray-800/80">
-                      <span className="text-white font-medium">Items total</span>
+                      <span className="text-white font-medium">{t("quotes.form.totals.itemsTotal")}</span>
                       <span className="text-green-400 font-bold">${totals.itemsTotal.toFixed(2)}</span>
                     </div>
                   </div>
@@ -688,14 +694,14 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                   onClick={onClose}
                   className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
                 >
-                  Cancel
+                  {t("quotes.form.cancel")}
                 </button>
                 <button
                   onClick={() => setStep(2)}
                   disabled={lineItems.length === 0}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Continue
+                  {t("quotes.form.continue")}
                 </button>
               </div>
             </div>
@@ -709,14 +715,14 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                   <h4 className="text-white font-medium">
                     {lineItems.length === 1
                       ? lineItems[0].product_name
-                      : `${lineItems.length} items`}
+                      : t("quotes.itemsCount", { count: lineItems.length })}
                   </h4>
                   <button
                     type="button"
                     onClick={() => setStep(1)}
                     className="text-blue-400 text-sm hover:underline"
                   >
-                    Edit Items
+                    {t("quotes.form.editItems")}
                   </button>
                 </div>
                 {lineItems.length > 1 && (
@@ -726,7 +732,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                         <span className="text-gray-300 truncate flex items-center gap-2">
                           {li.line_type === "service" && (
                             <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 rounded">
-                              FEE
+                              {t("quotes.form.feeBadge")}
                             </span>
                           )}
                           <span>{li.product_name} x{li.quantity}</span>
@@ -742,17 +748,21 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
 
               {/* Customer Info */}
               <div className="border-t border-gray-700 pt-4">
-                <h4 className="text-sm font-medium text-gray-300 mb-3">Customer Information</h4>
+                <h4 className="text-sm font-medium text-gray-300 mb-3">
+                  {t("quotes.form.customerInfo")}
+                </h4>
 
                 {customers.length > 0 && (
                   <div className="mb-4">
-                    <label className="block text-sm text-gray-400 mb-1">Select Existing Customer</label>
+                    <label className="block text-sm text-gray-400 mb-1">
+                      {t("quotes.form.selectExistingCustomer")}
+                    </label>
                     <select
                       value={form.customer_id || ""}
                       onChange={handleCustomerSelect}
                       className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
                     >
-                      <option value="">-- Enter customer manually --</option>
+                      <option value="">{t("quotes.form.enterManually")}</option>
                       {customers.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.first_name} {c.last_name} ({c.email})
@@ -766,14 +776,16 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                 {customerDiscount && (
                   <div className="bg-green-900/20 border border-green-500/30 rounded-lg px-4 py-3 mb-4 flex items-center gap-2">
                     <span className="text-green-400 font-medium text-sm">
-                      {customerDiscount}% customer discount will be applied
+                      {t("quotes.form.customerDiscountApplied", { percent: customerDiscount })}
                     </span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm text-gray-400 mb-1">Customer Name</label>
+                    <label className="block text-sm text-gray-400 mb-1">
+                      {t("quotes.form.customerName")}
+                    </label>
                     <input
                       type="text"
                       value={form.customer_name}
@@ -782,7 +794,9 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm text-gray-400 mb-1">Customer Email</label>
+                    <label className="block text-sm text-gray-400 mb-1">
+                      {t("quotes.form.customerEmail")}
+                    </label>
                     <input
                       type="email"
                       value={form.customer_email}
@@ -802,7 +816,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                         className="w-4 h-4 rounded bg-gray-700 border-gray-600 text-blue-600"
                       />
                       <span className="text-sm text-gray-300">
-                        Save as new customer record
+                        {t("quotes.form.saveAsCustomer")}
                       </span>
                     </label>
                   </div>
@@ -813,7 +827,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
               <div className="border-t border-gray-700 pt-4">
                 <DiscountFields
                   idPrefix="quote-discount"
-                  title="Quote discount"
+                  title={t("quotes.form.quoteDiscount")}
                   type={form.discount_type}
                   value={form.discount_value}
                   label={form.discount_label}
@@ -825,7 +839,9 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
               <div className="border-t border-gray-700 pt-4 space-y-4">
                 {taxRates.length >= 2 ? (
                   <div>
-                    <label className="block text-sm text-gray-400 mb-1">Tax Rate</label>
+                    <label className="block text-sm text-gray-400 mb-1">
+                      {t("quotes.form.taxRate")}
+                    </label>
                     <select
                       value={form.tax_rate_id || ""}
                       onChange={(e) => setForm((f) => ({
@@ -835,7 +851,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                       }))}
                       className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
                     >
-                      <option value="">No tax</option>
+                      <option value="">{t("quotes.form.noTax")}</option>
                       {taxRates.map((tr) => (
                         <option key={tr.id} value={tr.id}>
                           {tr.name} ({tr.rate_percent.toFixed(2)}%){tr.is_default ? " ★" : ""}
@@ -853,12 +869,17 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                       className="w-5 h-5 rounded bg-gray-700 border-gray-600 text-blue-600"
                     />
                     <label htmlFor="apply_tax" className="text-white">
-                      Apply {companySettings.tax_name || "Sales Tax"} ({companySettings.tax_rate_percent?.toFixed(2)}%)
+                      {t("quotes.form.applyTax", {
+                        name: companySettings.tax_name || t("quotes.form.salesTax"),
+                        percent: companySettings.tax_rate_percent?.toFixed(2),
+                      })}
                     </label>
                   </div>
                 )}
                 <div>
-                  <label className="block text-sm text-gray-400 mb-1">Shipping Cost</label>
+                  <label className="block text-sm text-gray-400 mb-1">
+                    {t("quotes.form.shippingCost")}
+                  </label>
                   <div className="relative w-40">
                     <span className="absolute left-3 top-2 text-gray-400">$</span>
                     <input
@@ -878,23 +899,27 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
               <div className="border-t border-gray-700 pt-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm text-gray-400 mb-1">Notes (printed on the quote)</label>
+                    <label className="block text-sm text-gray-400 mb-1">
+                      {t("quotes.form.notesCustomer")}
+                    </label>
                     <textarea
                       value={form.customer_notes}
                       onChange={(e) => setForm((f) => ({ ...f, customer_notes: e.target.value }))}
                       className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
                       rows={2}
-                      placeholder="Shown to the customer in the Notes section of the PDF"
+                      placeholder={t("quotes.form.notesCustomerPlaceholder")}
                     />
                   </div>
                   <div>
-                    <label className="block text-sm text-gray-400 mb-1">Internal Notes (never printed)</label>
+                    <label className="block text-sm text-gray-400 mb-1">
+                      {t("quotes.form.notesInternal")}
+                    </label>
                     <textarea
                       value={form.admin_notes}
                       onChange={(e) => setForm((f) => ({ ...f, admin_notes: e.target.value }))}
                       className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
                       rows={2}
-                      placeholder="Internal notes..."
+                      placeholder={t("quotes.form.notesInternalPlaceholder")}
                     />
                   </div>
                 </div>
@@ -903,7 +928,9 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
               {/* Valid Days */}
               {!quote && (
                 <div>
-                  <label className="block text-sm text-gray-400 mb-1">Quote Valid For (days)</label>
+                  <label className="block text-sm text-gray-400 mb-1">
+                    {t("quotes.form.validDays")}
+                  </label>
                   <input
                     type="number"
                     min="1"
@@ -930,7 +957,7 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                   onClick={() => setStep(1)}
                   className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
                 >
-                  Back
+                  {t("quotes.form.back")}
                 </button>
                 <div className="flex gap-3">
                   <button
@@ -938,14 +965,18 @@ export default function QuoteFormModal({ quote, onSave, onClose }) {
                     onClick={onClose}
                     className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600"
                   >
-                    Cancel
+                    {t("quotes.form.cancel")}
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
                     className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
                   >
-                    {saving ? "Saving..." : quote ? "Update Quote" : "Create Quote"}
+                    {saving
+                      ? t("quotes.form.saving")
+                      : quote
+                        ? t("quotes.form.update")
+                        : t("quotes.form.create")}
                   </button>
                 </div>
               </div>

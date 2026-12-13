@@ -7,23 +7,25 @@
  */
 import DiscountFields from "../discounts/DiscountFields";
 import { money, negativeMoney } from "../../lib/discounts";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function QuoteLineExtras({ line, index, totals, onChange }) {
+  const { t } = useI18n();
   return (
-    <div className="mt-2 space-y-2">
+    <div className="mt-2 space-y-2" data-zh-skip>
       <textarea
-        aria-label={`Description for ${line.product_name}`}
+        aria-label={t("quotes.form.line.descriptionAria", { name: line.product_name })}
         value={line.description || ""}
         onChange={(e) => onChange("description", e.target.value)}
         rows={Math.min(5, Math.max(2, (line.description || "").split("\n").length))}
         maxLength={4000}
-        placeholder="Description printed under the item name (optional)"
+        placeholder={t("quotes.form.line.descriptionPlaceholder")}
         className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white text-sm"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <DiscountFields
           idPrefix={`line-${index}-discount`}
-          title="Line discount"
+          title={t("quotes.form.line.discount")}
           compact
           type={line.discount_type}
           value={line.discount_value}

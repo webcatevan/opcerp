@@ -139,6 +139,11 @@ alwaysApply: false
 - **实现**：资源调度服务；dispatch API。
 - **代码**：`backend/app/api/v1/endpoints/scheduling.py`、`dispatch.py`；`backend/app/services/resource_scheduling.py`、`dispatch_service.py`
 
+### 产能负荷平衡
+- **说明**：按时间窗口汇总工作中心已排 / 未排工时，对比日产能，标出超载并给出同类型工作中心间的负荷再平衡建议。
+- **实现**：`capacity_planning_service` 负荷报告；`GET /scheduling/capacity/load-balance`；生产页「产能负荷」视图。
+- **代码**：`backend/app/services/capacity_planning_service.py`；`backend/app/api/v1/endpoints/scheduling.py`；`frontend/src/components/production/CapacityLoadBoard.jsx`；`frontend/src/pages/admin/AdminProduction.jsx`
+
 ---
 
 ## 库存
@@ -149,9 +154,14 @@ alwaysApply: false
 - **代码**：`frontend/src/pages/admin/AdminItems.jsx`；`frontend/src/components/ItemForm.jsx`、`items/*`；`frontend/src/lib/weightUnit.js`；`backend/app/api/v1/endpoints/items.py`、`materials.py`、`product_sources.py`、`products.py`；`backend/app/services/item_service.py`、`material_service.py`、`item_cost_service.py`；`backend/app/core/uom_config.py`；`backend/app/models/product.py`、`product_source.py`、`material.py`、`item_category.py`
 
 ### 物料清单（BOM）
-- **说明**：多层 BOM、用量、成本滚动；与工艺同步。
-- **实现**：BOM/Lines CRUD；组件成本；`bom_routing_sync`。
-- **代码**：`frontend/src/pages/admin/AdminBOM.jsx`；`frontend/src/components/bom/*`；`backend/app/api/v1/endpoints/admin/bom.py`；`backend/app/services/bom_service.py`、`bom_management_service.py`、`bom_component_cost.py`、`bom_routing_sync.py`；`backend/app/models/bom.py`
+- **说明**：多层 BOM、用量、成本滚动；与工艺同步；支持多级展开查看。
+- **实现**：BOM/Lines CRUD；组件成本；`bom_routing_sync`；管理端 / MRP 共用爆炸语义。
+- **代码**：`frontend/src/pages/admin/AdminBOM.jsx`；`frontend/src/components/bom/*`；`backend/app/api/v1/endpoints/admin/bom.py`；`backend/app/services/bom_service.py`、`bom_management_service.py`、`bom_component_cost.py`、`bom_routing_sync.py`、`requirement_explosion.py`；`backend/app/models/bom.py`
+
+### MRP 计划（多级展开 / 净需求 / 提前期到排）
+- **说明**：按销售与生产需求做 BOM/工艺物料多级展开；毛需求扣减现有与在途后算净短缺；按提前期回推子装配需用日与采购建议下单日；可生成计划订单。
+- **实现**：`explode_requirements`（工艺优先、BOM 回退、子件递归）；`calculate_net_requirements`（净 = 毛 − 现有 − 在途 + 安全库存，单桶）；`offset_need_date` + 默认开启 `MRP_ENABLE_SUB_ASSEMBLY_CASCADING`；Buy List 展示需用日 / 建议下单日。
+- **代码**：`backend/app/services/requirement_explosion.py`、`mrp.py`、`mrp_release.py`、`buy_list_service.py`；`backend/app/api/v1/endpoints/mrp.py`、`buy_list.py`；`frontend/src/components/purchasing/BuyListTab.jsx`、`LowStockTab.jsx`
 
 ### 库位
 - **说明**：仓库/库位主数据。
@@ -173,8 +183,8 @@ alwaysApply: false
 ## 采购
 
 ### 采购（供应商 / PO / 采购清单）
-- **说明**：供应商、采购订单、收货、单据附件；Buy List 短缺补货。
-- **实现**：Vendor/PO 服务；MRP/短缺进 Buy List；PO 可转库存；文档上传。
+- **说明**：供应商、采购订单、收货、单据附件；Buy List 按净短缺与提前期给出建议量 / 需用日 / 建议下单日。
+- **实现**：Vendor/PO 服务；MRP/短缺进 Buy List（含 lead-time 到排）；PO 可转库存；文档上传。
 - **代码**：`frontend/src/pages/admin/AdminPurchasing.jsx`；`frontend/src/components/purchasing/*`；`backend/app/api/v1/endpoints/vendors.py`、`purchase_orders.py`、`po_documents.py`、`vendor_items.py`、`buy_list.py`、`mrp.py`；`backend/app/services/vendor_service.py`、`purchase_order_service.py`、`buy_list_service.py`、`mrp.py`、`mrp_release.py`；`backend/app/models/vendor.py`、`purchase_order.py`、`mrp.py`
 
 ### 导入物料

@@ -1,8 +1,9 @@
 // Customer status options and styling (static for Tailwind purge safety)
+// Labels use labelKey; translate at render with t().
 export const STATUS_OPTIONS = [
-  { value: "active", label: "Active", color: "green" },
-  { value: "inactive", label: "Inactive", color: "gray" },
-  { value: "suspended", label: "Suspended", color: "red" },
+  { value: "active", labelKey: "customers.status.active", color: "green" },
+  { value: "inactive", labelKey: "customers.status.inactive", color: "gray" },
+  { value: "suspended", labelKey: "customers.status.suspended", color: "red" },
 ];
 
 const STATUS_CLASS = {
@@ -17,17 +18,17 @@ export function getStatusStyle(status) {
   return STATUS_CLASS[found.color];
 }
 
-// Payment terms — single source of truth for options + labels
+// Payment terms — single source of truth for options + label keys
 export const PAYMENT_TERMS_OPTIONS = [
-  { value: "cod", label: "COD (Cash on Delivery)" },
-  { value: "prepay", label: "Prepay" },
-  { value: "net15", label: "Net 15" },
-  { value: "net30", label: "Net 30" },
-  { value: "card_on_file", label: "Card on File" },
+  { value: "cod", labelKey: "customers.modal.terms.cod" },
+  { value: "prepay", labelKey: "customers.modal.terms.prepay" },
+  { value: "net15", labelKey: "customers.modal.terms.net15" },
+  { value: "net30", labelKey: "customers.modal.terms.net30" },
+  { value: "card_on_file", labelKey: "customers.modal.terms.cardOnFile" },
 ];
 
 export const PAYMENT_TERMS_LABELS = Object.fromEntries(
-  PAYMENT_TERMS_OPTIONS.map((o) => [o.value, o.label])
+  PAYMENT_TERMS_OPTIONS.map((o) => [o.value, o.labelKey])
 );
 
 // Format phone number as (XXX) XXX-XXXX

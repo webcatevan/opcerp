@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { API_URL } from "../config/api";
+import { useI18n } from "../hooks/useI18n";
 import { useToast } from "./Toast";
 import Modal from "./Modal";
 import QCInspectionPhotos from "./QCInspectionPhotos";
@@ -7,14 +8,15 @@ import QCInspectionPhotos from "./QCInspectionPhotos";
 // Result options. Explicit Tailwind class strings (no dynamic class names, which
 // Tailwind would purge). Pass/Fail are the common path; Waive (accept despite a
 // defect, attributed to the operator) and Conditional are the full-QMS additions.
-const RESULTS = [
-  { value: "passed", label: "Pass", hint: "Quality acceptable",
+// Labels/hints are looked up via quality.qc.result.* — API values stay English.
+const RESULT_STYLES = [
+  { value: "passed",
     sel: "border-[var(--status-green)] bg-[var(--status-green-tint)]", txt: "text-[var(--status-green)]", fade: "text-[var(--status-green)]/70", btn: "bg-[var(--orange)] hover:bg-[var(--orange-press)]" },
-  { value: "failed", label: "Fail", hint: "Quality issues found",
+  { value: "failed",
     sel: "border-[var(--status-red)] bg-[var(--status-red-tint)]", txt: "text-[var(--status-red)]", fade: "text-[var(--status-red)]/70", btn: "bg-[var(--orange)] hover:bg-[var(--orange-press)]" },
-  { value: "waived", label: "Waive", hint: "Accept despite a defect",
+  { value: "waived",
     sel: "border-[var(--status-amber)] bg-[var(--status-amber-tint)]", txt: "text-[var(--status-amber)]", fade: "text-[var(--status-amber)]/70", btn: "bg-[var(--orange)] hover:bg-[var(--orange-press)]" },
-  { value: "conditional", label: "Conditional", hint: "Accept with conditions",
+  { value: "conditional",
     sel: "border-[var(--ink-3)] bg-[var(--paper-sunk)]", txt: "text-[var(--ink)]", fade: "text-[var(--ink-3)]", btn: "bg-[var(--orange)] hover:bg-[var(--orange-press)]" },
 ];
 
@@ -60,6 +62,7 @@ const numOrNull = (s) => (s === "" || s === null ? null : Number(s));
 
 export default function QCInspectionModal({ productionOrder, onClose, onComplete }) {
   const toast = useToast();
+  const { t } = useI18n();
   const [result, setResult] = useState("passed");
   const [quantityPassed, setQuantityPassed] = useState("");
   const [quantityFailed, setQuantityFailed] = useState("");
@@ -74,7 +77,17 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
   const [operations, setOperations] = useState([]);
   const [seededPlan, setSeededPlan] = useState(null); // {code, name} when the grid was seeded from a plan
 
-  const selected = RESULTS.find((r) => r.value === result) || RESULTS[0];
+  const results = useMemo(
+    () =>
+      RESULT_STYLES.map((r) => ({
+        ...r,
+        label: t(`quality.qc.result.${r.value}`),
+        hint: t(`quality.qc.result.${r.value}Hint`),
+      })),
+    [t],
+  );
+
+  const selected = results.find((r) => r.value === result) || results[0];
   const needsDefect = result !== "passed"; // fail/waive/conditional may carry a defect
 
   useEffect(() => {
@@ -158,7 +171,7 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
       // identity is its quality_plan_characteristic_id, and its (read-only)
       // name comes from the plan, so it must never block submit.
       if (entered.some((m) => m.quality_plan_characteristic_id == null && !m.characteristic.trim())) {
-        toast.error("Add a characteristic for each measurement row, or remove the row.");
+        toast.error(t("quality.qc.toast.needCharacteristic"));
         return; // the finally block re-enables the submit button
       }
 
@@ -198,9 +211,9 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
       if (res.ok) {
         const data = await res.json();
         if (result === "failed") {
-          toast.warning(data.message || "QC inspection failed");
+          toast.warning(data.message || t("quality.qc.toast.failed"));
         } else {
-          toast.success(data.message || "QC inspection recorded");
+          toast.success(data.message || t("quality.qc.toast.recorded"));
         }
         if (data.warnings?.length) {
           data.warnings.forEach((w) => toast.warning(w));
@@ -212,10 +225,10 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
         }
       } else {
         const err = await res.json().catch(() => ({}));
-        toast.error(err.detail || "Failed to submit QC inspection");
+        toast.error(err.detail || t("quality.qc.toast.submitFailed"));
       }
     } catch (catchErr) {
-      toast.error(catchErr.message || "Network error");
+      toast.error(catchErr.message || t("quality.qc.networkError"));
     } finally {
       setSubmitting(false);
     }
@@ -230,36 +243,41 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
     // The inspection is already saved, so ANY exit here (Done, header ×, backdrop,
     // Escape) must run onComplete so the parent refetches and shows fresh QC state.
     return (
-      <Modal isOpen={true} onClose={onComplete} title="QC Inspection" variant="workbench" className="w-full max-w-2xl p-6">
-        <div className="flex justify-between items-center mb-6">
+      <Modal isOpen={true} onClose={onComplete} title={t("quality.qc.title")} variant="workbench" className="w-full max-w-2xl p-6">
+        <div className="flex justify-between items-center mb-6" data-zh-skip>
           <div>
-            <h2 className="text-xl font-bold text-[var(--ink)]">Inspection recorded</h2>
+            <h2 className="text-xl font-bold text-[var(--ink)]">{t("quality.qc.recorded")}</h2>
             <p className="text-[var(--ink-3)] text-sm mt-1">
-              {productionOrder.code} — attach photos (optional)
+              {t("quality.qc.attachPhotos", { code: productionOrder.code })}
             </p>
           </div>
           <button onClick={onComplete} className="text-[var(--ink-3)] hover:text-[var(--ink)] text-xl">
             &times;
           </button>
         </div>
-        <QCInspectionPhotos inspectionId={recordedId} />
-        <div className="flex justify-end mt-6">
+        <div data-zh-skip>
+          <QCInspectionPhotos inspectionId={recordedId} />
+        </div>
+        <div className="flex justify-end mt-6" data-zh-skip>
           <button
             onClick={onComplete}
             className="px-4 py-2 bg-[var(--orange)] hover:bg-[var(--orange-press)] text-white rounded-lg"
           >
-            Done
+            {t("quality.qc.done")}
           </button>
         </div>
       </Modal>
     );
   }
 
+  const qty = productionOrder.quantity_completed || productionOrder.quantity_ordered;
+
   return (
-    <Modal isOpen={true} onClose={onClose} title="QC Inspection" variant="workbench" className="w-full max-w-2xl p-6">
+    <Modal isOpen={true} onClose={onClose} title={t("quality.qc.title")} variant="workbench" className="w-full max-w-2xl p-6">
+      <div data-zh-skip>
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h2 className="text-xl font-bold text-[var(--ink)]">QC Inspection</h2>
+          <h2 className="text-xl font-bold text-[var(--ink)]">{t("quality.qc.title")}</h2>
           <p className="text-[var(--ink-3)] text-sm mt-1">
             {productionOrder.code} -{" "}
             {productionOrder.product_name || productionOrder.product_sku}
@@ -273,22 +291,22 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
       {/* Order details */}
       <div className="bg-[var(--paper-sunk)] border border-[var(--rule-hair)] rounded-lg p-4 mb-6">
         <div className="flex justify-between text-sm mb-2">
-          <span className="text-[var(--ink-3)]">Quantity Completed:</span>
+          <span className="text-[var(--ink-3)]">{t("quality.qc.qtyCompleted")}</span>
           <span className="text-[var(--ink)] font-medium">
-            {productionOrder.quantity_completed || productionOrder.quantity_ordered} units
+            {t("quality.qc.units", { count: qty })}
           </span>
         </div>
         <div className="flex justify-between text-sm">
-          <span className="text-[var(--ink-3)]">Status:</span>
+          <span className="text-[var(--ink-3)]">{t("quality.qc.status")}</span>
           <span className="text-[var(--status-green)] font-medium">{productionOrder.status}</span>
         </div>
       </div>
 
       {/* Result selection */}
       <div className="mb-6">
-        <label className="block text-sm text-[var(--ink-3)] mb-3">Inspection Result *</label>
+        <label className="block text-sm text-[var(--ink-3)] mb-3">{t("quality.qc.resultLabel")}</label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {RESULTS.map((r) => (
+          {results.map((r) => (
             <button
               key={r.value}
               type="button"
@@ -311,28 +329,28 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
       {/* Quantities (optional) */}
       <div className="grid grid-cols-2 gap-4 mb-6">
         <div>
-          <label className="block text-sm text-[var(--ink-3)] mb-1">Quantity Passed</label>
+          <label className="block text-sm text-[var(--ink-3)] mb-1">{t("quality.qc.qtyPassed")}</label>
           <input type="number" min="0" value={quantityPassed}
             onChange={(e) => setQuantityPassed(e.target.value)}
-            placeholder="(whole order)" className={inputCls} />
+            placeholder={t("quality.qc.qtyPlaceholder")} className={inputCls} />
         </div>
         <div>
-          <label className="block text-sm text-[var(--ink-3)] mb-1">Quantity Failed</label>
+          <label className="block text-sm text-[var(--ink-3)] mb-1">{t("quality.qc.qtyFailed")}</label>
           <input type="number" min="0" value={quantityFailed}
             onChange={(e) => setQuantityFailed(e.target.value)}
-            placeholder="(whole order)" className={inputCls} />
+            placeholder={t("quality.qc.qtyPlaceholder")} className={inputCls} />
         </div>
         <p className="col-span-2 text-xs text-[var(--ink-4)] -mt-2">
-          Leave blank for a whole-order result; the unspecified side is derived.
+          {t("quality.qc.qtyHint")}
         </p>
       </div>
 
       {/* Operation (optional) */}
       {operations.length > 0 && (
         <div className="mb-6">
-          <label className="block text-sm text-[var(--ink-3)] mb-1">Operation inspected</label>
+          <label className="block text-sm text-[var(--ink-3)] mb-1">{t("quality.qc.operation")}</label>
           <select value={operationId} onChange={(e) => setOperationId(e.target.value)} className={inputCls}>
-            <option value="">Default (the order&apos;s QC step)</option>
+            <option value="">{t("quality.qc.operationDefault")}</option>
             {operations.map((op) => (
               <option key={op.id} value={op.id}>
                 #{op.sequence} {op.operation_name || op.operation_code}
@@ -346,10 +364,11 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
       {needsDefect && (
         <div className="mb-6">
           <label className="block text-sm text-[var(--ink-3)] mb-1">
-            Defect Reason {result === "failed" ? "(recommended)" : "(optional)"}
+            {t("quality.qc.defectReason")}{" "}
+            {result === "failed" ? t("quality.qc.recommended") : t("quality.qc.optional")}
           </label>
           <select value={defectReasonId} onChange={(e) => setDefectReasonId(e.target.value)} className={inputCls}>
-            <option value="">Select a defect reason…</option>
+            <option value="">{t("quality.qc.selectDefect")}</option>
             {defectReasons.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}{d.severity ? ` — ${d.severity}` : ""}
@@ -363,20 +382,25 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
           <label className="block text-sm text-[var(--ink-3)]">
-            {seededPlan ? "Characteristics (from plan)" : "Measurements (SPC)"}
+            {seededPlan
+              ? t("quality.qc.characteristicsFromPlan")
+              : t("quality.qc.measurements")}
           </label>
           <button type="button" onClick={addMeasurement}
-            className="text-sm text-[var(--ink-2)] hover:text-[var(--ink)]">+ Add measurement</button>
+            className="text-sm text-[var(--ink-2)] hover:text-[var(--ink)]">
+            {t("quality.qc.addMeasurement")}
+          </button>
         </div>
         {seededPlan && (
           <p className="text-xs text-[var(--ink-3)] mb-2">
-            Seeded from plan{" "}
-            <span className="font-mono text-[var(--ink-2)]">{seededPlan.code}</span>
-            {seededPlan.name ? ` — ${seededPlan.name}` : ""}. Record a reading for each characteristic.
+            {t("quality.qc.seededFrom", {
+              code: seededPlan.code,
+              namePart: seededPlan.name ? ` — ${seededPlan.name}` : "",
+            })}
           </p>
         )}
         {measurements.length === 0 ? (
-          <p className="text-xs text-[var(--ink-4)]">No measurements. Add one to record a dimensional/SPC reading.</p>
+          <p className="text-xs text-[var(--ink-4)]">{t("quality.qc.noMeasurements")}</p>
         ) : (
           <div className="space-y-2">
             {measurements.map((m, idx) => {
@@ -393,22 +417,22 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
                       )}
                     </div>
                     <div className="col-span-6 flex gap-2" role="group"
-                      aria-label={`${m.characteristic} result`}>
+                      aria-label={t("quality.qc.aria.resultGroup", { name: m.characteristic })}>
                       <button type="button" aria-pressed={m.conforms === true}
-                        aria-label={`${m.characteristic}: pass`}
+                        aria-label={t("quality.qc.aria.pass", { name: m.characteristic })}
                         onClick={() => setMeasurement(idx, "conforms", m.conforms === true ? null : true)}
                         className={`flex-1 px-3 py-2 rounded-lg border text-sm ${
                           m.conforms === true ? "border-[var(--status-green)] bg-[var(--status-green-tint)] text-[var(--status-green)]"
                             : "border-[var(--rule-hair)] bg-[var(--paper-sunk)] text-[var(--ink-2)] hover:border-[var(--ink-4)]"}`}>
-                        Pass
+                        {t("quality.qc.pass")}
                       </button>
                       <button type="button" aria-pressed={m.conforms === false}
-                        aria-label={`${m.characteristic}: fail`}
+                        aria-label={t("quality.qc.aria.fail", { name: m.characteristic })}
                         onClick={() => setMeasurement(idx, "conforms", m.conforms === false ? null : false)}
                         className={`flex-1 px-3 py-2 rounded-lg border text-sm ${
                           m.conforms === false ? "border-[var(--status-red)] bg-[var(--status-red-tint)] text-[var(--status-red)]"
                             : "border-[var(--rule-hair)] bg-[var(--paper-sunk)] text-[var(--ink-2)] hover:border-[var(--ink-4)]"}`}>
-                        Fail
+                        {t("quality.qc.fail")}
                       </button>
                     </div>
                     <div className="col-span-1" />
@@ -421,37 +445,45 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
               const ro = m.locked ? "bg-[var(--paper-sunk)] text-[var(--ink-3)] cursor-default" : "";
               return (
                 <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                  <input className={`${inputCls} col-span-3 ${ro}`} placeholder="Characteristic"
-                    aria-label="Characteristic" tabIndex={m.locked ? -1 : undefined}
+                  <input className={`${inputCls} col-span-3 ${ro}`}
+                    placeholder={t("quality.qc.placeholder.characteristic")}
+                    aria-label={t("quality.qc.aria.characteristic")} tabIndex={m.locked ? -1 : undefined}
                     value={m.characteristic} readOnly={m.locked}
                     onChange={(e) => setMeasurement(idx, "characteristic", e.target.value)} />
-                  <input className={`${inputCls} col-span-2 ${ro}`} type="number" step="any" placeholder="Nominal"
-                    aria-label="Nominal" tabIndex={m.locked ? -1 : undefined}
+                  <input className={`${inputCls} col-span-2 ${ro}`} type="number" step="any"
+                    placeholder={t("quality.qc.placeholder.nominal")}
+                    aria-label={t("quality.qc.aria.nominal")} tabIndex={m.locked ? -1 : undefined}
                     value={m.nominal} readOnly={m.locked}
                     onChange={(e) => setMeasurement(idx, "nominal", e.target.value)} />
-                  <input className={`${inputCls} col-span-1 ${ro}`} type="number" step="any" placeholder="LSL"
-                    aria-label="Lower spec limit" tabIndex={m.locked ? -1 : undefined}
+                  <input className={`${inputCls} col-span-1 ${ro}`} type="number" step="any"
+                    placeholder={t("quality.qc.placeholder.lsl")}
+                    aria-label={t("quality.qc.aria.lsl")} tabIndex={m.locked ? -1 : undefined}
                     value={m.lower_limit} readOnly={m.locked}
                     onChange={(e) => setMeasurement(idx, "lower_limit", e.target.value)} />
-                  <input className={`${inputCls} col-span-1 ${ro}`} type="number" step="any" placeholder="USL"
-                    aria-label="Upper spec limit" tabIndex={m.locked ? -1 : undefined}
+                  <input className={`${inputCls} col-span-1 ${ro}`} type="number" step="any"
+                    placeholder={t("quality.qc.placeholder.usl")}
+                    aria-label={t("quality.qc.aria.usl")} tabIndex={m.locked ? -1 : undefined}
                     value={m.upper_limit} readOnly={m.locked}
                     onChange={(e) => setMeasurement(idx, "upper_limit", e.target.value)} />
-                  <input className={`${inputCls} col-span-2`} type="number" step="any" placeholder="Measured"
-                    aria-label={`${m.characteristic || "measurement"} measured value`}
+                  <input className={`${inputCls} col-span-2`} type="number" step="any"
+                    placeholder={t("quality.qc.placeholder.measured")}
+                    aria-label={t("quality.qc.aria.measured", {
+                      name: m.characteristic || t("quality.qc.placeholder.measured"),
+                    })}
                     value={m.measured_value} onChange={(e) => setMeasurement(idx, "measured_value", e.target.value)} />
-                  <input className={`${inputCls} col-span-2 ${ro}`} placeholder="Unit"
-                    aria-label="Unit" tabIndex={m.locked ? -1 : undefined}
+                  <input className={`${inputCls} col-span-2 ${ro}`}
+                    placeholder={t("quality.qc.placeholder.unit")}
+                    aria-label={t("quality.qc.aria.unit")} tabIndex={m.locked ? -1 : undefined}
                     value={m.unit} readOnly={m.locked}
                     onChange={(e) => setMeasurement(idx, "unit", e.target.value)} />
                   <div className="col-span-1 flex items-center justify-end gap-1">
-                    {ok === true && <span role="img" aria-label="In spec"
-                      className="w-2.5 h-2.5 rounded-full bg-[var(--status-green)]" title="In spec" />}
-                    {ok === false && <span role="img" aria-label="Out of spec"
-                      className="w-2.5 h-2.5 rounded-full bg-[var(--status-red)]" title="Out of spec" />}
+                    {ok === true && <span role="img" aria-label={t("quality.qc.inSpec")}
+                      className="w-2.5 h-2.5 rounded-full bg-[var(--status-green)]" title={t("quality.qc.inSpec")} />}
+                    {ok === false && <span role="img" aria-label={t("quality.qc.outOfSpec")}
+                      className="w-2.5 h-2.5 rounded-full bg-[var(--status-red)]" title={t("quality.qc.outOfSpec")} />}
                     {!m.locked && (
                       <button type="button" onClick={() => removeMeasurement(idx)}
-                        className="text-[var(--ink-4)] hover:text-[var(--status-red)]" title="Remove">&times;</button>
+                        className="text-[var(--ink-4)] hover:text-[var(--status-red)]" title={t("quality.qc.remove")}>&times;</button>
                     )}
                   </div>
                 </div>
@@ -464,12 +496,13 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
       {/* Notes */}
       <div className="mb-6">
         <label className="block text-sm text-[var(--ink-3)] mb-2">
-          Inspection Notes {result === "failed" ? "(recommended)" : "(optional)"}
+          {t("quality.qc.notes")}{" "}
+          {result === "failed" ? t("quality.qc.recommended") : t("quality.qc.optional")}
         </label>
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
           placeholder={result === "failed"
-            ? "Describe the quality issues found"
-            : "Add any notes about the inspection"}
+            ? t("quality.qc.notesPlaceholderFailed")
+            : t("quality.qc.notesPlaceholder")}
           className="w-full bg-[var(--paper)] border border-[var(--rule-hair)] rounded-lg px-4 py-3 text-[var(--ink)] placeholder-[var(--ink-4)] text-sm resize-none" />
       </div>
 
@@ -477,12 +510,15 @@ export default function QCInspectionModal({ productionOrder, onClose, onComplete
       <div className="flex gap-3">
         <button onClick={onClose}
           className="flex-1 px-4 py-2 bg-[var(--paper-sunk)] border border-[var(--rule-hair)] text-[var(--ink-2)] rounded-lg hover:text-[var(--ink)]">
-          Cancel
+          {t("quality.qc.cancel")}
         </button>
         <button onClick={handleSubmit} disabled={submitting}
           className={`flex-1 px-4 py-2 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed ${selected.btn}`}>
-          {submitting ? "Submitting…" : `Record ${selected.label}`}
+          {submitting
+            ? t("quality.qc.submitting")
+            : t("quality.qc.record", { label: selected.label })}
         </button>
+      </div>
       </div>
     </Modal>
   );

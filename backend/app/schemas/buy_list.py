@@ -57,8 +57,11 @@ class BuyListItem(BaseModel):
     preferred_source_url: Optional[str] = None
     preferred_source_unit_cost: Optional[Decimal] = None
 
-    # Earliest-need hint (earliest due / completion date among demanding orders)
+    # Earliest plant need-by (after multi-level lead-time offset for made items)
     earliest_need: Optional[date]
+    # Suggested PO release date = earliest_need − lead_time_days
+    suggested_order_by: Optional[date] = None
+    lead_time_days: int = 0
 
     # Incoming PO detail (for "draft" visibility)
     incoming_details: List[BuyListIncomingDetail] = []

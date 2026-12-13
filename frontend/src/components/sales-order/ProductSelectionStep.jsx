@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useI18n } from "../../hooks/useI18n";
 import ItemCreationWizard from "./ItemCreationWizard";
 
 // Raw materials are intentionally NOT sellable on a customer sales order (#886) —
@@ -7,8 +8,8 @@ import ItemCreationWizard from "./ItemCreationWizard";
 // "materials"), so material resale could be re-enabled as a config-gated option
 // later without rebuilding it.
 const TABS = [
-  { id: "products", label: "Finished Goods" },
-  { id: "fees", label: "Fees" },
+  { id: "products", labelKey: "orders.wizard.products.tab.finishedGoods" },
+  { id: "fees", labelKey: "orders.wizard.products.tab.fees" },
 ];
 
 export default function ProductSelectionStep({
@@ -33,6 +34,7 @@ export default function ProductSelectionStep({
   showItemWizard,
   itemWizardProps,
 }) {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState("products");
   const [feeDescription, setFeeDescription] = useState("");
   const [feeQuantity, setFeeQuantity] = useState(1);
@@ -55,23 +57,23 @@ export default function ProductSelectionStep({
 
   if (showItemWizard) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" data-zh-skip>
         <ItemCreationWizard {...itemWizardProps} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-zh-skip>
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold text-white">
-          Add Line Items
+          {t("orders.wizard.products.title")}
         </h3>
         <button
           onClick={startNewItem}
           className="px-4 py-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-500 hover:to-emerald-500 text-sm"
         >
-          + Create New Product
+          {t("orders.wizard.products.createNew")}
         </button>
       </div>
 
@@ -87,7 +89,7 @@ export default function ProductSelectionStep({
                 : "text-gray-400 hover:text-white hover:bg-gray-700"
             }`}
           >
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
@@ -99,7 +101,7 @@ export default function ProductSelectionStep({
           <div className="relative">
             <input
               type="text"
-              placeholder="Search products by SKU or name..."
+              placeholder={t("orders.wizard.products.searchPlaceholder")}
               value={productSearch}
               onChange={(e) => setProductSearch(e.target.value)}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white pl-10"
@@ -145,8 +147,8 @@ export default function ProductSelectionStep({
                 return (
                   <div className="col-span-3 text-center py-8 text-gray-500">
                     {searchTerm
-                      ? `No sellable products found matching "${productSearch}"`
-                      : "No sellable products available. Create a BOM or routing for your products to sell them."}
+                      ? t("orders.wizard.products.emptySearch", { query: productSearch })
+                      : t("orders.wizard.products.empty")}
                   </div>
                 );
               }
@@ -157,10 +159,10 @@ export default function ProductSelectionStep({
                   onClick={() => addLineItem(product)}
                   className="text-left p-3 bg-gray-800 border border-gray-700 rounded-lg hover:border-blue-500 hover:bg-gray-800/80 transition-colors"
                 >
-                  <div className="text-white font-medium text-sm truncate">
+                  <div className="text-white font-medium text-sm truncate" data-zh-skip>
                     {product.name}
                   </div>
-                  <div className="text-gray-500 text-xs font-mono">
+                  <div className="text-gray-500 text-xs font-mono" data-zh-skip>
                     {product.sku}
                   </div>
                   {customerDiscount ? (
@@ -192,7 +194,7 @@ export default function ProductSelectionStep({
           <div className="relative">
             <input
               type="text"
-              placeholder="Search materials by SKU, type, or color..."
+              placeholder={t("orders.wizard.products.materialsSearchPlaceholder")}
               value={materialSearch}
               onChange={(e) => setMaterialSearch(e.target.value)}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white pl-10"
@@ -239,8 +241,8 @@ export default function ProductSelectionStep({
                 return (
                   <div className="col-span-3 text-center py-8 text-gray-500">
                     {searchTerm
-                      ? `No materials found matching "${materialSearch}"`
-                      : "No material inventory available. Add materials in the Materials module."}
+                      ? t("orders.wizard.products.materialsEmptySearch", { query: materialSearch })
+                      : t("orders.wizard.products.materialsEmpty")}
                   </div>
                 );
               }
@@ -258,11 +260,11 @@ export default function ProductSelectionStep({
                         style={{ backgroundColor: material.color_hex }}
                       />
                     )}
-                    <div className="text-white font-medium text-sm truncate">
+                    <div className="text-white font-medium text-sm truncate" data-zh-skip>
                       {material.name}
                     </div>
                   </div>
-                  <div className="text-gray-500 text-xs font-mono mt-1">
+                  <div className="text-gray-500 text-xs font-mono mt-1" data-zh-skip>
                     {material.sku}
                   </div>
                   <div className="flex justify-between items-center mt-1">
@@ -274,7 +276,7 @@ export default function ProductSelectionStep({
                         {material.quantity_kg.toFixed(1)}kg
                       </span>
                     ) : (
-                      <span className="text-red-400 text-xs">Out of stock</span>
+                      <span className="text-red-400 text-xs">{t("orders.wizard.products.outOfStock")}</span>
                     )}
                   </div>
                 </button>
@@ -290,19 +292,19 @@ export default function ProductSelectionStep({
           <div className="grid grid-cols-[1fr_96px_140px_auto] gap-3 items-end">
             <div>
               <label className="block text-xs font-medium text-gray-400 mb-1">
-                Description
+                {t("orders.wizard.products.feeDescription")}
               </label>
               <input
                 type="text"
                 value={feeDescription}
                 onChange={(e) => setFeeDescription(e.target.value)}
-                placeholder="Engineering fee"
+                placeholder={t("orders.wizard.products.feeDescriptionPlaceholder")}
                 className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-400 mb-1">
-                Qty
+                {t("orders.wizard.products.qty")}
               </label>
               <input
                 type="number"
@@ -315,7 +317,7 @@ export default function ProductSelectionStep({
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-400 mb-1">
-                Unit Price
+                {t("orders.wizard.products.unitPrice")}
               </label>
               <input
                 type="number"
@@ -337,7 +339,7 @@ export default function ProductSelectionStep({
               }
               className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Add
+              {t("orders.wizard.products.add")}
             </button>
           </div>
         </div>
@@ -347,7 +349,7 @@ export default function ProductSelectionStep({
       {lineItems.length > 0 && (
         <div className="space-y-2">
           <h4 className="text-md font-medium text-white">
-            Order Lines
+            {t("orders.wizard.products.orderLines")}
           </h4>
           <div className="bg-gray-800/50 rounded-lg border border-gray-700 divide-y divide-gray-700">
             {lineItems.map((li) => (
@@ -359,12 +361,12 @@ export default function ProductSelectionStep({
                   <div className="flex items-center gap-2">
                     {li.line_type === "material" && (
                       <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-orange-500/20 text-orange-400 border border-orange-500/30 rounded">
-                        RAW
+                        {t("orders.wizard.products.badgeRaw")}
                       </span>
                     )}
                     {li.line_type === "service" && (
                       <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 rounded">
-                        FEE
+                        {t("orders.wizard.products.badgeFee")}
                       </span>
                     )}
                     {li.line_type === "service" ? (
@@ -375,7 +377,7 @@ export default function ProductSelectionStep({
                         className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-white"
                       />
                     ) : (
-                      <div className="text-white font-medium">
+                      <div className="text-white font-medium" data-zh-skip>
                         {li.line_type === "material"
                           ? li.material?.name
                           : li.product?.name}
@@ -383,7 +385,7 @@ export default function ProductSelectionStep({
                     )}
                   </div>
                   {li.line_type !== "service" && (
-                    <div className="text-gray-500 text-xs font-mono">
+                    <div className="text-gray-500 text-xs font-mono" data-zh-skip>
                       {li.line_type === "material"
                         ? li.material?.sku
                         : li.product?.sku}
@@ -392,7 +394,7 @@ export default function ProductSelectionStep({
                 </div>
                 <div className="flex items-center gap-2">
                   <label className="text-gray-400 text-sm">
-                    Qty:
+                    {t("orders.wizard.products.qtyLabel")}
                   </label>
                   <input
                     type="number"
@@ -450,7 +452,7 @@ export default function ProductSelectionStep({
             ))}
             <div className="p-3 flex justify-between items-center bg-gray-800/80">
               <span className="text-white font-medium">
-                Order Total
+                {t("orders.wizard.products.orderTotal")}
               </span>
               <span className="text-green-400 font-bold text-lg">
                 ${orderTotal.toFixed(2)}

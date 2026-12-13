@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import ElapsedTimer from './ElapsedTimer';
 import { formatDuration, formatTime } from '../../utils/formatting';
+import { useI18n } from '../../hooks/useI18n';
+import { scrapReasonName } from '../../lib/scrapReasonI18n';
 
 /**
  * Status configuration for visual styling
@@ -63,22 +65,29 @@ export default function OperationCard({
   expanded: controlledExpanded,
   onToggleExpand,
 }) {
+  const { t } = useI18n();
   // Local state for qty inputs - parse to integers for display consistency
   const [qtyGood, setQtyGood] = useState(Math.floor(parseFloat(maxQty) || 0));
   const [qtyBad, setQtyBad] = useState(0);
   const [scrapReason, setScrapReason] = useState('');
 
-  // Scrap reason options
+  // Scrap reason options (labels via i18n by stable code)
+  const scrapReasonCodes = [
+    'adhesion',
+    'layer_shift',
+    'stringing',
+    'warping',
+    'nozzle_clog',
+    'damage',
+    'quality_fail',
+    'other',
+  ];
   const scrapReasons = [
-    { value: '', label: 'Select reason...' },
-    { value: 'adhesion', label: 'Adhesion Failure' },
-    { value: 'layer_shift', label: 'Layer Shift' },
-    { value: 'stringing', label: 'Stringing' },
-    { value: 'warping', label: 'Warping' },
-    { value: 'nozzle_clog', label: 'Nozzle Clog' },
-    { value: 'damage', label: 'Physical Damage' },
-    { value: 'quality_fail', label: 'Quality Fail' },
-    { value: 'other', label: 'Other' },
+    { value: '', label: t('scrapReasons.selectPlaceholder') },
+    ...scrapReasonCodes.map((code) => ({
+      value: code,
+      label: scrapReasonName(t, code),
+    })),
   ];
 
   const config = statusConfig[operation.status] || statusConfig.pending;
@@ -348,7 +357,7 @@ export default function OperationCard({
                     <div className="flex justify-between">
                       <span className="text-[var(--ink-4)]">Scrap Reason</span>
                       <span className="text-[var(--status-red)]">
-                        {scrapReasons.find(r => r.value === operation.scrap_reason)?.label || operation.scrap_reason}
+                        {scrapReasonName(t, operation.scrap_reason)}
                       </span>
                     </div>
                   )}

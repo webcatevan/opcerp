@@ -6,7 +6,7 @@ Provides endpoints for:
 - Finding available time slots
 - Auto-scheduling production orders
 """
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from math import ceil
 from typing import List, Optional, Tuple
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -606,6 +606,32 @@ async def get_machine_availability(
         })
 
     return result
+
+
+@router.get("/capacity/load-balance")
+async def get_capacity_load_balance(
+    start_date: Optional[date] = Query(None, description="Window start (default today)"),
+    end_date: Optional[date] = Query(None, description="Window end (default today+13)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_staff_user),
+):
+    """
+    Work-center load vs available capacity for a planning window.
+
+    Returns utilization, overload hours, and best-fit suggestions that move
+    unscheduled load toward under-utilized centers of the same type.
+    """
+    from app.services.capacity_planning_service import (
+        build_capacity_load_report,
+        report_to_dict,
+    )
+
+    report = build_capacity_load_report(
+        db,
+        start_date=start_date or date.today(),
+        end_date=end_date,
+    )
+    return report_to_dict(report)
 
 
 @router.post(

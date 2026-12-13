@@ -2,72 +2,86 @@ import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../config/api";
 import { validateRequired, validateQuantity } from "../utils/validation";
+import { useI18n } from "../hooks/useI18n";
 import CustomerSelectionStep from "./sales-order/CustomerSelectionStep";
 import ProductSelectionStep from "./sales-order/ProductSelectionStep";
 import ReviewStep from "./sales-order/ReviewStep";
 
-// Item type options
+// Item type options — labels via items.type.*
 const ITEM_TYPES = [
   {
     value: "finished_good",
-    label: "Finished Good",
+    labelKey: "items.type.finished_good",
     color: "blue",
     defaultProcurement: "make",
   },
   {
     value: "component",
-    label: "Component",
+    labelKey: "items.type.component",
     color: "purple",
     defaultProcurement: "buy",
   },
   {
     value: "supply",
-    label: "Supply",
+    labelKey: "items.type.supply",
     color: "orange",
     defaultProcurement: "buy",
   },
   {
     value: "service",
-    label: "Service",
+    labelKey: "items.type.service",
     color: "green",
     defaultProcurement: "buy",
   },
 ];
 
-// Procurement type options (Make vs Buy)
+// Procurement type options (Make vs Buy) — labels via items.form.procurement.*
 const PROCUREMENT_TYPES = [
   {
     value: "make",
-    label: "Make (Manufactured)",
+    labelKey: "items.form.procurement.make",
+    descKey: "items.wizard.proc.makeDesc",
     color: "green",
     needsBom: true,
-    description: "Produced in-house with BOM & routing",
   },
   {
     value: "buy",
-    label: "Buy (Purchased)",
+    labelKey: "items.form.procurement.buy",
+    descKey: "items.wizard.proc.buyDesc",
     color: "blue",
     needsBom: false,
-    description: "Purchased from suppliers",
   },
   {
     value: "make_or_buy",
-    label: "Make or Buy",
+    labelKey: "items.form.procurement.makeOrBuy",
+    descKey: "items.wizard.proc.makeOrBuyDesc",
     color: "yellow",
     needsBom: true,
-    description: "Flexible sourcing",
   },
 ];
 
 // Steps definition
 const STEPS = [
-  { id: 1, name: "Customer", description: "Select or create customer" },
-  { id: 2, name: "Products", description: "Add line items" },
-  { id: 3, name: "Review", description: "Review and submit" },
+  {
+    id: 1,
+    nameKey: "orders.wizard.step.customer",
+    descriptionKey: "orders.wizard.step.customerDesc",
+  },
+  {
+    id: 2,
+    nameKey: "orders.wizard.step.products",
+    descriptionKey: "orders.wizard.step.productsDesc",
+  },
+  {
+    id: 3,
+    nameKey: "orders.wizard.step.review",
+    descriptionKey: "orders.wizard.step.reviewDesc",
+  },
 ];
 
 export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -507,7 +521,7 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
   // Handle creating new material (filament) inline
   const handleCreateMaterial = async () => {
     if (!newMaterial.material_type_code || !newMaterial.color_code) {
-      setError("Material type and color are required");
+      setError(t("orders.wizard.error.materialRequired"));
       return;
     }
     setLoading(true);
@@ -524,7 +538,7 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to create material");
+        throw new Error(err.detail || t("orders.wizard.error.createMaterial"));
       }
 
       const created = await res.json();
@@ -724,7 +738,7 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to create component");
+        throw new Error(err.detail || t("orders.wizard.error.createComponent"));
       }
 
       const created = await res.json();
@@ -919,7 +933,7 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
 
       if (!itemRes.ok) {
         const err = await itemRes.json();
-        throw new Error(err.detail || "Failed to create item");
+        throw new Error(err.detail || t("orders.wizard.error.createItem"));
       }
 
       const createdItem = await itemRes.json();
@@ -1016,28 +1030,33 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
     if (step === 2) {
       // Validate line items
       if (lineItems.length === 0) {
-        setError("Please add at least one product to the order");
+        setError(t("orders.wizard.error.addProduct"));
         return false;
       }
 
       // Validate each line item has quantity > 0
       for (const item of lineItems) {
-        const qtyError = validateQuantity(item.quantity, "Quantity");
+        const qtyError = validateQuantity(
+          item.quantity,
+          t("orders.wizard.error.quantityField")
+        );
         if (qtyError) {
           const itemName = item.line_type === "service"
-            ? item.description || "Service line"
+            ? item.description || t("orders.wizard.error.serviceLine")
             : item.line_type === "material"
               ? item.material?.name
               : item.product?.name || item.name;
-          setError(`${itemName}: ${qtyError}`);
+          setError(
+            t("orders.wizard.error.lineQty", { name: itemName, error: qtyError })
+          );
           return false;
         }
         if (item.line_type === "service" && !item.description?.trim()) {
-          setError("Service and fee lines require a description");
+          setError(t("orders.wizard.error.serviceDescription"));
           return false;
         }
         if (item.unit_price < 0) {
-          setError("Line item prices must be zero or greater");
+          setError(t("orders.wizard.error.pricesNonNegative"));
           return false;
         }
       }
@@ -1056,7 +1075,7 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
   // Submit the order
   const handleSubmitOrder = async () => {
     if (lineItems.length === 0) {
-      setError("Please add at least one line item");
+      setError(t("orders.wizard.error.addLineItem"));
       return;
     }
 
@@ -1111,7 +1130,7 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || "Failed to create order");
+        throw new Error(err.detail || t("orders.wizard.error.createFailed"));
       }
 
       const order = await res.json();
@@ -1156,17 +1175,17 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" data-zh-skip>
       <div className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="p-6 border-b border-gray-800">
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-xl font-bold text-white">
-                Create Sales Order
+                {t("orders.wizard.title")}
               </h2>
               <p className="text-gray-400 text-sm mt-1">
-                Complete workflow: Customer → Products → Review
+                {t("orders.wizard.subtitle")}
               </p>
             </div>
             <button
@@ -1216,7 +1235,7 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
                   >
                     {step.id < currentStep ? "✓" : step.id}
                   </span>
-                  <span className="font-medium">{step.name}</span>
+                  <span className="font-medium">{t(step.nameKey)}</span>
                 </button>
                 {idx < STEPS.length - 1 && (
                   <div
@@ -1273,10 +1292,10 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
               />
               <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
                 <h4 className="text-md font-medium text-white mb-3">
-                  Shipping Charge
+                  {t("orders.wizard.shippingCharge")}
                 </h4>
                 <label className="block text-sm text-gray-400 mb-1">
-                  Shipping Cost
+                  {t("orders.wizard.shippingCost")}
                 </label>
                 <div className="relative w-44">
                   <span className="absolute left-3 top-2 text-gray-400">$</span>
@@ -1396,7 +1415,9 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
             }
             className="px-4 py-2 text-gray-400 hover:text-white"
           >
-            {currentStep === 1 ? "Cancel" : "Back"}
+            {currentStep === 1
+              ? t("orders.wizard.cancel")
+              : t("orders.wizard.back")}
           </button>
 
           {currentStep < 3 ? (
@@ -1405,7 +1426,7 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
               disabled={currentStep === 2 && lineItems.length === 0}
               className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-500 disabled:opacity-50"
             >
-              Continue
+              {t("orders.wizard.continue")}
             </button>
           ) : (
             <button
@@ -1413,7 +1434,9 @@ export default function SalesOrderWizard({ isOpen, onClose, onSuccess }) {
               disabled={loading || lineItems.length === 0}
               className="px-6 py-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-500 hover:to-emerald-500 disabled:opacity-50"
             >
-              {loading ? "Creating Order..." : "Create Sales Order"}
+              {loading
+                ? t("orders.wizard.creating")
+                : t("orders.wizard.submit")}
             </button>
           )}
         </div>
