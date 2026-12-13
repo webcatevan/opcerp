@@ -36,7 +36,9 @@ const navGroups = [
     items: [
       {
         path: "/admin",
-        label: "Command Center",
+        label: "Intelligent Workbench",
+        // Prefer messages.js so sidebar matches the page title (智能工作台).
+        labelKey: "commandCenter.title",
         icon: CommandCenterIcon,
         end: true,
       },

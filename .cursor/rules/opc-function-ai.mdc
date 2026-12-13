@@ -114,14 +114,21 @@ alwaysApply: false
 
 ## 四、业务助手对话框（导航 + 只读，不调大模型）
 
-管理端底部 **业务助手** 面板（默认展开，可收起；快捷键 Ctrl/Cmd+J 展开）：用关键词把用户意图路由到现有页面，并可附带只读 API 摘要。
+管理端 **业务助手**（关键词路由 + 只读摘要；快捷键 Ctrl/Cmd+J）：
+
+| 位置 | 形态 |
+|------|------|
+| 智能工作台 `/admin` | 两个 Tab：**智能应用**（对话） / **仪表盘**（摘要·待办·机台）；不显示右下角 dock |
+| 其它管理页 | 右下角 **dock**（可收起，状态写入 localStorage） |
 
 | 能力 | 说明 |
 |------|------|
-| 意图匹配 | `frontend/src/lib/assistantIntents.js`（中英关键词，无 LLM） |
-| UI | `frontend/src/components/ai/AssistantDialog.jsx`（底部 dock，收起状态写入 localStorage） |
-| 只读摘要 | Buy List / 低库存 / 产能负荷 / 指挥台 summary（失败则仅导航） |
-| **禁止** | 代建 PO、改库存、改排程、静默写主数据 |
+| 统一路由 | `backend/app/services/assistant/router_service.py`：规则 → LLM 意图 → 白名单 handler 执行 |
+| 工具目录表 | `assistant_api_tools`；系统参数 Tab「智能应用 API」维护；`handler_key` 仅允许代码白名单 |
+| API | `POST /api/v1/assistant/resolve\|execute\|run`；管理 ` /api/v1/admin/assistant-tools` |
+| UI | `AssistantDialog`；聊天历史本机按用户保存 |
+| LLM | 关键词未命中且已配置 AI 时解析 JSON；**不算数**，只选 tool+args |
+| **禁止** | 模型任意 URL；静默写库存/排程；`confirm_write` 未确认就执行 |
 
 与「产品大模型 AI」正交：助手**不要求**配置 AI 提供商；发票识别等仍走第三节的 EXPLICIT/AUTO。
 

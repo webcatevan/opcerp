@@ -1,8 +1,8 @@
 /**
- * Business assistant — bottom dock (default expanded, collapsible).
+ * Business assistant — dock / embedded chat with per-user history + stock answers.
  * Style: admin dark shell (gray-900 / gray-700), blue primary actions.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useI18n } from "../../hooks/useI18n";
@@ -10,9 +10,17 @@ import { useFormatCurrency } from "../../hooks/useFormatCurrency";
 import {
   ASSISTANT_INTENTS,
   ASSISTANT_QUICK_CHIPS,
-  fetchAssistantInsight,
-  matchAssistantIntents,
 } from "../../lib/assistantIntents";
+import {
+  appendAssistantMessage,
+  clearAllAssistantHistory,
+  deleteAssistantSession,
+  ensureCurrentSession,
+  getAssistantUserKey,
+  listAssistantSessions,
+  startNewAssistantSession,
+  switchAssistantSession,
+} from "../../lib/assistantChatStore";
 
 const COLLAPSED_KEY = "assistantDockCollapsed";
 
@@ -23,132 +31,592 @@ function intentById(id) {
 function readCollapsed() {
   try {
     const v = localStorage.getItem(COLLAPSED_KEY);
-    if (v === null) return false; // start expanded
+    if (v === null) return false;
     return JSON.parse(v) === true;
   } catch {
     return false;
   }
 }
 
-export default function AssistantDialog({ expandSignal = 0 }) {
-  const { t } = useI18n();
+function formatSessionTime(ts, locale) {
+  try {
+    return new Date(ts).toLocaleString(locale || undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function AssistantBody({
+  compact = false,
+  autoFocus = false,
+  showFooter = true,
+  tall = false,
+}) {
+  const { t, locale } = useI18n();
   const api = useApi();
   const navigate = useNavigate();
   const formatCurrency = useFormatCurrency();
   const inputRef = useRef(null);
+  const listRef = useRef(null);
+  const userKey = useMemo(() => getAssistantUserKey(), []);
 
-  const [collapsed, setCollapsed] = useState(readCollapsed);
   const [query, setQuery] = useState("");
-  const [matches, setMatches] = useState([]);
-  const [insights, setInsights] = useState({});
+  const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [sessions, setSessions] = useState([]);
 
   const quickIntents = useMemo(
     () => ASSISTANT_QUICK_CHIPS.map(intentById).filter(Boolean),
     [],
   );
 
-  useEffect(() => {
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsed));
-  }, [collapsed]);
+  const refreshSessions = useCallback(() => {
+    setSessions(listAssistantSessions(userKey));
+  }, [userKey]);
 
-  // External expand (e.g. Ctrl+J)
-  useEffect(() => {
-    if (!expandSignal) return;
-    setCollapsed(false);
-  }, [expandSignal]);
+  const loadCurrent = useCallback(() => {
+    const { session } = ensureCurrentSession(userKey);
+    setMessages(session?.messages || []);
+    refreshSessions();
+  }, [userKey, refreshSessions]);
 
   useEffect(() => {
-    if (collapsed) return;
+    loadCurrent();
+  }, [loadCurrent]);
+
+  useEffect(() => {
+    if (!autoFocus) return;
     requestAnimationFrame(() => inputRef.current?.focus());
-  }, [collapsed]);
+  }, [autoFocus]);
 
-  const setExpanded = () => setCollapsed(false);
-  const setCollapsedTrue = () => setCollapsed(true);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [messages, loading, showHistory]);
 
-  const runSearch = async (raw) => {
+  const pushLocal = (entry) => {
+    setMessages((prev) => [...prev, entry]);
+  };
+
+  const runQuery = async (raw) => {
     const text = (raw ?? query).trim();
-    setQuery(text);
-    setSearched(true);
-    if (!text) {
-      setMatches([]);
-      setInsights({});
-      return;
-    }
+    if (!text || loading) return;
 
-    const found = matchAssistantIntents(text);
-    setMatches(found);
+    setQuery("");
+    setShowHistory(false);
+    const userMsg = appendAssistantMessage(
+      { role: "user", text },
+      userKey,
+    );
+    pushLocal(userMsg);
     setLoading(true);
+
     try {
-      const next = {};
-      await Promise.all(
-        found
-          .filter((m) => m.fetch)
-          .map(async (m) => {
-            next[m.id] = await fetchAssistantInsight(api, m.fetch);
-          }),
+      // Unified router: rules → LLM → whitelist handler (backend)
+      const data = await api.post("/api/v1/assistant/run", { text });
+      const resolution = data?.resolution || {};
+      const result = data?.result;
+
+      if (!result || !result.ok) {
+        const hint = resolution.reply_hint || result?.error || "";
+        let msg = t("assistant.noMatch");
+        if (hint === "ai_not_configured" || resolution.ai_configured === false) {
+          msg = t("assistant.needAiConfig");
+        } else if (hint === "confirm_required" || result?.error === "confirm_required") {
+          msg = t("assistant.confirmRequired");
+        } else if (hint && hint !== "low_confidence") {
+          msg = t("assistant.routerFailed", { reason: hint });
+        }
+        const reply = appendAssistantMessage(
+          { role: "assistant", text: msg, kind: "text", payload: { resolution } },
+          userKey,
+        );
+        pushLocal(reply);
+        refreshSessions();
+        return;
+      }
+
+      const payload = result.data || {};
+      const kind = payload.kind || "text";
+      let textOut = resolution.reply_hint || "";
+
+      if (kind === "stock") {
+        textOut = payload.items?.length
+          ? t("assistant.stock.found", {
+              search: payload.search,
+              count: payload.items.length,
+            })
+          : t("assistant.stock.none", { search: payload.search || "" });
+      } else if (kind === "buy_list") {
+        textOut = t("assistant.insight.buyList", {
+          count: payload.components_short ?? 0,
+          value: formatCurrency(payload.total_estimated_buy_value || 0),
+          so: payload.open_sales_orders_included ?? 0,
+          wo: payload.open_production_orders_included ?? 0,
+        });
+      } else if (kind === "low_stock") {
+        textOut = t("assistant.insight.lowStock", {
+          count: payload.count ?? 0,
+        });
+      } else if (kind === "capacity") {
+        textOut = t("assistant.insight.capacity", {
+          overloaded: payload.overloaded_count ?? 0,
+          hours: Number(payload.total_overload_hours || 0).toFixed(1),
+          days: payload.window_days ?? 0,
+        });
+      } else if (kind === "command" && payload.summary) {
+        const s = payload.summary;
+        textOut = t("assistant.insight.command", {
+          overdue: s.orders_overdue ?? 0,
+          production: s.production_in_progress ?? 0,
+          idle: s.resources_idle ?? 0,
+        });
+      } else if (kind === "navigate" && payload.path) {
+        textOut = t("assistant.navigateHint", { path: payload.path });
+      } else if (!textOut) {
+        textOut = t("assistant.reply.done");
+      }
+
+      const reply = appendAssistantMessage(
+        {
+          role: "assistant",
+          text: textOut,
+          kind,
+          payload: { ...payload, source: resolution.source },
+        },
+        userKey,
       );
-      setInsights(next);
+      pushLocal(reply);
+      refreshSessions();
+    } catch (err) {
+      const reply = appendAssistantMessage(
+        {
+          role: "assistant",
+          text: t("assistant.routerFailed", {
+            reason: err.message || "error",
+          }),
+          kind: "text",
+        },
+        userKey,
+      );
+      pushLocal(reply);
+      refreshSessions();
     } finally {
       setLoading(false);
     }
   };
 
-  const go = (path) => {
-    navigate(path);
-  };
-
-  const renderInsight = (intent) => {
-    const data = insights[intent.id];
+  const insightLine = (intentId, insights) => {
+    const data = insights?.[intentId];
     if (!data) return null;
-
     if (data.kind === "buy_list") {
-      return (
-        <p className="text-xs text-gray-400 mt-2">
-          {t("assistant.insight.buyList", {
-            count: data.components_short,
-            value: formatCurrency(data.total_estimated_buy_value || 0),
-            so: data.open_sales_orders_included,
-            wo: data.open_production_orders_included,
-          })}
-        </p>
-      );
+      return t("assistant.insight.buyList", {
+        count: data.components_short,
+        value: formatCurrency(data.total_estimated_buy_value || 0),
+        so: data.open_sales_orders_included,
+        wo: data.open_production_orders_included,
+      });
     }
     if (data.kind === "low_stock") {
-      return (
-        <p className="text-xs text-gray-400 mt-2">
-          {t("assistant.insight.lowStock", { count: data.count })}
-        </p>
-      );
+      return t("assistant.insight.lowStock", { count: data.count });
     }
     if (data.kind === "capacity") {
-      return (
-        <p className="text-xs text-gray-400 mt-2">
-          {t("assistant.insight.capacity", {
-            overloaded: data.overloaded_count,
-            hours: Number(data.total_overload_hours || 0).toFixed(1),
-            days: data.window_days,
-          })}
-        </p>
-      );
+      return t("assistant.insight.capacity", {
+        overloaded: data.overloaded_count,
+        hours: Number(data.total_overload_hours || 0).toFixed(1),
+        days: data.window_days,
+      });
     }
     if (data.kind === "command" && data.summary) {
       const s = data.summary;
+      return t("assistant.insight.command", {
+        overdue: s.orders_overdue ?? 0,
+        production: s.production_in_progress ?? 0,
+        idle: s.resources_idle ?? 0,
+      });
+    }
+    return null;
+  };
+
+  const renderAssistantPayload = (msg) => {
+    if (msg.kind === "navigate" && msg.payload?.path) {
       return (
-        <p className="text-xs text-gray-400 mt-2">
-          {t("assistant.insight.command", {
-            overdue: s.orders_overdue ?? 0,
-            production: s.production_in_progress ?? 0,
-            idle: s.resources_idle ?? 0,
+        <button
+          type="button"
+          onClick={() => navigate(msg.payload.path)}
+          className="mt-2 text-sm text-blue-400 hover:text-blue-300"
+        >
+          {t("assistant.open")} → {msg.payload.path}
+        </button>
+      );
+    }
+
+    if (msg.kind === "stock" && msg.payload) {
+      const { items, error } = msg.payload;
+      if (error) {
+        return (
+          <p className="text-xs text-red-400 mt-2">{t("assistant.stock.error")}</p>
+        );
+      }
+      if (!items?.length) return null;
+      return (
+        <ul className="mt-2 space-y-1.5">
+          {items.map((it) => (
+            <li key={it.id}>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    `/admin/items?q=${encodeURIComponent(it.sku || it.name || "")}`,
+                  )
+                }
+                className="w-full text-left rounded-lg border border-gray-700 bg-gray-900/60 hover:border-blue-500/50 px-2.5 py-2 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm text-white truncate">{it.name}</div>
+                    <div className="text-[11px] text-gray-500 font-mono">
+                      {it.sku}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-semibold text-emerald-400">
+                      {t("assistant.stock.onHand", {
+                        qty: it.on_hand_qty,
+                        unit: it.unit,
+                      })}
+                    </div>
+                    <div className="text-[11px] text-gray-400">
+                      {t("assistant.stock.available", {
+                        qty: it.available_qty,
+                        unit: it.unit,
+                      })}
+                    </div>
+                    {it.needs_reorder && (
+                      <div className="text-[11px] text-amber-400 mt-0.5">
+                        {t("assistant.stock.reorder")}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    if (msg.kind === "intents" && msg.payload?.intents) {
+      const insights = msg.payload.insights || {};
+      return (
+        <ul className="mt-2 space-y-1.5">
+          {msg.payload.intents.map((id) => {
+            const intent = intentById(id);
+            if (!intent) return null;
+            const line = insightLine(id, insights);
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => navigate(intent.path)}
+                  className="w-full text-left rounded-lg border border-gray-700 bg-gray-900/60 hover:border-blue-500/50 px-2.5 py-2 transition-colors group"
+                >
+                  <div className="flex justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm text-white group-hover:text-blue-300">
+                        {t(intent.titleKey)}
+                      </div>
+                      <div className="text-[11px] text-gray-400">
+                        {t(intent.descKey)}
+                      </div>
+                      {line && (
+                        <div className="text-[11px] text-gray-500 mt-1">{line}</div>
+                      )}
+                    </div>
+                    <span className="text-blue-400 text-xs shrink-0">
+                      {t("assistant.open")} →
+                    </span>
+                  </div>
+                </button>
+              </li>
+            );
           })}
-        </p>
+        </ul>
       );
     }
     return null;
   };
 
-  // Collapsed: slim bottom bar
+  const inputClass = compact
+    ? "flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+    : "flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500";
+
+  const threadMax = tall
+    ? "max-h-[min(48vh,26rem)]"
+    : compact
+      ? "max-h-[min(36vh,18rem)]"
+      : "max-h-[min(40vh,22rem)]";
+
+  return (
+    <div data-zh-skip>
+      <div className="flex items-center gap-2 mb-3">
+        <button
+          type="button"
+          onClick={() => {
+            setShowHistory((v) => !v);
+            refreshSessions();
+          }}
+          className={`px-2.5 py-1 text-xs rounded-lg border transition-colors ${
+            showHistory
+              ? "border-blue-500 text-blue-300 bg-blue-500/10"
+              : "border-gray-700 text-gray-400 hover:text-white hover:border-gray-500"
+          }`}
+        >
+          {t("assistant.history")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const session = startNewAssistantSession(userKey);
+            setMessages(session.messages);
+            setShowHistory(false);
+            refreshSessions();
+            inputRef.current?.focus();
+          }}
+          className="px-2.5 py-1 text-xs rounded-lg border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 transition-colors"
+        >
+          {t("assistant.newChat")}
+        </button>
+      </div>
+
+      {showHistory ? (
+        <div
+          className={`${threadMax} overflow-y-auto mb-3 space-y-2 border border-gray-800 rounded-lg p-2`}
+        >
+          {sessions.length === 0 ? (
+            <p className="text-xs text-gray-500 p-2">{t("assistant.historyEmpty")}</p>
+          ) : (
+            sessions.map((s) => (
+              <div
+                key={s.id}
+                className="flex items-start gap-2 rounded-lg bg-gray-800/50 border border-gray-700 px-2.5 py-2"
+              >
+                <button
+                  type="button"
+                  className="flex-1 text-left min-w-0"
+                  onClick={() => {
+                    const session = switchAssistantSession(s.id, userKey);
+                    setMessages(session?.messages || []);
+                    setShowHistory(false);
+                  }}
+                >
+                  <div className="text-sm text-white truncate">
+                    {s.title || t("assistant.untitledChat")}
+                  </div>
+                  <div className="text-[11px] text-gray-500">
+                    {formatSessionTime(s.updatedAt, locale)} ·{" "}
+                    {t("assistant.messageCount", {
+                      count: s.messages?.length || 0,
+                    })}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className="text-[11px] text-gray-500 hover:text-red-400 shrink-0"
+                  onClick={() => {
+                    deleteAssistantSession(s.id, userKey);
+                    loadCurrent();
+                  }}
+                  aria-label={t("assistant.deleteChat")}
+                >
+                  {t("assistant.deleteChat")}
+                </button>
+              </div>
+            ))
+          )}
+          {sessions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!window.confirm(t("assistant.clearHistoryConfirm"))) return;
+                clearAllAssistantHistory(userKey);
+                const session = startNewAssistantSession(userKey);
+                setMessages(session.messages);
+                refreshSessions();
+              }}
+              className="w-full text-xs text-gray-500 hover:text-red-400 py-1"
+            >
+              {t("assistant.clearHistory")}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div
+          ref={listRef}
+          className={`${threadMax} overflow-y-auto mb-3 space-y-2.5 pr-0.5`}
+        >
+          {messages.length === 0 && (
+            <div>
+              <p className="text-xs text-gray-500 mb-2">
+                {t("assistant.quickHints")}
+              </p>
+              <div className="flex flex-wrap gap-2 mb-2">
+                {quickIntents.map((intent) => (
+                  <button
+                    key={intent.id}
+                    type="button"
+                    onClick={() => runQuery(t(intent.titleKey))}
+                    className="px-2.5 py-1 text-xs rounded-full bg-gray-800 border border-gray-700 text-gray-300 hover:border-blue-500 hover:text-white transition-colors"
+                  >
+                    {t(intent.titleKey)}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-gray-600">
+                {t("assistant.stock.hint")}
+              </p>
+            </div>
+          )}
+
+          {messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+            >
+              <div
+                className={`max-w-[95%] rounded-xl px-3 py-2 text-sm ${
+                  msg.role === "user"
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-800 border border-gray-700 text-gray-200"
+                }`}
+              >
+                <div className="whitespace-pre-wrap break-words">{msg.text}</div>
+                {msg.role === "assistant" && renderAssistantPayload(msg)}
+              </div>
+            </div>
+          ))}
+
+          {loading && (
+            <div className="text-xs text-gray-500 px-1">
+              {t("assistant.thinking")}
+            </div>
+          )}
+        </div>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          runQuery();
+        }}
+        className="flex gap-2"
+      >
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("assistant.placeholder")}
+          className={inputClass}
+          data-assistant-input
+          disabled={loading}
+        />
+        <button
+          type="submit"
+          disabled={loading || !query.trim()}
+          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium shrink-0"
+        >
+          {loading ? t("assistant.searching") : t("assistant.send")}
+        </button>
+      </form>
+
+      {showFooter && (
+        <p className="text-[11px] text-gray-600 pt-2 mt-2 border-t border-gray-800">
+          {t("assistant.footer")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * @param {{ expandSignal?: number, variant?: "dock" | "embedded", bare?: boolean }} props
+ */
+export default function AssistantDialog({
+  expandSignal = 0,
+  variant = "dock",
+  bare = false,
+}) {
+  const { t } = useI18n();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+
+  useEffect(() => {
+    if (variant !== "dock") return;
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsed));
+  }, [collapsed, variant]);
+
+  useEffect(() => {
+    if (variant !== "dock" || !expandSignal) return;
+    setCollapsed(false);
+  }, [expandSignal, variant]);
+
+  if (variant === "embedded") {
+    if (bare) {
+      return (
+        <section
+          className="bg-gray-900 border border-gray-700 rounded-xl p-4 sm:p-5"
+          aria-label={t("assistant.title")}
+          data-zh-skip
+        >
+          <p className="text-sm text-gray-400 mb-4">{t("assistant.subtitle")}</p>
+          <AssistantBody tall autoFocus showFooter />
+        </section>
+      );
+    }
+    return (
+      <section
+        className="bg-gray-900 border border-gray-700 rounded-xl overflow-hidden"
+        aria-label={t("assistant.title")}
+        data-zh-skip
+      >
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-800">
+          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600/20 text-blue-400 shrink-0">
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+              />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-white">
+              {t("assistant.title")}
+            </h2>
+            <p className="text-xs text-gray-400">{t("assistant.subtitle")}</p>
+          </div>
+        </div>
+        <div className="p-4">
+          <AssistantBody tall showFooter />
+        </div>
+      </section>
+    );
+  }
+
   if (collapsed) {
     return (
       <div
@@ -157,7 +625,7 @@ export default function AssistantDialog({ expandSignal = 0 }) {
       >
         <button
           type="button"
-          onClick={setExpanded}
+          onClick={() => setCollapsed(false)}
           className="pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gray-900 border border-gray-700 text-white shadow-lg hover:border-blue-500/60 transition-colors"
           aria-expanded={false}
           aria-label={t("assistant.expand")}
@@ -219,7 +687,7 @@ export default function AssistantDialog({ expandSignal = 0 }) {
           </div>
           <button
             type="button"
-            onClick={setCollapsedTrue}
+            onClick={() => setCollapsed(true)}
             className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-gray-400 hover:text-white rounded-lg hover:bg-gray-800 transition-colors"
             aria-label={t("assistant.collapse")}
             title={t("assistant.collapse")}
@@ -242,95 +710,8 @@ export default function AssistantDialog({ expandSignal = 0 }) {
           </button>
         </div>
 
-        <div className="p-4 max-h-[min(52vh,28rem)] overflow-y-auto">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              runSearch();
-            }}
-            className="flex gap-2 mb-3"
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("assistant.placeholder")}
-              className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium shrink-0"
-            >
-              {loading ? t("assistant.searching") : t("assistant.search")}
-            </button>
-          </form>
-
-          {!searched && (
-            <div className="mb-3">
-              <div className="text-xs text-gray-500 mb-2">
-                {t("assistant.quickHints")}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {quickIntents.map((intent) => (
-                  <button
-                    key={intent.id}
-                    type="button"
-                    onClick={() => runSearch(t(intent.titleKey))}
-                    className="px-2.5 py-1 text-xs rounded-full bg-gray-800 border border-gray-700 text-gray-300 hover:border-blue-500 hover:text-white transition-colors"
-                  >
-                    {t(intent.titleKey)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {searched && matches.length === 0 && !loading && (
-            <div className="bg-gray-800/60 border border-gray-700 rounded-lg p-3 text-sm text-gray-400 mb-3">
-              {t("assistant.noMatch")}
-            </div>
-          )}
-
-          {matches.length > 0 && (
-            <ul className="space-y-2 mb-3">
-              {matches.map((intent) => (
-                <li key={intent.id}>
-                  <button
-                    type="button"
-                    onClick={() => go(intent.path)}
-                    className="w-full text-left bg-gray-800 hover:bg-gray-800/80 border border-gray-700 hover:border-blue-500/60 rounded-xl px-3.5 py-2.5 transition-colors group"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-sm text-white font-medium group-hover:text-blue-300">
-                          {t(intent.titleKey)}
-                        </div>
-                        <div className="text-xs text-gray-400 mt-0.5">
-                          {t(intent.descKey)}
-                        </div>
-                        {loading && intent.fetch ? (
-                          <p className="text-xs text-gray-500 mt-1.5">
-                            {t("assistant.loadingInsight")}
-                          </p>
-                        ) : (
-                          renderInsight(intent)
-                        )}
-                      </div>
-                      <span className="text-blue-400 text-xs shrink-0 mt-0.5">
-                        {t("assistant.open")} →
-                      </span>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <p className="text-[11px] text-gray-600 pt-2 border-t border-gray-800">
-            {t("assistant.footer")}
-          </p>
+        <div className="p-4">
+          <AssistantBody compact autoFocus showFooter />
         </div>
       </div>
     </div>

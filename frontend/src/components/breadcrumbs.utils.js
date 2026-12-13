@@ -56,7 +56,7 @@ export const ROUTE_LABELS = {
   "/admin/settings": "Settings",
   "/admin/system-parameters": "System Parameters",
   "/admin/security": "Security Audit",
-  "/admin/command-center": "Command Center",
+  "/admin/command-center": "Intelligent Workbench",
 };
 
 /**

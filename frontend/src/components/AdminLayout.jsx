@@ -15,6 +15,7 @@ import logoNavbar from "../assets/logo_navbar.png";
 import { LogoutIcon, MenuIcon } from "./nav/navIcons";
 import { navGroups } from "./nav/navConfig";
 import { localizeNavGroups, navLabel } from "./nav/navI18n";
+import { useI18n } from "../hooks/useI18n";
 import { useLocale } from "../contexts/LocaleContext";
 import { AiAutoConfirmProvider } from "./ai/AiAutoConfirmProvider";
 import AssistantDialog from "./ai/AssistantDialog";
@@ -112,7 +113,11 @@ export default function AdminLayout() {
   const location = useLocation();
   const api = useApi();
   const { locale } = useLocale();
+  const { t } = useI18n();
   const [assistantExpandSignal, setAssistantExpandSignal] = useState(0);
+  // Command Center embeds the assistant; other pages use the bottom-right dock.
+  const showAssistantDock =
+    location.pathname !== "/admin" && location.pathname !== "/admin/";
   // Persist sidebar state in localStorage
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     const saved = localStorage.getItem("sidebarOpen");
@@ -173,7 +178,7 @@ export default function AdminLayout() {
   // Auto-refresh tokens when user is active to prevent losing work
   useActivityTokenRefresh();
 
-  // Ctrl/Cmd+J expands the bottom business assistant (skip when typing in inputs)
+  // Ctrl/Cmd+J: focus embedded assistant on Command Center, else expand dock
   useEffect(() => {
     const onKey = (e) => {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "j") return;
@@ -182,11 +187,15 @@ export default function AdminLayout() {
         return;
       }
       e.preventDefault();
+      if (!showAssistantDock) {
+        document.querySelector("[data-assistant-input]")?.focus();
+        return;
+      }
       setAssistantExpandSignal((n) => n + 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [showAssistantDock]);
   const [currentVersion, setCurrentVersion] = useState(getCurrentVersionSync());
   const [user] = useState(() => {
     const userData = localStorage.getItem("adminUser");
@@ -268,7 +277,7 @@ export default function AdminLayout() {
     }))
     .filter((group) => group.items.length > 0);
 
-  const localizedNavGroups = localizeNavGroups(filteredNavGroups, locale);
+  const localizedNavGroups = localizeNavGroups(filteredNavGroups, locale, t);
 
   // Keep the section that owns the current page expanded.
   useEffect(() => {
@@ -500,7 +509,7 @@ export default function AdminLayout() {
               >
                 <Link
                   to="/admin"
-                  aria-label={navLabel(locale, "Go to Command Center")}
+                  aria-label={navLabel(locale, "Go to Intelligent Workbench")}
                   className="flex items-center gap-3 min-w-0"
                 >
                   <SidebarBrand
@@ -558,7 +567,7 @@ export default function AdminLayout() {
           >
             <Link
               to="/admin"
-              aria-label={navLabel(locale, "Go to Command Center")}
+              aria-label={navLabel(locale, "Go to Intelligent Workbench")}
               className={`flex items-center ${sidebarOpen ? "gap-3" : "justify-center w-full"}`}
             >
               <SidebarBrand
@@ -702,7 +711,12 @@ export default function AdminLayout() {
           </main>
         </div>
 
-        <AssistantDialog expandSignal={assistantExpandSignal} />
+        {showAssistantDock && (
+          <AssistantDialog
+            variant="dock"
+            expandSignal={assistantExpandSignal}
+          />
+        )}
       </div>
     </AiAutoConfirmProvider>
   );

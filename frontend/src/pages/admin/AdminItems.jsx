@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import useItemsActiveFilter, { activeFilterToQuery } from "../../hooks/useItemsActiveFilter";
 import ItemForm from "../../components/ItemForm";
 import MaterialForm from "../../components/MaterialForm";
@@ -31,6 +32,8 @@ export default function AdminItems() {
   const api = useApi();
   const toast = useToast();
   const { t } = useI18n();
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get("q") || searchParams.get("search") || "";
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [categoryTree, setCategoryTree] = useState([]);
@@ -41,13 +44,13 @@ export default function AdminItems() {
   const [viewMode, setViewMode] = useState("table"); // "table" | "cards"
   const [activeFilter, setActiveFilter] = useItemsActiveFilter();
   const [filters, setFilters] = useState({
-    search: "",
+    search: initialSearch,
     itemType: "all",
     includeVariants: false,
   });
   // The search term the list is actually fetched with. It trails filters.search
   // by the typing pause, so a request goes out once per settled term.
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [quickFilter, setQuickFilter] = useState(null); // null | "all" | "finished_good" | "component" | "material" | "supply" | "needs_reorder"
 
   // Sort state - default to stock status (shortage first)

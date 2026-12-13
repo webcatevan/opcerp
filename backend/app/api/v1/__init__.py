@@ -47,6 +47,7 @@ from app.api.v1.endpoints import (
     system_license,
     dispatch,
     operation_types,
+    assistant,
 )
 from app.api.v1.endpoints.admin import router as admin_router
 from app.api.v1.endpoints.test import test_endpoints_enabled
@@ -295,6 +296,9 @@ router.include_router(
     prefix="/command-center",
     tags=["command-center"]
 )
+
+# Smart Apps assistant (intent resolve + tool execute)
+router.include_router(assistant.router)
 
 # Dispatch (suggest-and-confirm scheduling engine — SCHED-1)
 router.include_router(dispatch.router)

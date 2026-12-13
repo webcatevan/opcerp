@@ -13,7 +13,8 @@ const zhCN = {
   "B2B PORTAL": "客户门户",
   QUALITY: "质量",
   ADMIN: "管理",
-  "Command Center": "工作台",
+  "Command Center": "智能工作台",
+  "Intelligent Workbench": "智能工作台",
   Analytics: "分析",
   "Advanced Analytics": "高级分析",
   Customers: "客户",
@@ -62,7 +63,8 @@ const zhCN = {
   "Opening...": "正在打开…",
   "Buyer Portal": "买家门户",
   "Powered by FilaOps": "由 FilaOps 驱动",
-  "Go to Command Center": "前往工作台",
+  "Go to Command Center": "前往智能工作台",
+  "Go to Intelligent Workbench": "前往智能工作台",
   "Close navigation menu": "关闭菜单",
   "Open B2B Portal Admin": "打开客户门户管理",
   "Open the buyer-facing portal": "打开买家门户",
@@ -78,7 +80,8 @@ const zhTW = {
   "B2B PORTAL": "客戶門戶",
   QUALITY: "品質",
   ADMIN: "管理",
-  "Command Center": "工作台",
+  "Command Center": "智能工作台",
+  "Intelligent Workbench": "智能工作台",
   Analytics: "分析",
   "Advanced Analytics": "進階分析",
   Customers: "客戶",
@@ -125,7 +128,8 @@ const zhTW = {
   "Opening...": "正在開啟…",
   "Buyer Portal": "買家門戶",
   "Powered by FilaOps": "由 FilaOps 驅動",
-  "Go to Command Center": "前往工作台",
+  "Go to Command Center": "前往智能工作台",
+  "Go to Intelligent Workbench": "前往智能工作台",
   "Close navigation menu": "關閉選單",
   "Open B2B Portal Admin": "開啟客戶門戶管理",
   "Open the buyer-facing portal": "開啟買家門戶",
@@ -147,7 +151,7 @@ export function navLabel(locale, text) {
   return table[text] || text;
 }
 
-export function localizeNavGroups(groups, locale) {
+export function localizeNavGroups(groups, locale, t) {
   return groups.map((group) => ({
     ...group,
     // Stable English key for collapse state; label itself may be localized.
@@ -155,7 +159,10 @@ export function localizeNavGroups(groups, locale) {
     label: navLabel(locale, group.label),
     items: group.items.map((item) => ({
       ...item,
-      label: navLabel(locale, item.label),
+      label:
+        item.labelKey && typeof t === "function"
+          ? t(item.labelKey)
+          : navLabel(locale, item.label),
     })),
   }));
 }

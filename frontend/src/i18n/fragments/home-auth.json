@@ -1,6 +1,8 @@
 {
   "en": {
-    "commandCenter.title": "Command Center",
+    "commandCenter.tab.apps": "Smart Apps",
+    "commandCenter.tab.dashboard": "Dashboard",
+    "commandCenter.title": "Intelligent Workbench",
     "commandCenter.autoDispatchOn": "Auto-dispatch ON",
     "commandCenter.analyticsLink": "Analytics →",
     "commandCenter.refresh": "Refresh",
@@ -24,7 +26,7 @@
     "commandCenter.toast.operationAssigned": "Operation assigned — queue updated",
     "dashboard.title": "Analytics",
     "dashboard.subtitle": "KPIs and trends for your print farm",
-    "dashboard.backToCommandCenter": "← Command Center",
+    "dashboard.backToCommandCenter": "← Intelligent Workbench",
     "dashboard.error.title": "Error loading dashboard",
     "dashboard.error.retry": "Retry",
     "dashboard.section.sales": "Sales",
@@ -306,7 +308,9 @@
     "onboarding.locale.ja-JP": "Japanese (Japan)"
   },
   "zh-CN": {
-    "commandCenter.title": "指挥中心",
+    "commandCenter.tab.apps": "智能应用",
+    "commandCenter.tab.dashboard": "仪表盘",
+    "commandCenter.title": "智能工作台",
     "commandCenter.autoDispatchOn": "自动派工已开启",
     "commandCenter.analyticsLink": "分析 →",
     "commandCenter.refresh": "刷新",
@@ -330,7 +334,7 @@
     "commandCenter.toast.operationAssigned": "工序已分配 — 队列已更新",
     "dashboard.title": "分析",
     "dashboard.subtitle": "打印农场的关键指标与趋势",
-    "dashboard.backToCommandCenter": "← 指挥中心",
+    "dashboard.backToCommandCenter": "← 智能工作台",
     "dashboard.error.title": "加载仪表盘出错",
     "dashboard.error.retry": "重试",
     "dashboard.section.sales": "销售",
@@ -612,7 +616,9 @@
     "onboarding.locale.ja-JP": "日语（日本）"
   },
   "zh-TW": {
-    "commandCenter.title": "指揮中心",
+    "commandCenter.tab.apps": "智能應用",
+    "commandCenter.tab.dashboard": "儀表板",
+    "commandCenter.title": "智能工作台",
     "commandCenter.autoDispatchOn": "自動派工已開啟",
     "commandCenter.analyticsLink": "分析 →",
     "commandCenter.refresh": "重新整理",
@@ -636,7 +642,7 @@
     "commandCenter.toast.operationAssigned": "工序已分配 — 佇列已更新",
     "dashboard.title": "分析",
     "dashboard.subtitle": "列印農場的關鍵指標與趨勢",
-    "dashboard.backToCommandCenter": "← 指揮中心",
+    "dashboard.backToCommandCenter": "← 智能工作台",
     "dashboard.error.title": "載入儀表板出錯",
     "dashboard.error.retry": "重試",
     "dashboard.section.sales": "銷售",

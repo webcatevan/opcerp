@@ -123,7 +123,17 @@ export const ASSISTANT_INTENTS = [
   },
   {
     id: "command",
-    keywords: ["工作台", "今天", "待办", "command", "today", "做什么", "现在"],
+    keywords: [
+      "工作台",
+      "智能工作台",
+      "指挥中心",
+      "今天",
+      "待办",
+      "command",
+      "today",
+      "做什么",
+      "现在",
+    ],
     path: "/admin",
     titleKey: "assistant.intent.command.title",
     descKey: "assistant.intent.command.desc",
@@ -178,6 +188,68 @@ export function matchAssistantIntents(raw) {
 
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, 5).map((s) => s.intent);
+}
+
+/**
+ * Detect stock / inventory questions and extract a product search term.
+ * e.g. "家庭镂空投影灯目前库存" → { search: "家庭镂空投影灯" }
+ * @param {string} raw
+ * @returns {{ search: string } | null}
+ */
+export function parseInventoryQuery(raw) {
+  const text = (raw || "").trim();
+  if (!text) return null;
+
+  const stockCue =
+    /库存|庫存|在手|有多少|还剩|還剩|存量|现货|現貨|\bstock\b|\binventory\b|\bon\s*hand\b|\bqty\b|\bquantity\b/i;
+  if (!stockCue.test(text)) return null;
+
+  let search = text
+    .replace(
+      /目前|现在|現在|当前|當前|的|了|吗|嗎|呢|多少|怎么|怎麼|请问|請問|帮我|幫我|查一下|查询|查詢|看下|看看|告诉我|告訴我/gi,
+      " ",
+    )
+    .replace(
+      /库存|庫存|在手数量|在手|存量|现货|現貨|数量|數量|stock|inventory|on\s*hand|qty|quantity/gi,
+      " ",
+    )
+    .replace(/[?？!！,，.。:：;；]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (search.length < 1) return null;
+  return { search };
+}
+
+/**
+ * Search items and return stock rows for assistant answers.
+ * @param {*} api
+ * @param {string} search
+ */
+export async function fetchItemStock(api, search) {
+  if (!api || !search) return { kind: "stock", search, items: [] };
+  try {
+    const data = await api.get(
+      `/api/v1/items?search=${encodeURIComponent(search)}&active_only=true&limit=8`,
+    );
+    const items = Array.isArray(data) ? data : data?.items || [];
+    return {
+      kind: "stock",
+      search,
+      items: items.map((it) => ({
+        id: it.id,
+        sku: it.sku,
+        name: it.name,
+        unit: it.unit || "EA",
+        on_hand_qty: Number(it.on_hand_qty ?? 0),
+        available_qty: Number(it.available_qty ?? it.on_hand_qty ?? 0),
+        needs_reorder: Boolean(it.needs_reorder),
+      })),
+    };
+  } catch (err) {
+    console.warn("assistant stock fetch failed", err);
+    return { kind: "stock", search, items: [], error: true };
+  }
 }
 
 /**

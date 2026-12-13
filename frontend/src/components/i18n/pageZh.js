@@ -5,7 +5,8 @@
  */
 
 const EXACT = {
-  "Command Center": "工作台",
+  "Command Center": "智能工作台",
+  "Intelligent Workbench": "智能工作台",
   "Today's Summary": "今日汇总",
   "Action Items": "待办事项",
   "All Clear!": "一切正常",
@@ -64,7 +65,8 @@ const EXACT = {
   "Analytics": "分析",
   "Analytics Dashboard": "分析看板",
   "KPIs and trends for your print farm": "打印农场的关键指标与趋势",
-  "← Command Center": "← 工作台",
+  "← Command Center": "← 智能工作台",
+  "← Intelligent Workbench": "← 智能工作台",
   // AdminDashboard (+ SalesChart / ProductionPipeline)
   "Error loading dashboard": "仪表盘加载失败",
   "View all →": "查看全部 →",

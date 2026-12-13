@@ -5,12 +5,14 @@ import { useToast } from "../../components/Toast";
 import Modal from "../../components/Modal";
 import CategoryModal from "../../components/items/CategoryModal";
 import ConfirmDialog from "../../components/ConfirmDialog";
+import AssistantToolsSection from "../../components/settings/AssistantToolsSection";
 import { useI18n } from "../../hooks/useI18n";
 
 const SECTIONS = [
   { id: "categories", labelKey: "systemParams.tab.categories" },
   { id: "material-types", labelKey: "systemParams.tab.materialTypes" },
   { id: "units", labelKey: "systemParams.tab.units" },
+  { id: "assistant-apis", labelKey: "systemParams.tab.assistantApis" },
 ];
 
 const VALID_TABS = new Set(SECTIONS.map((s) => s.id));
@@ -300,6 +302,8 @@ export default function AdminSystemParameters() {
               onEdit={openEditType}
               onToggle={toggleType}
             />
+          ) : section === "assistant-apis" ? (
+            <AssistantToolsSection />
           ) : (
             <UnitSection
               units={units}

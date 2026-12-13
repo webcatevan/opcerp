@@ -27,10 +27,10 @@ alwaysApply: false
 
 ## 首页
 
-### 工作台（Command Center）
-- **说明**：待办汇总（订单/生产/发货/缺料等）并跳转处理。
-- **实现**：聚合多服务计数与快捷入口；`/admin` 首页。
-- **代码**：`frontend/src/pages/CommandCenter.jsx`；`backend/app/api/v1/endpoints/command_center.py`；`backend/app/services/command_center.py`
+### 智能工作台（Command Center）
+- **说明**：Tab「智能应用 / 仪表盘」；待办汇总并跳转；智能应用走工具白名单路由（规则+可选 LLM）。
+- **实现**：`/admin` 首页；工具表 `assistant_api_tools`（系统参数维护）；见 `opc-function-ai.mdc`。
+- **代码**：`CommandCenter.jsx`；`AssistantDialog.jsx`；`backend/app/services/assistant/`；`endpoints/assistant.py`；`admin/assistant_tools.py`；`command_center.py`
 
 ### 分析（Dashboard）
 - **说明**：订单、生产、采购等经营概览。

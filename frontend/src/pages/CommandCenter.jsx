@@ -15,7 +15,7 @@
  * canAutoDispatch() from DispatchChip enforces this guard.
  */
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import useCommandCenter from '../hooks/useCommandCenter';
 import SummaryCard from '../components/command-center/SummaryCard';
 import NextActionLane from '../components/command-center/NextActionLane';
@@ -28,6 +28,7 @@ import { API_URL } from '../config/api';
 import { useToast } from '../components/Toast';
 import { useLocale } from '../contexts/LocaleContext';
 import { useI18n } from '../hooks/useI18n';
+import AssistantDialog from '../components/ai/AssistantDialog';
 
 /**
  * Fetch company settings to read auto_dispatch flag.
@@ -146,9 +147,22 @@ function ErrorState({ message, onRetry }) {
 
 export default function CommandCenter() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const { t } = useI18n();
   const [refreshing, setRefreshing] = useState(false);
+  // tabs: apps (智能应用) | dashboard (仪表盘)
+  const activeTab =
+    searchParams.get("tab") === "dashboard" ? "dashboard" : "apps";
+  const setActiveTab = useCallback(
+    (tab) => {
+      const next = new URLSearchParams(searchParams);
+      if (tab === "apps") next.delete("tab");
+      else next.set("tab", "dashboard");
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
   // Dispatch suggestions state
   const [suggestions, setSuggestions] = useState({});
@@ -291,44 +305,76 @@ export default function CommandCenter() {
   });
 
   return (
-    <div className="space-y-8" data-zh-skip>
+    <div className="space-y-6" data-zh-skip>
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-white">{t("commandCenter.title")}</h1>
           <p className="text-[var(--color-text-muted,theme(colors.gray.400))] text-sm mt-1">{today}</p>
         </div>
-        <div className="flex items-center gap-3">
-          {autoDispatch && (
-            <span className="text-xs text-blue-400/80 bg-blue-500/10 border border-blue-500/20 rounded-full px-2.5 py-1">
-              {t("commandCenter.autoDispatchOn")}
-            </span>
-          )}
-          <a
-            href="/admin/dashboard"
-            className="text-sm text-blue-400 hover:text-blue-300 transition-colors"
-          >
-            {t("commandCenter.analyticsLink")}
-          </a>
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="flex items-center gap-2 px-4 py-2 bg-[var(--color-surface-raised,theme(colors.gray.800))] rounded-lg hover:bg-[var(--color-surface-hover,theme(colors.gray.700))] transition-colors disabled:opacity-50"
-          >
-            <svg
-              className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+        {activeTab === "dashboard" && (
+          <div className="flex items-center gap-3">
+            {autoDispatch && (
+              <span className="text-xs text-blue-400/80 bg-blue-500/10 border border-blue-500/20 rounded-full px-2.5 py-1">
+                {t("commandCenter.autoDispatchOn")}
+              </span>
+            )}
+            <a
+              href="/admin/dashboard"
+              className="text-sm text-blue-400 hover:text-blue-300 transition-colors"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            {t("commandCenter.refresh")}
-          </button>
-        </div>
+              {t("commandCenter.analyticsLink")}
+            </a>
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="flex items-center gap-2 px-4 py-2 bg-[var(--color-surface-raised,theme(colors.gray.800))] rounded-lg hover:bg-[var(--color-surface-hover,theme(colors.gray.700))] transition-colors disabled:opacity-50"
+            >
+              <svg
+                className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              {t("commandCenter.refresh")}
+            </button>
+          </div>
+        )}
       </div>
 
-      {error ? (
+      {/* Tabs: 智能应用 | 仪表盘 */}
+      <div className="flex gap-1 border-b border-gray-700">
+        <button
+          type="button"
+          onClick={() => setActiveTab("apps")}
+          className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            activeTab === "apps"
+              ? "border-blue-500 text-white"
+              : "border-transparent text-gray-400 hover:text-white"
+          }`}
+        >
+          {t("commandCenter.tab.apps")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("dashboard")}
+          className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            activeTab === "dashboard"
+              ? "border-blue-500 text-white"
+              : "border-transparent text-gray-400 hover:text-white"
+          }`}
+        >
+          {t("commandCenter.tab.dashboard")}
+        </button>
+      </div>
+
+      {activeTab === "apps" && (
+        <AssistantDialog variant="embedded" bare />
+      )}
+
+      {activeTab === "dashboard" && (error ? (
         <ErrorState message={error} onRetry={refetch} />
       ) : (
         <div className="space-y-8">
@@ -440,8 +486,12 @@ export default function CommandCenter() {
               />
             )}
           </section>
+
+          <div className="text-xs text-[var(--color-text-muted,theme(colors.gray.600))] pt-2">
+            {t("commandCenter.autoRefresh")}
+          </div>
         </div>
-      )}
+      ))}
 
       {/* OperationSchedulerModal — opened from DispatchChip "Pick different…" */}
       {schedulerModal.isOpen && (
@@ -453,11 +503,6 @@ export default function CommandCenter() {
           onScheduled={handleScheduled}
         />
       )}
-
-      {/* Auto-refresh indicator */}
-      <div className="fixed bottom-4 right-4 text-xs text-[var(--color-text-muted,theme(colors.gray.600))]">
-        {t("commandCenter.autoRefresh")}
-      </div>
     </div>
   );
 }

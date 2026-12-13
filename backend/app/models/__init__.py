@@ -64,9 +64,11 @@ from app.models.tax_rate import TaxRate
 
 # System Settings (generic key/value store for admin-editable config; PR-01)
 from app.models.system_setting import SystemSetting
+from app.models.assistant_api_tool import AssistantApiTool
 
 # Equipment ledger (workshop tools / fixtures)
 from app.models.equipment import Equipment
+
 
 # Product purchase sources (Taobao / vendor listings)
 from app.models.product_source import ProductSource
@@ -177,5 +179,6 @@ __all__ = [
     # System Settings
     "SystemSetting",
     "Equipment",
+    "AssistantApiTool",
     "ProductSource",
 ]
