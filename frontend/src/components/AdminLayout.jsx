@@ -17,6 +17,7 @@ import { navGroups } from "./nav/navConfig";
 import { localizeNavGroups, navLabel } from "./nav/navI18n";
 import { useLocale } from "../contexts/LocaleContext";
 import { AiAutoConfirmProvider } from "./ai/AiAutoConfirmProvider";
+import AssistantDialog from "./ai/AssistantDialog";
 
 const NAV_COLLAPSED_GROUPS_KEY = "navCollapsedGroups";
 
@@ -111,6 +112,7 @@ export default function AdminLayout() {
   const location = useLocation();
   const api = useApi();
   const { locale } = useLocale();
+  const [assistantExpandSignal, setAssistantExpandSignal] = useState(0);
   // Persist sidebar state in localStorage
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     const saved = localStorage.getItem("sidebarOpen");
@@ -170,6 +172,21 @@ export default function AdminLayout() {
 
   // Auto-refresh tokens when user is active to prevent losing work
   useActivityTokenRefresh();
+
+  // Ctrl/Cmd+J expands the bottom business assistant (skip when typing in inputs)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "j") return;
+      const tag = e.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || e.target?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      setAssistantExpandSignal((n) => n + 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [currentVersion, setCurrentVersion] = useState(getCurrentVersionSync());
   const [user] = useState(() => {
     const userData = localStorage.getItem("adminUser");
@@ -684,6 +701,8 @@ export default function AdminLayout() {
             <Outlet />
           </main>
         </div>
+
+        <AssistantDialog expandSignal={assistantExpandSignal} />
       </div>
     </AiAutoConfirmProvider>
   );

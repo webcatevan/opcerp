@@ -75,7 +75,22 @@ export default function AdminPurchasing() {
     const vendorIdParam = searchParams.get("vendor_id");
     const unitCostParam = searchParams.get("unit_cost");
 
-    // Only process if we have the create_po flag and product_id
+    // Open empty create modal when create_po=true without product_id (assistant deep-link)
+    if (createPO === "true" && !productId) {
+      if (createPOProcessedRef.current) return;
+      createPOProcessedRef.current = true;
+      setInitialItemsForPO([]);
+      setPreselectedVendorId(null);
+      setSelectedPO(null);
+      setShowPOModal(true);
+      setActiveTab("orders");
+      const newParams = new URLSearchParams(searchParams);
+      newParams.delete("create_po");
+      setSearchParams(newParams, { replace: true });
+      return;
+    }
+
+    // Only process prefilled create when we have the create_po flag and product_id
     if (createPO !== "true" || !productId) {
       // Reset the ref when there's no create_po param
       createPOProcessedRef.current = false;
@@ -381,20 +396,61 @@ export default function AdminPurchasing() {
   // Purchase Order CRUD
   // ============================================================================
 
-  const handleSavePO = async (poData) => {
+  const handleSavePO = async (poData, extras = {}) => {
     try {
+      let saved;
       if (selectedPO) {
-        await api.put(`/api/v1/purchase-orders/${selectedPO.id}`, poData);
+        saved = await api.put(`/api/v1/purchase-orders/${selectedPO.id}`, poData);
       } else {
-        await api.post(`/api/v1/purchase-orders`, poData);
+        saved = await api.post(`/api/v1/purchase-orders`, poData);
       }
 
-      toast.success(selectedPO ? t("purchasing.toast.poUpdated") : t("purchasing.toast.poCreated"));
+      const pending = extras.pendingDocuments || [];
+      const poId = saved?.id || selectedPO?.id;
+      if (poId && pending.length > 0) {
+        const { default: axiosApi } = await import("../../api/axios");
+        let uploaded = 0;
+        const failures = [];
+        for (const doc of pending) {
+          try {
+            const formData = new FormData();
+            formData.append("file", doc.file);
+            formData.append("document_type", doc.document_type || "other");
+            await axiosApi.post(`/purchase-orders/${poId}/documents`, formData);
+            uploaded += 1;
+          } catch (uploadErr) {
+            failures.push(doc.file?.name || "file");
+            console.error("PO document upload failed:", uploadErr);
+          }
+        }
+        if (failures.length) {
+          toast.warning(
+            t("purchasing.toast.poCreatedDocsPartial", {
+              uploaded,
+              failed: failures.length,
+            }),
+          );
+        } else if (uploaded > 0) {
+          toast.success(
+            t("purchasing.toast.poCreatedWithDocs", { count: uploaded }),
+          );
+        } else {
+          toast.success(
+            selectedPO ? t("purchasing.toast.poUpdated") : t("purchasing.toast.poCreated"),
+          );
+        }
+      } else {
+        toast.success(
+          selectedPO ? t("purchasing.toast.poUpdated") : t("purchasing.toast.poCreated"),
+        );
+      }
+
       setShowPOModal(false);
       setSelectedPO(null);
       fetchOrders();
     } catch (err) {
       toast.error(err.message);
+      throw err;
     }
   };
 

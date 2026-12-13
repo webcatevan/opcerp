@@ -6,6 +6,7 @@ import { API_URL } from "./config/api";
 import { AppProvider } from "./contexts/AppContext";
 import { LocaleProvider } from "./contexts/LocaleContext";
 import ZhText from "./components/i18n/ZhText";
+import DocumentTitle from "./components/i18n/DocumentTitle";
 import { useFeatureFlags } from "./hooks/useFeatureFlags";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ApiErrorToaster from "./components/ApiErrorToaster";
@@ -140,6 +141,7 @@ export default function App() {
       <AppProvider>
         <LocaleProvider>
           <ZhText />
+          <DocumentTitle />
           <ApiContext.Provider value={api}>
             <ToastProvider>
               {/* Global API error toasts */}

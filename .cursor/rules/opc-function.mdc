@@ -250,9 +250,9 @@ alwaysApply: false
 - **代码**：`frontend/src/pages/admin/AdminSystemParameters.jsx`；`backend/app/api/v1/endpoints/admin/material_types.py`、`admin/uom.py`、`tax_rates.py`、`system_settings.py`
 
 ### 集成
-- **说明**：外部集成配置入口。
-- **实现**：Integrations 页 + 相关系统端点。
-- **代码**：`frontend/src/pages/admin/AdminIntegrations.jsx`；`backend/app/api/v1/endpoints/system.py`
+- **说明**：外部集成配置入口；含 **AI Assistant**（发票识别等，提供商与密钥）。
+- **实现**：Integrations 页 + AI 设置；调用时机见 `opc-function-ai.mdc`。
+- **代码**：`frontend/src/pages/admin/AdminIntegrations.jsx`；`frontend/src/components/settings/AiSettingsSection.jsx`；`backend/app/api/v1/endpoints/system.py`、`settings.py`；`backend/app/services/openai_compatible_ai.py`、`anthropic_models.py`
 
 ### 许可证
 - **说明**：Core/PRO 能力开关与升级入口。

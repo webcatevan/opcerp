@@ -1,8 +1,10 @@
 import { useState, useRef } from "react";
 import { useLocale } from "../../contexts/LocaleContext";
+import { useI18n } from "../../hooks/useI18n";
 
 export default function SalesChart({ data, period, onPeriodChange, loading }) {
   const { currency_code, locale } = useLocale();
+  const { t } = useI18n();
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [chartWidth, setChartWidth] = useState(300);
@@ -64,11 +66,11 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
   };
 
   const periods = [
-    { key: "WTD", label: "Week" },
-    { key: "MTD", label: "Month" },
-    { key: "QTD", label: "Quarter" },
-    { key: "YTD", label: "Year" },
-    { key: "ALL", label: "All" },
+    { key: "WTD", labelKey: "dashboard.chart.week" },
+    { key: "MTD", labelKey: "dashboard.chart.month" },
+    { key: "QTD", labelKey: "dashboard.chart.quarter" },
+    { key: "YTD", labelKey: "dashboard.chart.year" },
+    { key: "ALL", labelKey: "dashboard.chart.all" },
   ];
 
   // Calculate chart dimensions
@@ -171,7 +173,12 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
     const outstanding = d.cumulativeSales - d.cumulativePayments;
     const localDate = parseLocalDate(d.date);
     return {
-      date: localDate ? localDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '',
+      date: localDate
+        ? localDate.toLocaleDateString(locale || "en-US", {
+            month: "short",
+            day: "numeric",
+          })
+        : "",
       orders: d.orders || 0,
       dailySales: d.sales || d.total || 0,
       dailyPayments: d.payments || 0,
@@ -200,7 +207,7 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
                   : "bg-gray-800 text-gray-400 hover:bg-gray-700"
               }`}
             >
-              {p.label}
+              {t(p.labelKey)}
             </button>
           ))}
         </div>
@@ -211,7 +218,9 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
               {formatCurrency(totalRevenue)}
             </p>
             <p className="text-xs text-gray-500">
-              {data?.total_orders || 0} orders
+              {t("dashboard.chart.ordersCount", {
+                count: data?.total_orders || 0,
+              })}
             </p>
           </div>
           <div>
@@ -219,7 +228,7 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
               {formatCurrency(totalPayments)}
             </p>
             <p className="text-xs text-gray-500">
-              collected
+              {t("dashboard.chart.collected")}
             </p>
           </div>
           {outstanding > 0 && (
@@ -228,7 +237,7 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
                 {formatCurrency(outstanding)}
               </p>
               <p className="text-xs text-gray-500">
-                outstanding
+                {t("dashboard.chart.outstanding")}
               </p>
             </div>
           )}
@@ -239,15 +248,21 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
       <div className="flex gap-4 mb-2 text-xs">
         <div className="flex items-center gap-1">
           <div className="w-2 h-3 bg-gray-500/30 rounded-sm"></div>
-          <span className="text-gray-500">Daily Orders</span>
+          <span className="text-gray-500">
+            {t("dashboard.chart.legend.dailyOrders")}
+          </span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-0.5 bg-blue-500"></div>
-          <span className="text-gray-400">Cumulative Orders</span>
+          <span className="text-gray-400">
+            {t("dashboard.chart.legend.cumulativeOrders")}
+          </span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-0.5 bg-green-500"></div>
-          <span className="text-gray-400">Cumulative Payments</span>
+          <span className="text-gray-400">
+            {t("dashboard.chart.legend.cumulativePayments")}
+          </span>
         </div>
       </div>
 
@@ -391,29 +406,41 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
                     <div className="text-white font-medium text-sm mb-2">{d.date}</div>
                     <div className="space-y-1 text-xs">
                       <div className="flex justify-between gap-4">
-                        <span className="text-gray-400">Orders:</span>
+                        <span className="text-gray-400">
+                          {t("dashboard.chart.tip.orders")}
+                        </span>
                         <span className="text-white font-medium">{d.orders}</span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-blue-400">Day Sales:</span>
+                        <span className="text-blue-400">
+                          {t("dashboard.chart.tip.daySales")}
+                        </span>
                         <span className="text-white">${d.dailySales.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-green-400">Day Payments:</span>
+                        <span className="text-green-400">
+                          {t("dashboard.chart.tip.dayPayments")}
+                        </span>
                         <span className="text-white">${d.dailyPayments.toFixed(2)}</span>
                       </div>
                       <div className="border-t border-gray-700 my-1 pt-1">
                         <div className="flex justify-between gap-4">
-                          <span className="text-blue-400">Total Orders:</span>
+                          <span className="text-blue-400">
+                            {t("dashboard.chart.tip.totalOrders")}
+                          </span>
                           <span className="text-white">${d.cumulativeSales.toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between gap-4">
-                          <span className="text-green-400">Total Paid:</span>
+                          <span className="text-green-400">
+                            {t("dashboard.chart.tip.totalPaid")}
+                          </span>
                           <span className="text-white">${d.cumulativePayments.toFixed(2)}</span>
                         </div>
                         {d.outstanding > 0 && (
                           <div className="flex justify-between gap-4">
-                            <span className="text-yellow-400">Outstanding:</span>
+                            <span className="text-yellow-400">
+                              {t("dashboard.chart.tip.outstanding")}
+                            </span>
                             <span className="text-yellow-400 font-medium">${d.outstanding.toFixed(2)}</span>
                           </div>
                         )}
@@ -427,7 +454,7 @@ export default function SalesChart({ data, period, onPeriodChange, loading }) {
         </div>
       ) : (
         <div className="h-32 flex items-center justify-center text-gray-500 text-sm">
-          No data for this period
+          {t("dashboard.chart.empty")}
         </div>
       )}
 

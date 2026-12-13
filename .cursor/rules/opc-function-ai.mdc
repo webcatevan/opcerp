@@ -1,0 +1,171 @@
+---
+description: OPCERP 产品 AI 使用时机与功能映射。配置集成、发票识别、调用策略、隐私开关，或判断某业务是否应走 AI 时读取。与 opc-function.mdc 配套。
+alwaysApply: false
+---
+
+# OPCERP 产品 AI：何时用、用在哪
+
+与 `opc-function.mdc` 对照：本文件只写 **产品内 AI**（公司配置的大模型），不写 Cursor 开发助手。
+
+---
+
+## 一、先决条件（什么时候才能用）
+
+1. **管理员**打开 **管理 → 集成 → AI Assistant**，选择提供商并保存。
+2. 至少完成一次 **测试连接**（显式操作，不再弹确认框）。
+3. 未配置 / 测试失败时：相关「用 AI 识别」入口应提示先配置，**不得静默外发**。
+4. 开启 **阻止外部 AI** 后：仅允许本地 **Ollama**；云端（Anthropic / DeepSeek / 百炼 / 火山）不可选。
+
+| 提供商 | 场景建议 |
+|--------|----------|
+| Ollama（本地） | 敏感数据、内网、合规优先 |
+| Anthropic Claude | 发票/单据识别质量优先（云端） |
+| DeepSeek / 百炼 / 火山 | 国内云、OpenAI 兼容接口 |
+
+配置代码：`frontend/src/components/settings/AiSettingsSection.jsx`；`backend/app/api/v1/endpoints/settings.py`；`backend/app/services/openai_compatible_ai.py`、`anthropic_models.py`；`backend/app/models/company_settings.py`（`ai_*` 字段）。
+
+---
+
+## 二、调用时机（两种模式）
+
+定义见 `frontend/src/lib/aiCallPolicy.js` + `AiAutoConfirmProvider`。
+
+| 模式 | 何时发生 | 是否再确认 | 示例 |
+|------|----------|------------|------|
+| **EXPLICIT（显式）** | 用户主动点 AI 控件 | **否** | 测试连接、刷新模型列表、「用 AI 识别」 |
+| **AUTO（自动）** | 业务流里系统要代发内容给 AI | **是**（确认对话框） | 上传/保存后自动解析单据等 |
+
+规则：
+
+- 新功能若会把业务正文（发票、PO、客户明细等）发给模型：默认走 **AUTO**，先 `useAiAutoConfirm({ purpose, providerLabel })`。
+- 用户已明确点击「用 AI …」的按钮：走 **EXPLICIT**，不要重复弹窗。
+- 用户取消 AUTO 确认：**中止调用**，业务可继续手工录入。
+
+---
+
+## 三、按业务功能：该不该用 AI
+
+对齐 `opc-function.mdc` 模块。标注：
+
+- **适用**：已接或明确设计用 AI 增强  
+- **可选增强**：规则引擎够用，AI 仅作加速  
+- **不适用**：应用确定性业务逻辑，不要接 AI  
+
+### 采购（适用）
+
+| 时机 | 做什么 | 说明 |
+|------|--------|------|
+| 收到供应商发票 / 对账单 PDF、图片、扫描件 | **发票识别**：抽供应商、金额、行项目，映射到物料 | 主场景；依赖 Vendor Items（供应商货号记忆） |
+| 建/改采购单时粘贴杂乱文本或上传确认单 | 辅助填行、对 SKU | 需人工核对后再保存 |
+
+- **菜单**：采购 → 采购订单 / 单据附件；供应商货号：`vendor_items`  
+- **代码入口**：集成页 AI 配置；采购单据上传；`vendor_items` API  
+
+### 销售 / 客户（可选增强）
+
+| 时机 | 做什么 | 说明 |
+|------|--------|------|
+| 批量导入客户 CSV 列名怪异 | 列映射提示 | 现有导入已有规则识别；AI 仅作兜底建议，**不能静默改写主数据** |
+| 报价说明 / 条款草稿 | 文案润色 | 可选；正式报价金额与条款仍以业务录入为准 |
+
+**不适用**：信用额度、价格等级、订单状态机、发货与收款——必须确定性。
+
+### 物料 / BOM / 工艺（可选增强）
+
+| 时机 | 做什么 | 说明 |
+|------|--------|------|
+| 从非结构化描述建物料名、分类建议 | 命名/分类建议 | 用户确认后写入；SKU 仍跟系统规则 |
+| 售价建议 | **不适用 AI** | 用成本 × 毛利率（`SuggestPrices`），确定性公式 |
+
+**不适用**：BOM 用量、UOM 换算、成本滚动、工艺同步——必须确定性（见 `uom_config` / `bom_routing_sync`）。
+
+### 库存 / MRP / 采购清单（不适用）
+
+净需求、展开、提前期到排、Buy List、计划订单：**禁止用 AI 算数**。  
+可用 AI 的仅限：解释报表文案、把短缺列表写成采购备注（人工确认后发送）。
+
+### 生产 / 排程 / 产能（不适用算力；可选文案）
+
+工序状态、报废、排程冲突、产能负荷平衡：**确定性服务**（`resource_scheduling`、`capacity_planning_service`）。  
+可选：把超载建议改写成班组通知（不改变排程结果）。
+
+### 质量（可选增强）
+
+缺陷描述归类、检验备注润色：可选。  
+质检判定、质量门、追溯链路：**不适用 AI**。
+
+### 财务 / 发票 / 支付（谨慎）
+
+| 时机 | 做什么 |
+|------|--------|
+| 供应商侧发票识别（采购） | 适用（见上） |
+| 销售发票、凭证、期间结账、税率 | **不适用 AI** |
+
+### 接单工作室 / 切片导入（PRO）（可选）
+
+解析文件名、材料提示：可选增强；拼盘/建产品/建工艺以既有解析器为准，AI 结果需确认。
+
+### 打印机 / 调度建议（非 LLM）
+
+机台作业建议、自动确认空闲机：**规则/算法**（`useAiAutoConfirm` 名中有 AI，但是否调大模型以实际 API 为准）。  
+维保窗口、冲突检测：**不适用 LLM**。
+
+---
+
+## 四、业务助手对话框（导航 + 只读，不调大模型）
+
+管理端底部 **业务助手** 面板（默认展开，可收起；快捷键 Ctrl/Cmd+J 展开）：用关键词把用户意图路由到现有页面，并可附带只读 API 摘要。
+
+| 能力 | 说明 |
+|------|------|
+| 意图匹配 | `frontend/src/lib/assistantIntents.js`（中英关键词，无 LLM） |
+| UI | `frontend/src/components/ai/AssistantDialog.jsx`（底部 dock，收起状态写入 localStorage） |
+| 只读摘要 | Buy List / 低库存 / 产能负荷 / 指挥台 summary（失败则仅导航） |
+| **禁止** | 代建 PO、改库存、改排程、静默写主数据 |
+
+与「产品大模型 AI」正交：助手**不要求**配置 AI 提供商；发票识别等仍走第三节的 EXPLICIT/AUTO。
+
+---
+
+## 五、产品内「该用 / 不该用」速查
+
+**该用 AI 的时机**
+
+1. 非结构化输入 → 结构化字段（发票、杂乱单据、模糊描述）。  
+2. 用户显式点击识别/增强，并接受可纠错。  
+3. 本地 Ollama 已满足隐私，或用户已允许云端并完成确认。
+
+**不该用 AI 的时机**
+
+1. 库存、成本、MRP、产能、状态机、权限、许可证——结果必须可复现。  
+2. 未配置提供商或外部 AI 被阻止时强行调云端。  
+3. AUTO 路径未做确认弹窗。  
+4. 把模型输出直接当最终账务/库存写入且无人工确认。  
+5. 业务助手路径用大模型「猜」净需求或自动下单。
+
+---
+
+## 六、开发时注意（改 AI 相关功能）
+
+1. 新调用点标明 `AI_CALL_MODE.EXPLICIT` 或 `AUTO`；AUTO 必须接 `useAiAutoConfirm`。  
+2. 密钥只走 `company_settings.ai_api_key`（加密），UI 只显示掩码。  
+3. 遵守 `external_ai_blocked`。  
+4. 在 `opc-function.mdc` 对应模块的「说明」中点名是否依赖 AI；细节以本文件为准。  
+5. 单测：配置态、阻止外部 AI、确认取消中止调用。
+
+---
+
+## 七、相关代码速查
+
+| 用途 | 路径 |
+|------|------|
+| 调用策略 | `frontend/src/lib/aiCallPolicy.js` |
+| 自动确认 | `frontend/src/components/ai/AiAutoConfirmProvider.jsx` |
+| 业务助手（关键词导航） | `frontend/src/lib/assistantIntents.js`、`AssistantDialog.jsx` |
+| 集成 UI | `frontend/src/components/settings/AiSettingsSection.jsx`、`AdminIntegrations.jsx` |
+| 设置 API | `backend/app/api/v1/endpoints/settings.py` |
+| 兼容云厂商 | `backend/app/services/openai_compatible_ai.py` |
+| Anthropic 模型 | `backend/app/services/anthropic_models.py` |
+| 配置字段 | `backend/app/models/company_settings.py` |
+| 供应商货号（识别记忆） | `backend/app/api/v1/endpoints/vendor_items.py` |
+| 用户文档 | `docs/user-guide/system-settings.md`（AI Assistant） |

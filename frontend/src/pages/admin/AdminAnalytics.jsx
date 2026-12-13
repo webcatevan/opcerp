@@ -149,7 +149,9 @@ const AdminAnalytics = () => {
           </div>
         </div>
         <div className="bg-gray-800 p-4 rounded">
-          <div className="text-gray-400 text-sm">{t("analytics.revenue30")}</div>
+          <div className="text-gray-400 text-sm">
+            {t("analytics.revenuePeriod", { days })}
+          </div>
           <div className="text-2xl font-bold text-green-400">
             ${parseFloat(analytics.revenue.revenue_30_days).toFixed(2)}
           </div>

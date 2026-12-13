@@ -8,12 +8,13 @@
  * - Running totals display
  * - Quick create new item inline
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useToast } from "../Toast";
 import { useI18n } from "../../hooks/useI18n";
 import Modal from "../Modal";
 import ProductSearchSelect from "./ProductSearchSelect";
 import QuickCreateItemModal from "./QuickCreateItemModal";
+import DocumentUploadPanel from "./DocumentUploadPanel";
 import { convertUOM } from "../../lib/uom";
 
 export default function POCreateModal({
@@ -34,6 +35,34 @@ export default function POCreateModal({
   const [pendingLineIndex, setPendingLineIndex] = useState(null);
   const [localProducts, setLocalProducts] = useState(products);
   const [taxOverridden, setTaxOverridden] = useState(false); // Track if user manually changed tax
+  // Pending file attachments for create flow (uploaded after PO exists)
+  const [pendingDocs, setPendingDocs] = useState([]); // { key, file, document_type }
+  const [pendingDocType, setPendingDocType] = useState("invoice");
+  const [saving, setSaving] = useState(false);
+  const pendingFileInputRef = useRef(null);
+
+  const DOC_TYPES = [
+    { value: "invoice", labelKey: "purchasing.docs.type.invoice" },
+    { value: "packing_slip", labelKey: "purchasing.docs.type.packingSlip" },
+    { value: "receipt", labelKey: "purchasing.docs.type.receipt" },
+    { value: "quote", labelKey: "purchasing.docs.type.quote" },
+    { value: "shipping_label", labelKey: "purchasing.docs.type.shippingLabel" },
+    { value: "other", labelKey: "purchasing.docs.type.other" },
+  ];
+
+  const addPendingFiles = (fileList) => {
+    if (!fileList?.length) return;
+    const next = Array.from(fileList).map((file, i) => ({
+      key: `${file.name}-${file.size}-${Date.now()}-${i}`,
+      file,
+      document_type: pendingDocType,
+    }));
+    setPendingDocs((prev) => [...prev, ...next]);
+  };
+
+  const removePendingDoc = (key) => {
+    setPendingDocs((prev) => prev.filter((d) => d.key !== key));
+  };
 
   // Sync localProducts only on initial load (when still empty) to avoid
   // overwriting items added via Quick Create while a fetch is in-flight
@@ -234,7 +263,7 @@ export default function POCreateModal({
     setCreateItemInitialName("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.vendor_id) {
       toast.warning(t("purchasing.poCreate.selectVendorWarn"));
@@ -277,7 +306,19 @@ export default function POCreateModal({
       }));
     }
 
-    onSave(data);
+    setSaving(true);
+    try {
+      await onSave(data, {
+        pendingDocuments: !po
+          ? pendingDocs.map((d) => ({
+              file: d.file,
+              document_type: d.document_type,
+            }))
+          : [],
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const grandTotal =
@@ -736,6 +777,91 @@ export default function POCreateModal({
               </div>
             </div>
 
+            {/* Attachments: pending files on create; live panel when editing */}
+            {po?.id ? (
+              <div className="border border-gray-800 rounded-lg p-3">
+                <DocumentUploadPanel poId={po.id} />
+              </div>
+            ) : (
+              <div className="border border-gray-800 rounded-lg p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-medium text-white">
+                      {t("purchasing.poCreate.attachments")}
+                    </h4>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {t("purchasing.poCreate.attachmentsHint")}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={pendingDocType}
+                      onChange={(e) => setPendingDocType(e.target.value)}
+                      className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white"
+                    >
+                      {DOC_TYPES.map((dt) => (
+                        <option key={dt.value} value={dt.value}>
+                          {t(dt.labelKey)}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      ref={pendingFileInputRef}
+                      type="file"
+                      multiple
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xls,.csv,.doc,.docx"
+                      className="hidden"
+                      onChange={(e) => {
+                        addPendingFiles(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => pendingFileInputRef.current?.click()}
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-lg"
+                    >
+                      {t("purchasing.poCreate.addFiles")}
+                    </button>
+                  </div>
+                </div>
+                {pendingDocs.length === 0 ? (
+                  <p className="text-sm text-gray-500">
+                    {t("purchasing.poCreate.noAttachments")}
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {pendingDocs.map((doc) => (
+                      <li
+                        key={doc.key}
+                        className="flex items-center justify-between gap-2 bg-gray-800/60 rounded-lg px-3 py-2 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-white truncate">{doc.file.name}</div>
+                          <div className="text-xs text-gray-500">
+                            {t(
+                              DOC_TYPES.find((d) => d.value === doc.document_type)
+                                ?.labelKey || "purchasing.docs.type.other",
+                            )}
+                            {" · "}
+                            {(doc.file.size / 1024).toFixed(1)} KB
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removePendingDoc(doc.key)}
+                          className="text-gray-400 hover:text-red-400 shrink-0"
+                          aria-label={t("purchasing.poCreate.removeFile")}
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             {/* Notes */}
             <div>
               <label className="block text-sm text-gray-400 mb-1">{t("purchasing.poCreate.notes")}</label>
@@ -803,9 +929,12 @@ export default function POCreateModal({
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-medium flex items-center gap-2"
+                  disabled={saving}
+                  className="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-medium flex items-center gap-2 disabled:opacity-50"
                 >
-                  {po ? (
+                  {saving ? (
+                    t("purchasing.poCreate.saving")
+                  ) : po ? (
                     <>
                       <svg
                         className="w-4 h-4"
