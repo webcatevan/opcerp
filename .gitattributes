@@ -17,18 +17,17 @@ docker-compose*.yml text eol=lf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 
-# Binary files (must override `* text=auto eol=lf` above)
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.gif binary
-*.webp binary
-*.ico binary
-*.woff binary
-*.woff2 binary
-*.ttf binary
-*.eot binary
-
-# 3D printing files
-*.stl binary
-*.3mf binary
+# Binary files — must clear text/eol from `* text=auto eol=lf` above
+# (`binary` alone does not unset eol; leftover eol=lf can corrupt images)
+*.png binary -text -diff -merge
+*.jpg binary -text -diff -merge
+*.jpeg binary -text -diff -merge
+*.gif binary -text -diff -merge
+*.webp binary -text -diff -merge
+*.ico binary -text -diff -merge
+*.woff binary -text -diff -merge
+*.woff2 binary -text -diff -merge
+*.ttf binary -text -diff -merge
+*.eot binary -text -diff -merge
+*.stl binary -text -diff -merge
+*.3mf binary -text -diff -merge

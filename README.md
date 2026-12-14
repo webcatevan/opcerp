@@ -10,37 +10,50 @@
 
 不用翻菜单，在智能工作台直接问库存；系统按实时在手 / 可用回答。
 
-![智能应用：自然语言查库存](docs/marketing/intro/01-assistant.jpg)
+<!-- 用 jsDelivr，避免国内打不开 GitHub raw / camo 图床 -->
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/webcatevan/opcerp@main/docs/marketing/intro/01-assistant.jpg" alt="智能应用：自然语言查库存" width="900" />
+</p>
 
 ### 工作台 · 今日概览一眼看清
 
 订单、发货、生产、设备待办集中在一页，点进去就能处理。
 
-![仪表盘：今日概览 / 待办 / 设备](docs/marketing/intro/02-dashboard.jpg)
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/webcatevan/opcerp@main/docs/marketing/intro/02-dashboard.jpg" alt="仪表盘：今日概览 / 待办 / 设备" width="900" />
+</p>
 
 ### 物料 · 一本账
 
 成品、组件、原材料、辅料分类管理：成本、售价、在手、可用、再订货点一张表看完。
 
-![物料主数据](docs/marketing/intro/03-materials.jpg)
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/webcatevan/opcerp@main/docs/marketing/intro/03-materials.jpg" alt="物料主数据" width="900" />
+</p>
 
 ### BOM · 产品由什么组成
 
 定制礼品 / 硬件用物料清单把组件结构建清楚，版本可管、成本可跟。
 
-![物料清单 BOM](docs/marketing/intro/04-bom.jpg)
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/webcatevan/opcerp@main/docs/marketing/intro/04-bom.jpg" alt="物料清单 BOM" width="900" />
+</p>
 
 ### 工作中心 · 机台按机队管
 
 打印机池、装配中心等资源挂在工作中心下，后面工艺和排产才接得上。
 
-![工作中心与打印机池](docs/marketing/intro/05-work-centers.jpg)
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/webcatevan/opcerp@main/docs/marketing/intro/05-work-centers.jpg" alt="工作中心与打印机池" width="900" />
+</p>
 
 ### 工艺路线 · 产品怎么一步步造出来
 
 每个产品怎么打、怎么装、几道工序都在这里定义，和物料、BOM、机台连在一起。
 
-![工艺路线](docs/marketing/intro/06-routing.jpg)
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/webcatevan/opcerp@main/docs/marketing/intro/06-routing.jpg" alt="工艺路线" width="900" />
+</p>
 
 ## 为什么适合 3D 打印制造
 
