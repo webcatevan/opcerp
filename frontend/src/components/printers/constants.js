@@ -12,7 +12,7 @@ export const brandLabels = {
 
 // Brands Core can monitor without a PRO license. Everything else in
 // `brandLabels` requires `isPro && hasFeature("filafarm")`. Keep this
-// in sync with backend `_CORE_BRAND_CODES` in endpoints/printers.py.
+// in sync with backend `_CORE_BRAND_CODES` in endpoints/device/printers.py.
 export const CORE_BRANDS = new Set(["bambulab", "generic"]);
 
 export const MAINTENANCE_TYPE_CLASS = {

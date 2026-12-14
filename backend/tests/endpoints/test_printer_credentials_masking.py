@@ -19,7 +19,7 @@ def test_printer_credentials_masked_in_response(client, db):
             "non_sensitive_field": "visible_value",
         },
     }
-    create_resp = client.post("/api/v1/printers", json=payload)
+    create_resp = client.post("/api/v1/device/printers", json=payload)
     assert create_resp.status_code == 200, create_resp.text
     data = create_resp.json()
     printer_id = data["id"]
@@ -30,7 +30,7 @@ def test_printer_credentials_masked_in_response(client, db):
     assert data["connection_config"]["non_sensitive_field"] == "visible_value"
 
     # Verify GET by ID is also masked
-    get_resp = client.get(f"/api/v1/printers/{printer_id}")
+    get_resp = client.get(f"/api/v1/device/printers/{printer_id}")
     assert get_resp.status_code == 200
     get_data = get_resp.json()
     assert get_data["connection_config"]["access_code"] == "********"
@@ -59,7 +59,7 @@ def test_printer_update_preserves_masked_credentials(client, db):
             "serial": "SN-OLD",
         },
     }
-    create_resp = client.post("/api/v1/printers", json=payload)
+    create_resp = client.post("/api/v1/device/printers", json=payload)
     assert create_resp.status_code == 200
     printer_id = create_resp.json()["id"]
 
@@ -73,7 +73,7 @@ def test_printer_update_preserves_masked_credentials(client, db):
             "serial": "SN-NEW",
         },
     }
-    update_resp = client.put(f"/api/v1/printers/{printer_id}", json=update_payload)
+    update_resp = client.put(f"/api/v1/device/printers/{printer_id}", json=update_payload)
     assert update_resp.status_code == 200, update_resp.text
     update_data = update_resp.json()
     assert update_data["connection_config"]["access_code"] == "********"
@@ -99,7 +99,7 @@ def test_printer_update_can_change_credentials(client, db):
             "access_code": "original-secret-code",
         },
     }
-    create_resp = client.post("/api/v1/printers", json=payload)
+    create_resp = client.post("/api/v1/device/printers", json=payload)
     assert create_resp.status_code == 200
     printer_id = create_resp.json()["id"]
 
@@ -109,7 +109,7 @@ def test_printer_update_can_change_credentials(client, db):
             "access_code": "brand-new-secret-code",
         }
     }
-    update_resp = client.put(f"/api/v1/printers/{printer_id}", json=update_payload)
+    update_resp = client.put(f"/api/v1/device/printers/{printer_id}", json=update_payload)
     assert update_resp.status_code == 200
     assert update_resp.json()["connection_config"]["access_code"] == "********"
 
@@ -138,7 +138,7 @@ def _nested_config():
 
 def _create_printer(client, connection_config):
     uid = uuid.uuid4().hex[:6]
-    resp = client.post("/api/v1/printers", json={
+    resp = client.post("/api/v1/device/printers", json={
         "code": f"PRT-NEST-{uid}",
         "name": f"Nested Secret Printer {uid}",
         "brand": "generic",
@@ -161,14 +161,14 @@ def test_nested_printer_secrets_masked_in_responses(client, db):
     printer_id = created["id"]
 
     for resp in (
-        client.get(f"/api/v1/printers/{printer_id}"),
-        client.get("/api/v1/printers"),
+        client.get(f"/api/v1/device/printers/{printer_id}"),
+        client.get("/api/v1/device/printers"),
     ):
         assert resp.status_code == 200
         for secret in _NESTED_SECRETS:
             assert secret not in resp.text
 
-    config = client.get(f"/api/v1/printers/{printer_id}").json()["connection_config"]
+    config = client.get(f"/api/v1/device/printers/{printer_id}").json()["connection_config"]
     assert config["mqtt"] == {"username": "bblp", "password": "********"}
     assert config["mqtt_access_code"] == "********"
     assert config["accounts"] == [{"name": "cloud", "token": "********"}]
@@ -186,7 +186,7 @@ def test_update_round_trip_keeps_nested_secrets(client, db):
 
     masked = created["connection_config"]
     masked["mqtt"]["username"] = "operator"
-    resp = client.put(f"/api/v1/printers/{printer_id}", json={"connection_config": masked})
+    resp = client.put(f"/api/v1/device/printers/{printer_id}", json={"connection_config": masked})
     assert resp.status_code == 200, resp.text
     for secret in _NESTED_SECRETS:
         assert secret not in resp.text
@@ -203,7 +203,7 @@ def test_update_can_change_a_nested_secret(client, db):
 
     config = created["connection_config"]
     config["mqtt"]["password"] = "rotated-secret"
-    resp = client.put(f"/api/v1/printers/{printer_id}", json={"connection_config": config})
+    resp = client.put(f"/api/v1/device/printers/{printer_id}", json={"connection_config": config})
     assert resp.status_code == 200, resp.text
     assert resp.json()["connection_config"]["mqtt"]["password"] == "********"
 
@@ -219,7 +219,7 @@ def test_mask_placeholder_is_never_stored_as_a_secret(client, db):
     printer_id = created["id"]
     assert _stored_config(db, printer_id) == {"host": "printer.local", "mqtt": {}}
 
-    resp = client.put(f"/api/v1/printers/{printer_id}", json={
+    resp = client.put(f"/api/v1/device/printers/{printer_id}", json={
         "connection_config": {"host": "printer.local", "access_code": "********"},
     })
     assert resp.status_code == 200, resp.text
@@ -247,7 +247,7 @@ def _assert_unchanged(db, printer_id):
 def test_new_ip_without_config_is_rejected_while_a_secret_is_stored(client, db):
     printer_id = _bambu_style_printer(client)
 
-    resp = client.put(f"/api/v1/printers/{printer_id}", json={"ip_address": "203.0.113.66"})
+    resp = client.put(f"/api/v1/device/printers/{printer_id}", json={"ip_address": "203.0.113.66"})
 
     assert resp.status_code == 400, resp.text
     assert "access_code" in resp.json()["detail"]
@@ -259,7 +259,7 @@ def test_new_ip_with_masked_secret_is_rejected(client, db):
     """The Edit Printer form sends the mask back; a new IP needs the real code."""
     printer_id = _bambu_style_printer(client)
 
-    resp = client.put(f"/api/v1/printers/{printer_id}", json={
+    resp = client.put(f"/api/v1/device/printers/{printer_id}", json={
         "ip_address": "203.0.113.66",
         "connection_config": {"access_code": "********", "serial": "01P00A000000001"},
     })
@@ -271,7 +271,7 @@ def test_new_ip_with_masked_secret_is_rejected(client, db):
 def test_new_host_inside_config_with_masked_secret_is_rejected(client, db):
     printer_id = _bambu_style_printer(client)
 
-    resp = client.put(f"/api/v1/printers/{printer_id}", json={
+    resp = client.put(f"/api/v1/device/printers/{printer_id}", json={
         "connection_config": {
             "access_code": "********",
             "serial": "01P00A000000001",
@@ -286,7 +286,7 @@ def test_new_host_inside_config_with_masked_secret_is_rejected(client, db):
 def test_new_ip_with_the_secret_sent_again_is_saved(client, db):
     printer_id = _bambu_style_printer(client)
 
-    resp = client.put(f"/api/v1/printers/{printer_id}", json={
+    resp = client.put(f"/api/v1/device/printers/{printer_id}", json={
         "ip_address": "192.168.1.61",
         "connection_config": {"access_code": "NEWCODE9", "serial": "01P00A000000001"},
     })
@@ -301,7 +301,7 @@ def test_new_ip_with_the_secret_sent_again_is_saved(client, db):
 def test_new_ip_is_fine_when_no_secret_is_stored(client, db):
     created = _create_printer(client, {"serial": "01P00A000000002"})
 
-    resp = client.put(f"/api/v1/printers/{created['id']}", json={"ip_address": "192.168.1.62"})
+    resp = client.put(f"/api/v1/device/printers/{created['id']}", json={"ip_address": "192.168.1.62"})
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["ip_address"] == "192.168.1.62"

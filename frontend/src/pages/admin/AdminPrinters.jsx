@@ -43,9 +43,10 @@ export default function AdminPrinters() {
     const msgKey = KNOWN_STATUS_I18N[raw.toLowerCase()];
     return msgKey ? t(msgKey) : raw;
   };
-  // Live FilaFarm telemetry / remote commands stay PRO-gated.
-  // Card (HUD) layout itself is available to everyone.
+  // Core LAN MQTT live telemetry + commands (Bambu). PRO FilaFarm remains
+  // an optional overlay fallback when Core's monitor has no data yet.
   const hasFilaFarmLive = !featureFlagsLoading && isPro && hasFeature("filafarm");
+  const hasLiveTelemetry = !featureFlagsLoading; // Core path always attempted
   const [activeTab, setActiveTab] = useState("list"); // list | discovery | import | maintenance
   const [viewMode, setViewMode] = useState("table"); // table | hud
   const [printers, setPrinters] = useState([]);
@@ -116,7 +117,7 @@ export default function AdminPrinters() {
     }
   }, [activeTab, filters.brand, filters.status]);
 
-  // Live telemetry polling whenever FilaFarm is available.
+  // Live telemetry polling on the list tab (Core MQTT, 15s).
   // Uses a ref guard to skip the initial mount (the mount effect already
   // calls fetchPrinters, so this avoids a double fetch).
   const hudEffectMounted = useRef(false);
@@ -127,11 +128,11 @@ export default function AdminPrinters() {
     }
     if (activeTab !== "list") return;
     fetchPrinters();
-    if (hasFilaFarmLive) {
+    if (hasLiveTelemetry) {
       const hudInterval = setInterval(() => fetchPrinters({ silent: true }), 15000);
       return () => clearInterval(hudInterval);
     }
-  }, [viewMode, hasFilaFarmLive, activeTab]);
+  }, [viewMode, hasLiveTelemetry, activeTab]);
 
   // ============================================================================
   // Data Fetching
@@ -150,23 +151,38 @@ export default function AdminPrinters() {
       params.set("page", "1");
       params.set("page_size", "100");
 
-      const data = await api.get(`/api/v1/printers?${params}`);
+      const data = await api.get(`/api/v1/device/printers?${params}`);
       let printerList = data.items || [];
 
-      // Overlay PRO's live telemetry in both views whenever FilaFarm is
-      // available. Core's stored printers.status is only a last-known value
-      // (often weeks old), so without the overlay the table read "offline"
-      // for printers that were printing. mergeLiveTelemetry matches by
-      // string ID (PRO sends strings) and keeps Core's numeric `id`.
-      if (hasFilaFarmLive) {
+      // Overlay live MQTT telemetry (temps / progress / AMS / state).
+      // Prefer Core `/device/printers/live`; fall back to PRO FilaFarm when
+      // Core has nothing yet (e.g. monitor not started) but PRO is licensed.
+      try {
+        let livePrinters = [];
         try {
-          const proData = await api.get("/api/v1/pro/filafarm/printers");
-          printerList = mergeLiveTelemetry(printerList, proData.printers);
+          const liveData = await api.get("/api/v1/device/printers/live");
+          livePrinters = liveData.printers || [];
         } catch (err) {
-          // PRO endpoint unavailable — degrade gracefully, cards show "--".
           if (import.meta.env.DEV) {
-            console.debug("[AdminPrinters] PRO telemetry fetch failed:", err);
+            console.debug("[AdminPrinters] Core live telemetry failed:", err);
           }
+        }
+        if (!livePrinters.length && hasFilaFarmLive) {
+          try {
+            const proData = await api.get("/api/v1/pro/filafarm/printers");
+            livePrinters = proData.printers || [];
+          } catch (err) {
+            if (import.meta.env.DEV) {
+              console.debug("[AdminPrinters] PRO telemetry fetch failed:", err);
+            }
+          }
+        }
+        if (livePrinters.length) {
+          printerList = mergeLiveTelemetry(printerList, livePrinters);
+        }
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.debug("[AdminPrinters] live overlay failed:", err);
         }
       }
 
@@ -181,7 +197,7 @@ export default function AdminPrinters() {
 
   const fetchBrandInfo = async () => {
     try {
-      const data = await api.get(`/api/v1/printers/brands/info`);
+      const data = await api.get(`/api/v1/device/printers/brands/info`);
       setBrandInfo(data);
     } catch {
       // Non-critical
@@ -190,7 +206,7 @@ export default function AdminPrinters() {
 
   const fetchActiveWork = async () => {
     try {
-      const data = await api.get(`/api/v1/printers/active-work`);
+      const data = await api.get(`/api/v1/device/printers/active-work`);
       setActiveWork(data.printers || {});
     } catch {
       // Non-critical - polling will retry
@@ -240,7 +256,7 @@ export default function AdminPrinters() {
     setDiscoveredPrinters([]);
 
     try {
-      const data = await api.post(`/api/v1/printers/discover`, { timeout_seconds: 10 });
+      const data = await api.post(`/api/v1/device/printers/discover`, { timeout_seconds: 10 });
       setDiscoveredPrinters(data.printers || []);
 
       if (data.printers?.length === 0) {
@@ -258,7 +274,7 @@ export default function AdminPrinters() {
 
   const handleAddDiscovered = async (discovered) => {
     try {
-      await api.post(`/api/v1/printers`, {
+      await api.post(`/api/v1/device/printers`, {
         code: discovered.suggested_code,
         name: discovered.name,
         model: discovered.model,
@@ -293,7 +309,7 @@ export default function AdminPrinters() {
     setTestingConnection(printer.id);
 
     try {
-      const result = await api.post(`/api/v1/printers/test-connection`, {
+      const result = await api.post(`/api/v1/device/printers/test-connection`, {
         brand: printer.brand,
         ip_address: printer.ip_address,
         connection_config: printer.connection_config || {},
@@ -307,7 +323,7 @@ export default function AdminPrinters() {
           }),
         );
         // Update printer status to idle
-        await api.patch(`/api/v1/printers/${printer.id}/status`, { status: "idle" });
+        await api.patch(`/api/v1/device/printers/${printer.id}/status`, { status: "idle" });
         fetchPrinters();
       } else {
         toast.error(
@@ -331,7 +347,16 @@ export default function AdminPrinters() {
     pendingCommandsRef.current.add(printerId);
     setPendingCommands(new Set(pendingCommandsRef.current));
     try {
-      await api.post(`/api/v1/pro/filafarm/printers/${printerId}/command`, { command });
+      try {
+        await api.post(`/api/v1/device/printers/${printerId}/command`, { command });
+      } catch (coreErr) {
+        // Fallback for installs that still rely on PRO FilaFarm control.
+        if (hasFilaFarmLive) {
+          await api.post(`/api/v1/pro/filafarm/printers/${printerId}/command`, { command });
+        } else {
+          throw coreErr;
+        }
+      }
       toast.success(t("printers.toast.commandSent", { command }));
       // Refresh after a short delay to let the printer state update
       setTimeout(() => fetchPrinters({ silent: true }), 1000);
@@ -349,7 +374,7 @@ export default function AdminPrinters() {
     }
 
     try {
-      await api.del(`/api/v1/printers/${printer.id}`);
+      await api.del(`/api/v1/device/printers/${printer.id}`);
       toast.success(t("printers.toast.deleted", { name: printer.name }));
       fetchPrinters();
     } catch (err) {
@@ -367,7 +392,7 @@ export default function AdminPrinters() {
     setImportResult(null);
 
     try {
-      const result = await api.post(`/api/v1/printers/import-csv`, {
+      const result = await api.post(`/api/v1/device/printers/import-csv`, {
         csv_data: csvData,
         skip_duplicates: true,
       });

@@ -293,6 +293,22 @@ class Settings(BaseSettings):
         ),
     )
 
+    # ===================
+    # Printer MQTT (Bambu LAN)
+    # ===================
+    MQTT_ENABLED: bool = Field(
+        default=True,
+        description="Start the Bambu LAN MQTT monitor for live status/control",
+    )
+    MQTT_AUTO_START: bool = Field(
+        default=True,
+        description="Connect to printers on API startup (disable in tests)",
+    )
+    MQTT_DB_FLUSH_INTERVAL: int = Field(
+        default=15,
+        description="Seconds between flushing live MQTT status into printers table",
+    )
+
     @model_validator(mode="after")
     def add_frontend_url_to_cors(self):
         """Ensure FRONTEND_URL is allowed for CORS."""

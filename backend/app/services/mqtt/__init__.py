@@ -1,8 +1,8 @@
 """
 MQTT Printer Monitoring Service
 
-Provides real-time telemetry from Bambu printers via MQTT.
-Used by AI workers (Otto, Sam, Ada) and the Command Center.
+Provides real-time telemetry and control for Bambu printers via LAN MQTT.
+Used by AdminPrinters, AI workers, and the Command Center.
 """
 
 from .client import BambuMQTTClient

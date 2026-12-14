@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react';
 import { API_URL } from '../config/api';
 import Modal from './Modal';
+import { useI18n } from '../hooks/useI18n';
 
 
 export default function OperationMaterialModal({
@@ -24,6 +25,7 @@ export default function OperationMaterialModal({
   simpleFields = false,
   onSave,
 }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [products, setProducts] = useState([]);
@@ -114,12 +116,12 @@ export default function OperationMaterialModal({
 
   const handleSubmit = async () => {
     if (!formData.component_id) {
-      setError('Please select a component');
+      setError(t("manufacturing.routing.material.error.select"));
       return;
     }
 
     if (formData.quantity <= 0) {
-      setError('Quantity must be greater than 0');
+      setError(t("manufacturing.routing.material.error.qty"));
       return;
     }
 
@@ -174,7 +176,9 @@ export default function OperationMaterialModal({
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || 'Failed to save material');
+        throw new Error(
+          err.detail || t("manufacturing.routing.material.error.save"),
+        );
       }
 
       const data = await res.json();
@@ -190,7 +194,7 @@ export default function OperationMaterialModal({
   const handleDelete = async () => {
     if (!material?.id) return;
 
-    if (!window.confirm('Remove this material from the operation?')) {
+    if (!window.confirm(t("manufacturing.routing.material.confirmDelete"))) {
       return;
     }
 
@@ -205,7 +209,9 @@ export default function OperationMaterialModal({
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.detail || 'Failed to delete material');
+        throw new Error(
+          err.detail || t("manufacturing.routing.material.error.delete"),
+        );
       }
 
       onSave?.(null); // Signal deletion
@@ -233,10 +239,16 @@ export default function OperationMaterialModal({
   const availableTypes = [...new Set(products.map((p) => p.item_type).filter(Boolean))];
 
   // Context-aware label: "Add Component" for assemblies, "Add Material" default
-  const addLabel = defaultTypeFilter === 'component' ? 'Component'
-    : defaultTypeFilter === 'supply' ? 'Supply'
-    : 'Material';
-  const modalTitle = isEditing ? `Edit ${addLabel}` : `Add ${addLabel}`;
+  const kindKey =
+    defaultTypeFilter === "component"
+      ? "manufacturing.routing.material.kind.component"
+      : defaultTypeFilter === "supply"
+        ? "manufacturing.routing.material.kind.supply"
+        : "manufacturing.routing.material.kind.material";
+  const addLabel = t(kindKey);
+  const modalTitle = isEditing
+    ? t("manufacturing.routing.material.titleEdit", { kind: addLabel })
+    : t("manufacturing.routing.material.titleAdd", { kind: addLabel });
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={modalTitle} disableClose={loading} className="w-full max-w-lg">
@@ -268,7 +280,7 @@ export default function OperationMaterialModal({
             {/* Component Selection */}
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-2">
-                Component *
+                {t("manufacturing.routing.material.component")}
               </label>
               {/* Type filter chips */}
               <div className="flex flex-wrap gap-1 mb-2">
@@ -277,22 +289,22 @@ export default function OperationMaterialModal({
                   onClick={() => setTypeFilter('all')}
                   className={`px-2 py-0.5 rounded text-xs font-medium transition-colors ${typeFilter === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-400 hover:bg-gray-600'}`}
                 >
-                  All
+                  {t("manufacturing.routing.material.all")}
                 </button>
-                {availableTypes.map((t) => (
+                {availableTypes.map((typeCode) => (
                   <button
-                    key={t}
+                    key={typeCode}
                     type="button"
-                    onClick={() => setTypeFilter(t)}
-                    className={`px-2 py-0.5 rounded text-xs font-medium transition-colors ${typeFilter === t ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-400 hover:bg-gray-600'}`}
+                    onClick={() => setTypeFilter(typeCode)}
+                    className={`px-2 py-0.5 rounded text-xs font-medium transition-colors ${typeFilter === typeCode ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-400 hover:bg-gray-600'}`}
                   >
-                    {TYPE_LABELS[t] || t}
+                    {TYPE_LABELS[typeCode] || typeCode}
                   </button>
                 ))}
               </div>
               <input
                 type="text"
-                placeholder="Search by SKU or name..."
+                placeholder={t("manufacturing.routing.material.searchPlaceholder")}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white mb-2"
@@ -309,7 +321,9 @@ export default function OperationMaterialModal({
                 }}
                 className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
               >
-                <option value="">Select component...</option>
+                <option value="">
+                  {t("manufacturing.routing.material.selectComponent")}
+                </option>
                 {filteredProducts.map((p) => (
                   <option key={p.id} value={p.id}>
                     [{TYPE_LABELS[p.item_type] || p.item_type || '?'}] {p.sku} — {p.name}
@@ -318,7 +332,10 @@ export default function OperationMaterialModal({
               </select>
               {selectedProduct && (
                 <p className="text-xs text-gray-500 mt-1">
-                  Type: {selectedProduct.item_type} | Unit: {selectedProduct.unit}
+                  {t("manufacturing.routing.material.typeUnit", {
+                    type: selectedProduct.item_type,
+                    unit: selectedProduct.unit,
+                  })}
                 </p>
               )}
             </div>
@@ -328,7 +345,7 @@ export default function OperationMaterialModal({
             <div className={simpleFields ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 gap-4"}>
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Quantity *
+                  {t("manufacturing.routing.material.quantity")}
                 </label>
                 <input
                   type="number"
@@ -342,16 +359,22 @@ export default function OperationMaterialModal({
               {!simpleFields && (
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Per
+                  {t("manufacturing.routing.material.per")}
                 </label>
                 <select
                   value={formData.quantity_per}
                   onChange={(e) => setFormData({ ...formData, quantity_per: e.target.value })}
                   className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white"
                 >
-                  <option value="unit">Per Unit</option>
-                  <option value="batch">Per Batch</option>
-                  <option value="order">Per Order</option>
+                  <option value="unit">
+                    {t("manufacturing.routing.material.perUnit")}
+                  </option>
+                  <option value="batch">
+                    {t("manufacturing.routing.material.perBatch")}
+                  </option>
+                  <option value="order">
+                    {t("manufacturing.routing.material.perOrder")}
+                  </option>
                 </select>
               </div>
               )}
@@ -362,7 +385,7 @@ export default function OperationMaterialModal({
             <div className={simpleFields ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 gap-4"}>
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Unit
+                  {t("manufacturing.routing.material.unit")}
                 </label>
                 <input
                   type="text"
@@ -374,7 +397,7 @@ export default function OperationMaterialModal({
               {!simpleFields && (
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Scrap Factor %
+                  {t("manufacturing.routing.material.scrapFactor")}
                 </label>
                 <input
                   type="number"
@@ -399,7 +422,9 @@ export default function OperationMaterialModal({
                   onChange={(e) => setFormData({ ...formData, is_cost_only: e.target.checked })}
                   className="w-4 h-4 rounded bg-gray-700 border-gray-600 text-blue-500"
                 />
-                <span className="text-sm text-gray-300">Cost Only</span>
+                <span className="text-sm text-gray-300">
+                  {t("manufacturing.routing.material.costOnly")}
+                </span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -408,7 +433,9 @@ export default function OperationMaterialModal({
                   onChange={(e) => setFormData({ ...formData, is_optional: e.target.checked })}
                   className="w-4 h-4 rounded bg-gray-700 border-gray-600 text-blue-500"
                 />
-                <span className="text-sm text-gray-300">Optional</span>
+                <span className="text-sm text-gray-300">
+                  {t("manufacturing.routing.material.optional")}
+                </span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -417,8 +444,12 @@ export default function OperationMaterialModal({
                   onChange={(e) => setFormData({ ...formData, is_variable: e.target.checked })}
                   className="rounded border-gray-600 bg-gray-800 text-blue-500 focus:ring-blue-500"
                 />
-                <span className="text-sm text-gray-300">Variable</span>
-                <span className="text-xs text-gray-500">(swap this material per variant)</span>
+                <span className="text-sm text-gray-300">
+                  {t("manufacturing.routing.material.variable")}
+                </span>
+                <span className="text-xs text-gray-500">
+                  {t("manufacturing.routing.material.variableHint")}
+                </span>
               </label>
             </div>
             )}
@@ -427,13 +458,13 @@ export default function OperationMaterialModal({
             {!simpleFields && (
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-2">
-                Notes
+                {t("manufacturing.routing.material.notes")}
               </label>
               <textarea
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white h-16 resize-none"
-                placeholder="Optional notes about this material..."
+                placeholder={t("manufacturing.routing.material.notesPlaceholder")}
               />
             </div>
             )}
@@ -448,7 +479,7 @@ export default function OperationMaterialModal({
                   disabled={loading}
                   className="px-4 py-2 text-red-400 hover:text-red-300 disabled:opacity-50"
                 >
-                  Delete
+                  {t("manufacturing.routing.material.delete")}
                 </button>
               )}
             </div>
@@ -458,14 +489,20 @@ export default function OperationMaterialModal({
                 className="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-600"
                 disabled={loading}
               >
-                Cancel
+                {t("manufacturing.routing.material.cancel")}
               </button>
               <button
                 onClick={handleSubmit}
                 disabled={loading || !formData.component_id}
                 className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
               >
-                {loading ? 'Saving...' : isEditing ? 'Update' : `Add ${addLabel}`}
+                {loading
+                  ? t("manufacturing.routing.material.saving")
+                  : isEditing
+                    ? t("manufacturing.routing.material.update")
+                    : t("manufacturing.routing.material.addKind", {
+                        kind: addLabel,
+                      })}
               </button>
             </div>
           </div>

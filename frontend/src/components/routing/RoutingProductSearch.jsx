@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { API_URL } from "../../config/api";
+import { useI18n } from "../../hooks/useI18n";
 
 const SEARCH_DEBOUNCE_MS = 250;
 const SEARCH_LIMIT = 30;
@@ -18,8 +19,11 @@ export default function RoutingProductSearch({
   products = [],
   value,
   onChange,
-  placeholder = "Search by SKU or name...",
+  placeholder,
 }) {
+  const { t } = useI18n();
+  const searchPlaceholder =
+    placeholder || t("manufacturing.routing.productSearch.placeholder");
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState({ term: "", items: [], error: null });
@@ -107,13 +111,14 @@ export default function RoutingProductSearch({
         setSearch({
           term,
           items: [],
-          error: err?.message || "Product search failed",
+          error:
+            err?.message || t("manufacturing.routing.productSearch.failed"),
         });
       }
     }, SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
-  }, [term]);
+  }, [term, t]);
 
   const searching = Boolean(term) && search.term !== term;
   const results = term ? search.items : products.slice(0, SEARCH_LIMIT);
@@ -164,21 +169,25 @@ export default function RoutingProductSearch({
                 setIsOpen(true);
               }}
               onKeyDown={handleKeyDown}
-              placeholder={placeholder}
+              placeholder={searchPlaceholder}
               className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
               autoFocus
             />
           </div>
           <div className="overflow-y-auto" style={{ maxHeight: "calc(100% - 52px)" }} aria-live="polite">
             {searching && (
-              <div className="px-3 py-2 text-gray-500 text-sm">Searching…</div>
+              <div className="px-3 py-2 text-gray-500 text-sm">
+                {t("manufacturing.routing.productSearch.searching")}
+              </div>
             )}
             {!searching && search.error && term && (
               <div className="px-3 py-2 text-red-400 text-sm">{search.error}</div>
             )}
             {!searching && results.length === 0 && (
               <div className="px-3 py-2 text-gray-500 text-sm">
-                {term ? "No matching products" : "Type to search products"}
+                {term
+                  ? t("manufacturing.routing.productSearch.noMatch")
+                  : t("manufacturing.routing.productSearch.typeToSearch")}
               </div>
             )}
             {!searching &&
@@ -213,7 +222,9 @@ export default function RoutingProductSearch({
         className="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white cursor-pointer flex items-center justify-between"
       >
         <span className={selected ? "text-white" : "text-gray-500"}>
-          {selected ? formatProduct(selected) : "Select a product..."}
+          {selected
+            ? formatProduct(selected)
+            : t("manufacturing.routing.productSearch.select")}
         </span>
         <svg
           className="w-4 h-4 text-gray-400 shrink-0"

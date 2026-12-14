@@ -1,6 +1,8 @@
 """
 Printers API Endpoints
 
+Mounted at: ``/api/v1/device/printers`` (this module lives under ``endpoints/device/``).
+
 Brand-agnostic printer management with support for:
 - CRUD operations
 - Network discovery (BambuLab, Klipper, etc.)
@@ -10,9 +12,10 @@ Brand-agnostic printer management with support for:
 import csv
 import io
 import time
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, HTTPException, Depends, Query, Request
 from typing import Dict, List, Optional
 from datetime import datetime, timezone
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
@@ -41,6 +44,7 @@ from app.schemas.printer import (
     PrinterBrandInfo,
     PrinterModelInfo,
 )
+from app.services.mqtt.telemetry import COMMAND_MAP
 from app.services.printer_discovery import get_orchestrator
 from app.services.printer_config_masking import (
     SecretReuseError,
@@ -69,7 +73,7 @@ logger = get_logger(__name__)
 #
 # PRO calls this at import time from `filaops_pro.register()`:
 #
-#     from app.api.v1.endpoints.printers import register_brand
+#     from app.api.v1.endpoints.device.printers import register_brand
 #     register_brand(PrinterBrandInfo(code="klipper", ...))
 #
 # `_extra_brands` is mutated only at plugin import time (single-threaded
@@ -248,6 +252,116 @@ async def get_supported_brands(
 # Active Work Tracking (must be before /{printer_id} to avoid route conflicts)
 # ============================================================================
 
+# ============================================================================
+# Live MQTT telemetry + fleet control (Bambu LAN MQTT)
+# ============================================================================
+
+
+class PrinterCommandRequest(BaseModel):
+    command: str = Field(
+        ...,
+        description="pause | resume | cancel | stop | clear_error",
+    )
+
+
+def _mqtt_monitor(request: Request):
+    return getattr(request.app.state, "mqtt_monitor", None)
+
+
+async def _mqtt_sync_printer(request: Request, printer_id: int) -> None:
+    """Best-effort: (re)connect a printer in the MQTT monitor after CRUD."""
+    monitor = _mqtt_monitor(request)
+    if not monitor:
+        return
+    try:
+        await monitor.add_printer(printer_id)
+    except Exception as exc:
+        logger.warning("MQTT sync for printer %s failed: %s", printer_id, exc)
+
+
+@router.get("/live")
+async def get_printers_live(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Live fleet telemetry for AdminPrinters (temps, progress, AMS, state).
+
+    Shape matches the former PRO FilaFarm overlay: `{printers: [...]}`.
+    Returns an empty list when the MQTT monitor is not running.
+    """
+    monitor = _mqtt_monitor(request)
+    if not monitor or not getattr(monitor, "_running", False):
+        return {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "printers": [],
+            "monitor": {"running": False},
+        }
+    printers = monitor.get_live_fleet()
+    return {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "printers": printers,
+        "monitor": monitor.get_service_status(),
+    }
+
+
+@router.post("/{printer_id}/command")
+async def send_printer_command(
+    printer_id: int,
+    body: PrinterCommandRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Send pause / resume / cancel / clear_error to a Bambu printer via LAN MQTT.
+
+    Requires the printer to be monitored (IP + serial + access code) and the
+    printer's Developer Mode enabled for write commands.
+    """
+    cmd = (body.command or "").strip().lower()
+    if cmd not in COMMAND_MAP:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported command '{body.command}'. "
+            f"Allowed: {', '.join(sorted(COMMAND_MAP))}",
+        )
+
+    printer = db.query(Printer).filter(Printer.id == printer_id).first()
+    if not printer:
+        raise HTTPException(status_code=404, detail="Printer not found")
+
+    monitor = _mqtt_monitor(request)
+    if not monitor:
+        raise HTTPException(status_code=503, detail="MQTT monitor not configured")
+
+    # Ensure the printer is in the monitor (credentials may have been added
+    # after startup).
+    if monitor.get_printer_status(printer_id) is None:
+        await monitor.add_printer(printer_id)
+
+    try:
+        result = monitor.send_command(printer_id, cmd)
+    except KeyError:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Printer is not connected over MQTT. "
+                "Check IP, serial number, and LAN access code, "
+                "and that LAN Mode is enabled."
+            ),
+        )
+    except ConnectionError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Command %s failed for printer %s", cmd, printer_id)
+        raise HTTPException(status_code=502, detail=f"Command failed: {exc}") from exc
+
+    return result
+
+
 @router.get("/active-work")
 async def get_printers_active_work(
     db: Session = Depends(get_db),
@@ -405,6 +519,7 @@ async def get_printer(
 @router.post("/", response_model=PrinterResponse)
 async def create_printer(
     data: PrinterCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -462,6 +577,7 @@ async def create_printer(
     db.refresh(printer)
 
     logger.info(f"Created printer {printer.code}: {printer.name}")
+    await _mqtt_sync_printer(request, printer.id)
     return _printer_to_response(printer)
 
 
@@ -469,6 +585,7 @@ async def create_printer(
 async def update_printer(
     printer_id: int,
     data: PrinterUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -543,12 +660,19 @@ async def update_printer(
     db.refresh(printer)
 
     logger.info(f"Updated printer {printer.code}")
+    if printer.active is False:
+        monitor = _mqtt_monitor(request)
+        if monitor:
+            monitor.remove_printer(printer.id)
+    else:
+        await _mqtt_sync_printer(request, printer.id)
     return _printer_to_response(printer)
 
 
 @router.delete("/{printer_id}")
 async def delete_printer(
     printer_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -565,6 +689,10 @@ async def delete_printer(
     code = printer.code
     db.delete(printer)
     db.commit()
+
+    monitor = _mqtt_monitor(request)
+    if monitor:
+        monitor.remove_printer(printer_id)
 
     logger.info(f"Deleted printer {code}")
     return {"message": f"Printer {code} deleted successfully"}

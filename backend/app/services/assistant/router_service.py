@@ -53,6 +53,29 @@ def load_enabled_tools(db: Session) -> list[AssistantApiTool]:
     )
 
 
+def merge_tool_args(row: AssistantApiTool, args: Optional[dict]) -> dict:
+    """Fill defaults from args_schema (e.g. navigate default_path) after LLM resolve."""
+    merged: dict[str, Any] = dict(args or {})
+    schema = row.args_schema if isinstance(row.args_schema, dict) else {}
+
+    if row.handler_key == "navigate":
+        if not str(merged.get("path") or "").strip() and schema.get("default_path"):
+            merged["path"] = schema["default_path"]
+        if not str(merged.get("path") or "").strip():
+            intent = str(
+                merged.get("intent_id") or merged.get("page") or ""
+            ).strip()
+            if not intent:
+                tid = row.tool_id or ""
+                if tid.startswith("navigate_"):
+                    intent = tid[len("navigate_") :]
+                else:
+                    intent = tid
+                if intent:
+                    merged["intent_id"] = intent
+    return merged
+
+
 def match_rules(text: str, tools: list[AssistantApiTool]) -> Optional[dict]:
     """Keyword / utterance scoring against configured tools."""
     q = (text or "").strip().lower()
@@ -123,10 +146,7 @@ def match_rules(text: str, tools: list[AssistantApiTool]) -> Optional[dict]:
             search = " ".join(search.split())
             args = {"q": search} if search else {}
         elif tool.handler_key == "navigate":
-            # Prefer tool_id as intent shortcut when navigating
-            args = {"intent_id": tool.tool_id}
-            if isinstance(tool.args_schema, dict) and tool.args_schema.get("default_path"):
-                args = {"path": tool.args_schema["default_path"]}
+            args = merge_tool_args(tool, {})
         scored.append((score, tool, args))
 
     if not scored:
@@ -250,7 +270,7 @@ def resolve_intent(db: Session, text: str) -> dict:
     return {
         "tool": row.tool_id,
         "handler_key": row.handler_key,
-        "args": args,
+        "args": merge_tool_args(row, args),
         "confidence": confidence,
         "source": "llm",
         "reply_hint": reply_hint,
@@ -265,37 +285,56 @@ def execute_tool(
     tool_id: Optional[str] = None,
     handler_key: Optional[str] = None,
     args: Optional[dict] = None,
+    confirmed: bool = False,
 ) -> dict:
-    """Execute a resolved tool via the handler whitelist."""
-    row = None
-    if tool_id:
-        row = (
-            db.query(AssistantApiTool)
-            .filter(
-                AssistantApiTool.tool_id == tool_id,
-                AssistantApiTool.enabled.is_(True),
-            )
-            .first()
-        )
-        if not row:
-            return {"ok": False, "error": "tool_disabled_or_missing", "data": None}
-        handler_key = row.handler_key
-        risk = row.risk_level
-    else:
-        risk = "read"
+    """Execute a resolved tool via the handler whitelist.
 
-    if (risk or "read") == "confirm_write":
+    Requires an enabled catalog ``tool_id`` (no bare handler_key bypass).
+    ``confirm_write`` tools need ``confirmed=True``.
+    """
+    if not tool_id:
+        return {
+            "ok": False,
+            "error": "tool_required",
+            "data": {"handler_key": handler_key},
+        }
+
+    row = (
+        db.query(AssistantApiTool)
+        .filter(
+            AssistantApiTool.tool_id == tool_id,
+            AssistantApiTool.enabled.is_(True),
+        )
+        .first()
+    )
+    if not row:
+        return {"ok": False, "error": "tool_disabled_or_missing", "data": None}
+
+    if row.handler_key not in ALLOWED_HANDLER_KEYS:
+        return {"ok": False, "error": "handler_not_allowed", "data": None}
+
+    # Ignore client-supplied handler_key; catalog is source of truth
+    risk = row.risk_level or "read"
+    merged_args = merge_tool_args(row, args)
+
+    if risk == "confirm_write" and not confirmed:
         return {
             "ok": False,
             "error": "confirm_required",
             "data": {
                 "tool": tool_id,
-                "handler_key": handler_key,
-                "args": args or {},
+                "handler_key": row.handler_key,
+                "args": merged_args,
+                "risk_level": risk,
+                "name": row.name,
             },
         }
 
-    result = run_handler(handler_key or "", db, args or {})
-    if result.get("kind") == "error":
-        return {"ok": False, "error": result.get("error"), "data": result}
+    result = run_handler(row.handler_key, db, merged_args)
+    if result.get("kind") == "error" or result.get("error"):
+        return {
+            "ok": False,
+            "error": result.get("error") or "handler_failed",
+            "data": result,
+        }
     return {"ok": True, "error": None, "data": result}

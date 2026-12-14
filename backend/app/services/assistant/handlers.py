@@ -49,9 +49,28 @@ _INTENT_PATHS = {
     "items": "/admin/items",
     "bom": "/admin/bom",
     "invoices": "/admin/invoices",
+    "scrap": "/admin/scrap-reasons",
+    "scrap_reasons": "/admin/scrap-reasons",
     "command": "/admin",
     "dashboard": "/admin/dashboard",
+    "analytics": "/admin/analytics",
     "integrations_ai": "/admin/integrations",
+    "integrations": "/admin/integrations",
+    # tool_id forms used by catalog / LLM
+    "navigate_create_po": "/admin/purchasing?tab=orders&create_po=true",
+    "navigate_production": "/admin/production",
+    "navigate_shipping": "/admin/shipping",
+    "navigate_orders": "/admin/orders",
+    "navigate_quotes": "/admin/quotes",
+    "navigate_customers": "/admin/customers",
+    "navigate_items": "/admin/items",
+    "navigate_bom": "/admin/bom",
+    "navigate_invoices": "/admin/invoices",
+    "navigate_scrap": "/admin/scrap-reasons",
+    "navigate_dashboard": "/admin/dashboard",
+    "navigate_integrations": "/admin/integrations",
+    "navigate_capacity": "/admin/production?view=capacity",
+    "navigate_buy_list": "/admin/purchasing?tab=buy-list",
 }
 
 
@@ -157,6 +176,8 @@ def handle_navigate(db: Session, args: dict) -> dict:
     if not path:
         intent = str(args.get("intent_id") or args.get("page") or "").strip()
         path = _INTENT_PATHS.get(intent, "")
+        if not path and intent.startswith("navigate_"):
+            path = _INTENT_PATHS.get(intent[len("navigate_") :], "")
     if not path or not _nav_ok(path):
         return {"kind": "navigate", "error": "invalid_path", "path": path}
     return {"kind": "navigate", "path": path}

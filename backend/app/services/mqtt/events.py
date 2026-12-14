@@ -17,6 +17,7 @@ class EventType(str, Enum):
     """Types of events that can occur."""
     CONNECTED = "connected"
     DISCONNECTED = "disconnected"
+    SERIAL_DISCOVERED = "serial_discovered"
     PRINT_STARTED = "print_started"
     PRINT_COMPLETED = "print_completed"
     PRINT_FAILED = "print_failed"

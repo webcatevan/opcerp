@@ -4,6 +4,46 @@
 
 本仓库为完整可运行产品，不依赖外部商业套件或第三方 PRO 授权即可使用核心业务能力。
 
+机台、线材、订单、库存——一套系统。下面六张界面来自 [`docs/marketing/intro/`](docs/marketing/intro/)（介绍视频素材）；剪映话术见 [opcerp-介绍视频-剪映话术.md](docs/marketing/intro/opcerp-介绍视频-剪映话术.md)。
+
+## 产品一览
+
+### 智能应用 · 一句话查库存
+
+不用翻菜单，在智能工作台直接问库存；系统按实时在手 / 可用回答。
+
+![智能应用：自然语言查库存](docs/marketing/intro/1智能应用.jpg)
+
+### 工作台 · 今日概览一眼看清
+
+订单、发货、生产、设备待办集中在一页，点进去就能处理。
+
+![仪表盘：今日概览 / 待办 / 设备](docs/marketing/intro/2工作台.jpg)
+
+### 物料 · 一本账
+
+成品、组件、原材料、辅料分类管理：成本、售价、在手、可用、再订货点一张表看完。
+
+![物料主数据](docs/marketing/intro/3物料.jpg)
+
+### BOM · 产品由什么组成
+
+定制礼品 / 硬件用物料清单把组件结构建清楚，版本可管、成本可跟。
+
+![物料清单 BOM](docs/marketing/intro/4bom.jpg)
+
+### 工作中心 · 机台按机队管
+
+打印机池、装配中心等资源挂在工作中心下，后面工艺和排产才接得上。
+
+![工作中心与打印机池](docs/marketing/intro/5打印机.jpg)
+
+### 工艺路线 · 产品怎么一步步造出来
+
+每个产品怎么打、怎么装、几道工序都在这里定义，和物料、BOM、机台连在一起。
+
+![工艺路线](docs/marketing/intro/6.工艺路线jpg.jpg)
+
 ## 为什么适合 3D 打印制造
 
 传统 ERP 按「机加 / 组装」建模，很难表达打印农场的日常：机台多、耗材按克与线轴管、订单常带模型文件、工序里既有打印也有后处理与装配。OPCERP 按增材制造场景设计：
@@ -88,10 +128,10 @@
 | 统一路由 | 规则关键词 →（可选）LLM 意图解析 → 白名单 handler 执行 |
 | 可维护工具 | **系统参数 → 智能应用 API**（表 `assistant_api_tools`），扩展时加 handler + 配置行 |
 | 典型问答 | 自然语言查库存、Buy List / 低库存 / 产能 / 今日运营摘要、跳转生产·采购·发货 |
-| 安全边界 | 模型只选工具与参数，**不任意调 URL、不算 MRP/库存数学、不代写订单与排程** |
+| 安全边界 | 模型只选工具与参数，**不任意调 URL、不算 MRP/库存数学、不代写订单与排程**；写操作需 `confirm_write` + 用户确认 |
 | 历史 | 聊天记录按用户保存在本机 |
 
-相关 API：`POST /api/v1/assistant/run`（一站式）、`/resolve`、`/execute`；管理端 CRUD：`/api/v1/admin/assistant-tools`。
+相关 API：`POST /api/v1/assistant/run`（一站式）、`/resolve`、`/execute`（必须带启用中的 `tool`；写操作传 `confirmed: true`）；管理端 CRUD：`/api/v1/admin/assistant-tools`。
 
 **2. 产品大模型 AI（管理 → 集成 → AI Assistant）**
 

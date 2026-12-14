@@ -142,3 +142,55 @@ export function describeOperationType(code, operationTypes) {
   if (fallback) return fallback;
   return { label: code, description: null, category: null };
 }
+
+/**
+ * Localize a category for <optgroup> labels. Falls back to English CATEGORY_LABELS.
+ * @param {string} category
+ * @param {(key: string) => string} t
+ */
+export function localizedCategoryLabel(category, t) {
+  const key = `manufacturing.routing.opCategory.${category || "other"}`;
+  if (typeof t === "function") {
+    const translated = t(key);
+    if (translated && translated !== key) return translated;
+  }
+  return categoryLabel(category);
+}
+
+/**
+ * Prefer i18n keys for known system types; keep API/custom labels otherwise.
+ * @param {string} code
+ * @param {array} operationTypes
+ * @param {(key: string) => string} t
+ */
+export function localizeOperationType(code, operationTypes, t) {
+  if (!code) return null;
+  const base = describeOperationType(code, operationTypes);
+  if (!base) return null;
+  if (typeof t !== "function") return base;
+
+  const labelKey = `manufacturing.routing.opType.${code}.label`;
+  const descKey = `manufacturing.routing.opType.${code}.description`;
+  const label = t(labelKey);
+  const description = t(descKey);
+  return {
+    ...base,
+    label: label && label !== labelKey ? label : base.label,
+    description:
+      description && description !== descKey ? description : base.description,
+  };
+}
+
+/**
+ * Return a shallow-copied catalog with localized label/description for display.
+ */
+export function localizeOperationTypesCatalog(operationTypes, t) {
+  return (operationTypes || []).map((ot) => {
+    const localized = localizeOperationType(ot.code, [ot], t);
+    return {
+      ...ot,
+      label: localized?.label ?? ot.label,
+      description: localized?.description ?? ot.description,
+    };
+  });
+}

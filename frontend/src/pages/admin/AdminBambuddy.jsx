@@ -72,7 +72,7 @@ export default function AdminBambuddy() {
 
   const loadPrinters = useCallback(async () => {
     try {
-      const data = await api.get("/api/v1/printers?active_only=true&page_size=200");
+      const data = await api.get("/api/v1/device/printers?active_only=true&page_size=200");
       setPrinters(Array.isArray(data?.items) ? data.items : []);
     } catch (err) {
       setPrinters([]);

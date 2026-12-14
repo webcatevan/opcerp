@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../../hooks/useI18n";
 import {
   CANONICAL_OPERATION_CODE,
-  categoryLabel,
   groupOperationTypes,
+  localizeOperationTypesCatalog,
+  localizedCategoryLabel,
 } from "./operationTypeDisplay";
 
 /**
@@ -25,6 +27,7 @@ export default function AddOperationForm({
   onAdd,
   onCancel,
 }) {
+  const { t } = useI18n();
   // Tracks whether the user has hand-edited the (now secondary) operation
   // code field, so picking/changing a type never clobbers a custom code —
   // same "don't clobber a manual edit" contract as
@@ -57,9 +60,10 @@ export default function AddOperationForm({
     updateField("operation_code", value);
   }
 
-  const groupedTypes = groupOperationTypes(operationTypes);
-  const selectedType = operationTypes.find(
-    (t) => t.code === newOperation.operation_type
+  const localizedTypes = localizeOperationTypesCatalog(operationTypes, t);
+  const groupedTypes = groupOperationTypes(localizedTypes);
+  const selectedType = localizedTypes.find(
+    (ot) => ot.code === newOperation.operation_type
   );
 
   return (
@@ -68,7 +72,7 @@ export default function AddOperationForm({
       className="mb-6 flex max-h-[min(24rem,70vh)] flex-col overflow-hidden rounded-lg border border-gray-700 bg-gray-800 p-4"
     >
       <h4 className="mb-3 shrink-0 font-semibold text-white">
-        Add Operation
+        {t("manufacturing.routing.addOpForm.title")}
       </h4>
 
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -77,7 +81,7 @@ export default function AddOperationForm({
           htmlFor="new-operation-type"
           className="block text-sm font-medium mb-1 text-gray-300"
         >
-          Operation Type *
+          {t("manufacturing.routing.addOpForm.opType")}
         </label>
         <select
           id="new-operation-type"
@@ -86,12 +90,17 @@ export default function AddOperationForm({
           className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded text-white"
           required
         >
-          <option value="">Select operation type...</option>
+          <option value="">
+            {t("manufacturing.routing.addOpForm.selectOpType")}
+          </option>
           {groupedTypes.map(([category, types]) => (
-            <optgroup key={category} label={categoryLabel(category)}>
-              {types.map((t) => (
-                <option key={t.code} value={t.code}>
-                  {t.label}
+            <optgroup
+              key={category}
+              label={localizedCategoryLabel(category, t)}
+            >
+              {types.map((ot) => (
+                <option key={ot.code} value={ot.code}>
+                  {ot.label}
                 </option>
               ))}
             </optgroup>
@@ -110,7 +119,7 @@ export default function AddOperationForm({
             htmlFor="new-operation-work-center"
             className="block text-sm font-medium mb-1 text-gray-300"
           >
-            Work Center
+            {t("manufacturing.routing.addOpForm.workCenter")}
           </label>
           <select
             id="new-operation-work-center"
@@ -118,7 +127,9 @@ export default function AddOperationForm({
             onChange={(e) => updateField("work_center_id", e.target.value)}
             className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded text-white"
           >
-            <option value="">Select work center...</option>
+            <option value="">
+              {t("manufacturing.routing.addOpForm.selectWc")}
+            </option>
             {workCenters.map((wc) => (
               <option key={wc.id} value={wc.id}>
                 {wc.code} - {wc.name}
@@ -128,7 +139,7 @@ export default function AddOperationForm({
         </div>
         <div>
           <label htmlFor="new-operation-name" className="block text-sm font-medium mb-1">
-            Operation Name
+            {t("manufacturing.routing.addOpForm.opName")}
           </label>
           <input
             id="new-operation-name"
@@ -136,12 +147,12 @@ export default function AddOperationForm({
             value={newOperation.operation_name}
             onChange={(e) => updateField("operation_name", e.target.value)}
             className="w-full px-3 py-2 border rounded-md"
-            placeholder="e.g., 3D Print, Support Removal"
+            placeholder={t("manufacturing.routing.addOpForm.opNamePlaceholder")}
           />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">
-            Setup Time (minutes)
+            {t("manufacturing.routing.addOpForm.setupMin")}
           </label>
           <input
             type="number"
@@ -154,7 +165,7 @@ export default function AddOperationForm({
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">
-            Run Time (minutes)
+            {t("manufacturing.routing.addOpForm.runMin")}
           </label>
           <input
             type="number"
@@ -167,7 +178,7 @@ export default function AddOperationForm({
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">
-            Units per Cycle
+            {t("manufacturing.routing.addOpForm.unitsPerCycle")}
           </label>
           <input
             type="number"
@@ -186,7 +197,9 @@ export default function AddOperationForm({
           onClick={() => setShowAdvanced((v) => !v)}
           className="text-xs text-blue-400 hover:text-blue-300"
         >
-          {showAdvanced ? "Hide" : "Show"} advanced: custom operation code
+          {showAdvanced
+            ? t("manufacturing.routing.addOpForm.hideAdvanced")
+            : t("manufacturing.routing.addOpForm.showAdvanced")}
         </button>
         {showAdvanced && (
           <div className="mt-2">
@@ -194,7 +207,7 @@ export default function AddOperationForm({
               htmlFor="new-operation-code"
               className="block text-sm font-medium mb-1 text-gray-300"
             >
-              Operation Code (optional)
+              {t("manufacturing.routing.addOpForm.opCode")}
             </label>
             <input
               id="new-operation-code"
@@ -202,7 +215,7 @@ export default function AddOperationForm({
               value={newOperation.operation_code}
               onChange={(e) => handleCodeChange(e.target.value)}
               className="w-full px-3 py-2 border rounded-md"
-              placeholder="Auto-filled from the selected type; edit for a custom code"
+              placeholder={t("manufacturing.routing.addOpForm.opCodePlaceholder")}
             />
           </div>
         )}
@@ -215,13 +228,13 @@ export default function AddOperationForm({
           disabled={!newOperation.operation_type}
           className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50"
         >
-          Add
+          {t("manufacturing.routing.addOpForm.add")}
         </button>
         <button
           onClick={onCancel}
           className="px-4 py-2 bg-gray-300 rounded-md hover:bg-gray-400"
         >
-          Cancel
+          {t("manufacturing.routing.cancel")}
         </button>
       </div>
     </div>

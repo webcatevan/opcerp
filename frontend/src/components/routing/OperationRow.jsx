@@ -1,8 +1,10 @@
 import React from "react";
+import { useI18n } from "../../hooks/useI18n";
 import {
-  categoryLabel,
-  describeOperationType,
   groupOperationTypes,
+  localizeOperationType,
+  localizeOperationTypesCatalog,
+  localizedCategoryLabel,
   UNTYPED_DESCRIPTION,
   UNTYPED_LABEL,
 } from "./operationTypeDisplay";
@@ -42,14 +44,29 @@ export default function OperationRow({
   onEditMaterial,
   operations,
 }) {
-  const typeInfo = describeOperationType(op.operation_type, operationTypes);
-  const groupedTypes = groupOperationTypes(operationTypes);
+  const { t } = useI18n();
+  const localizedTypes = localizeOperationTypesCatalog(operationTypes, t);
+  const typeInfo = localizeOperationType(
+    op.operation_type,
+    localizedTypes,
+    t,
+  );
+  const groupedTypes = groupOperationTypes(localizedTypes);
   // Keep a currently-assigned type visible in the picker even if it's not
   // in the fetched active-only catalog (e.g. a deactivated custom type
   // still stamped on this operation) — never silently drop the selection.
   const hasOrphanType =
     op.operation_type &&
-    !operationTypes.some((t) => t.code === op.operation_type);
+    !operationTypes.some((ot) => ot.code === op.operation_type);
+
+  const untypedLabel = t("manufacturing.routing.untypedLabel");
+  const untypedDesc = t("manufacturing.routing.untypedDesc");
+
+  const qtyPerLabel = (value) => {
+    const key = `manufacturing.routing.qtyPer.${value}`;
+    const translated = t(key);
+    return translated !== key ? translated : value;
+  };
 
   return (
     <React.Fragment>
@@ -60,7 +77,11 @@ export default function OperationRow({
               <button
                 onClick={() => onToggleExpand(op.id)}
                 className="text-gray-400 hover:text-white"
-                title={isExpanded ? "Collapse materials" : "Expand materials"}
+                title={
+                  isExpanded
+                    ? t("manufacturing.routing.row.collapseMaterials")
+                    : t("manufacturing.routing.row.expandMaterials")
+                }
               >
                 <svg
                   className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
@@ -113,19 +134,22 @@ export default function OperationRow({
                 onChange={(e) =>
                   onUpdateOperation(index, "operation_type", e.target.value)
                 }
-                title={typeInfo?.description || UNTYPED_DESCRIPTION}
+                title={typeInfo?.description || untypedDesc || UNTYPED_DESCRIPTION}
                 className={`text-xs px-1.5 py-0.5 rounded border ${
                   op.operation_type
                     ? "bg-blue-500/20 text-blue-400 border-blue-500/30"
                     : "bg-yellow-500/20 text-yellow-400 border-yellow-500/30"
                 }`}
               >
-                <option value="">{UNTYPED_LABEL}</option>
+                <option value="">{untypedLabel || UNTYPED_LABEL}</option>
                 {groupedTypes.map(([category, types]) => (
-                  <optgroup key={category} label={categoryLabel(category)}>
-                    {types.map((t) => (
-                      <option key={t.code} value={t.code}>
-                        {t.label}
+                  <optgroup
+                    key={category}
+                    label={localizedCategoryLabel(category, t)}
+                  >
+                    {types.map((ot) => (
+                      <option key={ot.code} value={ot.code}>
+                        {ot.label}
                       </option>
                     ))}
                   </optgroup>
@@ -137,12 +161,18 @@ export default function OperationRow({
               <div className="text-xs text-gray-500 mt-0.5">
                 {typeInfo
                   ? `${typeInfo.label} — ${typeInfo.description || ""}`
-                  : UNTYPED_DESCRIPTION}
+                  : untypedDesc || UNTYPED_DESCRIPTION}
               </div>
             </div>
             {materials.length > 0 && (
               <div className="text-xs text-blue-400 mt-1">
-                {materials.length} material{materials.length !== 1 ? 's' : ''}
+                {materials.length === 1
+                  ? t("manufacturing.routing.row.materialsCountOne", {
+                      count: materials.length,
+                    })
+                  : t("manufacturing.routing.row.materialsCount", {
+                      count: materials.length,
+                    })}
               </div>
             )}
           </div>
@@ -189,9 +219,9 @@ export default function OperationRow({
               <button
                 onClick={() => onAddMaterial(op.id)}
                 className="text-blue-400 hover:text-blue-300 text-sm"
-                title="Add material"
+                title={t("manufacturing.routing.row.addMaterialTitle")}
               >
-                +Mat
+                {t("manufacturing.routing.row.addMat")}
               </button>
             )}
             <button
@@ -199,7 +229,7 @@ export default function OperationRow({
               className="text-red-400 hover:text-red-300"
               disabled={loading}
             >
-              Remove
+              {t("manufacturing.routing.row.remove")}
             </button>
           </div>
         </td>
@@ -210,16 +240,20 @@ export default function OperationRow({
           <td colSpan="7" className="border border-gray-700 p-3">
             <div className="ml-6">
               <div className="flex items-center justify-between mb-2">
-                <h5 className="text-sm font-medium text-gray-300">Materials</h5>
+                <h5 className="text-sm font-medium text-gray-300">
+                  {t("manufacturing.routing.row.materials")}
+                </h5>
                 <button
                   onClick={() => onAddMaterial(op.id)}
                   className="text-xs px-2 py-1 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded hover:bg-blue-600/30"
                 >
-                  + Add Material
+                  {t("manufacturing.routing.row.addMaterial")}
                 </button>
               </div>
               {materials.length === 0 ? (
-                <p className="text-sm text-gray-500 italic">No materials assigned to this operation</p>
+                <p className="text-sm text-gray-500 italic">
+                  {t("manufacturing.routing.row.noMaterials")}
+                </p>
               ) : (
                 <div className="space-y-1">
                   {materials.map((mat) => (
@@ -236,7 +270,7 @@ export default function OperationRow({
                       <div className="flex items-center gap-4 text-gray-400">
                         <span>{mat.quantity} {mat.unit}</span>
                         <span className="text-xs text-gray-500">
-                          /{mat.quantity_per}
+                          /{qtyPerLabel(mat.quantity_per)}
                         </span>
                         {parseFloat(mat.extended_cost || 0) > 0 && (
                           <span className="text-green-400">
@@ -244,11 +278,13 @@ export default function OperationRow({
                           </span>
                         )}
                         {mat.is_optional && (
-                          <span className="text-xs px-1.5 py-0.5 bg-yellow-500/20 text-yellow-400 rounded">optional</span>
+                          <span className="text-xs px-1.5 py-0.5 bg-yellow-500/20 text-yellow-400 rounded">
+                            {t("manufacturing.routing.row.optional")}
+                          </span>
                         )}
                         {mat.is_variable && (
                           <span className="px-1.5 py-0.5 rounded text-xs bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                            Variable
+                            {t("manufacturing.routing.row.variable")}
                           </span>
                         )}
                       </div>

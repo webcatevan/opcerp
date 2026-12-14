@@ -47,7 +47,7 @@ beforeEach(() => {
   mocks.get.mockImplementation(async (path) => {
     if (path.startsWith('/api/v1/pro/print-batches/candidates')) return { candidates: [] }
     if (path === '/api/v1/pro/print-batches') return { batches: [], support: { available: true } }
-    if (path.startsWith('/api/v1/printers')) return { items: [{ model: 'Bambu Lab P1S' }, { model: 'A1' }] }
+    if (path.startsWith('/api/v1/device/printers')) return { items: [{ model: 'Bambu Lab P1S' }, { model: 'A1' }] }
     if (path.includes('scrap-reasons')) return { details: [{ code: 'failed', name: 'Failed print' }] }
     return {}
   })

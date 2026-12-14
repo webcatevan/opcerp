@@ -29,7 +29,7 @@ def _make_printer(db):
 
 
 def _routes(printer_id):
-    base = "/api/v1/printers"
+    base = "/api/v1/device/printers"
     new_printer = {"code": f"PRT-X-{uuid.uuid4().hex[:6]}", "name": "x", "model": "P1S", "brand": "bambulab"}
     return [
         ("list", "get", f"{base}/", {}),
@@ -76,12 +76,12 @@ def test_operator_can_read_and_edit_printers(unauthed_client, role_headers, db):
     printer = _make_printer(db)
     headers = role_headers("operator")
 
-    listed = unauthed_client.get("/api/v1/printers/", headers=headers)
+    listed = unauthed_client.get("/api/v1/device/printers/", headers=headers)
     assert listed.status_code == 200, listed.text
     assert "SECRET12" not in listed.text
 
     renamed = unauthed_client.put(
-        f"/api/v1/printers/{printer.id}",
+        f"/api/v1/device/printers/{printer.id}",
         headers=headers,
         json={"name": "Renamed by operator"},
     )

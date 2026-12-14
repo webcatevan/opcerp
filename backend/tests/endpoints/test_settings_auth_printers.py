@@ -4,7 +4,7 @@ Additional coverage tests for settings, auth, and printers endpoints.
 Targets uncovered code paths in:
 - backend/app/api/v1/endpoints/settings.py  (~77 lines)
 - backend/app/api/v1/endpoints/auth.py      (~90 lines)
-- backend/app/api/v1/endpoints/printers.py  (~130 lines)
+- backend/app/api/v1/endpoints/device/printers.py  (~130 lines)
 
 Focuses on:
 - Admin/non-admin permission checks (403 paths)
@@ -31,7 +31,7 @@ def _utcnow_naive():
 
 SETTINGS_URL = "/api/v1/settings"
 AUTH_URL = "/api/v1/auth"
-PRINTERS_URL = "/api/v1/printers"
+PRINTERS_URL = "/api/v1/device/printers"
 
 
 # =============================================================================

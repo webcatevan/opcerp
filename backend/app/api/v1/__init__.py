@@ -29,7 +29,6 @@ from app.api.v1.endpoints import (
     quotes,
     settings,
     payments,
-    printers,
     tax_rates,
     system,
     spools,
@@ -237,12 +236,18 @@ router.include_router(
     tags=["accounting"]
 )
 
-# Printers
+# Devices (printers now; more equipment types can mount under /device/*)
+from app.api.v1.endpoints import device as device_ns
+
 router.include_router(
-    printers.router,
-    prefix="/printers",
-    tags=["printers"]
+    device_ns.router,
+    prefix="/device",
 )
+
+# MQTT telemetry (AI workers / ops) — staff-only; complements /device/printers/live
+from app.api.v1.endpoints import mqtt as mqtt_endpoints
+
+router.include_router(mqtt_endpoints.router)
 
 # System (version, updates, health)
 router.include_router(system.router)

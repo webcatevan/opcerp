@@ -34,9 +34,9 @@ class ResolveResponse(BaseModel):
 
 
 class ExecuteRequest(BaseModel):
-    tool: Optional[str] = None
-    handler_key: Optional[str] = None
+    tool: str = Field(..., min_length=1, max_length=64)
     args: dict[str, Any] = Field(default_factory=dict)
+    confirmed: bool = False
 
 
 class ExecuteResponse(BaseModel):
@@ -48,6 +48,7 @@ class ExecuteResponse(BaseModel):
 class RunRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
     locale: Optional[str] = None
+    confirmed: bool = False
 
 
 @router.post("/resolve", response_model=ResolveResponse)
@@ -69,8 +70,8 @@ def assistant_execute(
     result = execute_tool(
         db,
         tool_id=body.tool,
-        handler_key=body.handler_key,
         args=body.args or {},
+        confirmed=body.confirmed,
     )
     return ExecuteResponse(**result)
 
@@ -81,23 +82,15 @@ def assistant_run(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_staff_user),
 ):
-    """Resolve then execute in one call (read tools only)."""
+    """Resolve then execute (confirm_write requires confirmed=true)."""
     resolution = resolve_intent(db, body.text)
     if resolution.get("tool") in (None, "none"):
         return {"resolution": resolution, "result": None}
-    if resolution.get("risk_level") == "confirm_write":
-        return {
-            "resolution": resolution,
-            "result": {
-                "ok": False,
-                "error": "confirm_required",
-                "data": resolution,
-            },
-        }
+
     result = execute_tool(
         db,
         tool_id=resolution.get("tool"),
-        handler_key=resolution.get("handler_key"),
         args=resolution.get("args") or {},
+        confirmed=body.confirmed,
     )
     return {"resolution": resolution, "result": result}

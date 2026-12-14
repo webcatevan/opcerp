@@ -31,7 +31,7 @@ const STEPS = {
 };
 
 // Community-tier brands (no PRO required).  Must stay in sync with
-// _CORE_BRAND_CODES in backend/app/api/v1/endpoints/printers.py.
+// _CORE_BRAND_CODES in backend/app/api/v1/endpoints/device/printers.py.
 const COMMUNITY_BRANDS = [
   { value: "generic", labelKey: "onboarding.printer.brandGeneric" },
   { value: "bambulab", label: "Bambu Lab" },
@@ -444,7 +444,7 @@ export default function Onboarding() {
    * Step 7: Create a printer.
    *
    * Minimal payload — name + brand + model (all required by PrinterCreate).
-   * The code is auto-generated server-side via GET /printers/generate-code
+   * The code is auto-generated server-side via GET /device/printers/generate-code
    * before the POST so we always supply a valid unique code.
    *
    * Only Community-tier brands (bambulab, generic) are offered here;
@@ -466,7 +466,7 @@ export default function Onboarding() {
       // Auto-generate a printer code
       const prefix = brand === "generic" ? "PRT" : brand.toUpperCase().slice(0, 3);
       const codeRes = await fetch(
-        `${API_URL}/api/v1/printers/generate-code?prefix=${prefix}`,
+        `${API_URL}/api/v1/device/printers/generate-code?prefix=${prefix}`,
         {
           credentials: "include",
           headers: setupToken ? { Authorization: `Bearer ${setupToken}` } : {},
@@ -482,11 +482,11 @@ export default function Onboarding() {
         // will surface a clear error to the user if the fallback is taken.
         // eslint-disable-next-line no-console
         console.warn(
-          `[Onboarding] /printers/generate-code returned ${codeRes.status}; using fallback ${printerCode}`,
+          `[Onboarding] /device/printers/generate-code returned ${codeRes.status}; using fallback ${printerCode}`,
         );
       }
 
-      const res = await fetch(`${API_URL}/api/v1/printers/`, {
+      const res = await fetch(`${API_URL}/api/v1/device/printers/`, {
         method: "POST",
         credentials: "include",
         headers: {

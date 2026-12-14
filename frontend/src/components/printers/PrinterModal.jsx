@@ -80,8 +80,8 @@ export default function PrinterModal({ printer, onClose, onSave, brandInfo = [] 
 
     try {
       const url = isEdit
-        ? `${API_URL}/api/v1/printers/${printer.id}`
-        : `${API_URL}/api/v1/printers`;
+        ? `${API_URL}/api/v1/device/printers/${printer.id}`
+        : `${API_URL}/api/v1/device/printers`;
 
       // Build payload with connection_config for brand-specific settings
       const { access_code, filament_diameters, ...rest } = form;
@@ -130,7 +130,7 @@ export default function PrinterModal({ printer, onClose, onSave, brandInfo = [] 
   const generateCode = async () => {
     try {
       const prefix = form.brand === "generic" ? "PRT" : form.brand.toUpperCase().slice(0, 3);
-      const res = await fetch(`${API_URL}/api/v1/printers/generate-code?prefix=${prefix}`, {
+      const res = await fetch(`${API_URL}/api/v1/device/printers/generate-code?prefix=${prefix}`, {
         credentials: "include",
       });
       if (res.ok) {

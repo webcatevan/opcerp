@@ -33,7 +33,7 @@ export default function IPProbeSection({ onPrinterFound }) {
 
     try {
       const res = await fetch(
-        `${API_URL}/api/v1/printers/probe-ip?ip_address=${encodeURIComponent(ipAddress.trim())}`,
+        `${API_URL}/api/v1/device/printers/probe-ip?ip_address=${encodeURIComponent(ipAddress.trim())}`,
         {
           method: "POST",
           credentials: "include",

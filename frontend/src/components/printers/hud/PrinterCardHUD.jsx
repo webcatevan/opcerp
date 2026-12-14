@@ -11,7 +11,7 @@ import TempGauge from "./TempGauge";
  * is hidden, AMS row is hidden.
  *
  * Props:
- *   printer      — Printer object from /api/v1/printers; status required
+ *   printer      — Printer object from /api/v1/device/printers; status required
  *   onEdit(p)    — handler for the edit icon button
  *   onRemove(p)  — handler for the remove icon button
  *   onCommand?   — (printerId, cmd) → void. When provided, enables PRO

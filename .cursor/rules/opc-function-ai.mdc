@@ -112,9 +112,9 @@ alwaysApply: false
 
 ---
 
-## 四、业务助手对话框（导航 + 只读，不调大模型）
+## 四、智能应用 / 业务助手（规则优先，可选 LLM）
 
-管理端 **业务助手**（关键词路由 + 只读摘要；快捷键 Ctrl/Cmd+J）：
+管理端 **智能应用**（关键词规则 → 可选 LLM 意图 → 白名单 handler；快捷键 Ctrl/Cmd+J）：
 
 | 位置 | 形态 |
 |------|------|
@@ -123,14 +123,14 @@ alwaysApply: false
 
 | 能力 | 说明 |
 |------|------|
-| 统一路由 | `backend/app/services/assistant/router_service.py`：规则 → LLM 意图 → 白名单 handler 执行 |
-| 工具目录表 | `assistant_api_tools`；系统参数 Tab「智能应用 API」维护；`handler_key` 仅允许代码白名单 |
-| API | `POST /api/v1/assistant/resolve\|execute\|run`；管理 ` /api/v1/admin/assistant-tools` |
-| UI | `AssistantDialog`；聊天历史本机按用户保存 |
-| LLM | 关键词未命中且已配置 AI 时解析 JSON；**不算数**，只选 tool+args |
-| **禁止** | 模型任意 URL；静默写库存/排程；`confirm_write` 未确认就执行 |
+| 统一路由 | `backend/app/services/assistant/router_service.py`：规则 → LLM 意图 → 合并 `args_schema` 默认值 → 白名单 handler |
+| 工具目录表 | `assistant_api_tools`；系统参数 Tab「智能应用 API」维护；`handler_key` 仅允许代码白名单；执行必须带启用中的 `tool_id` |
+| API | `POST /api/v1/assistant/resolve\|execute\|run`；`execute`/`run` 对 `confirm_write` 需 `confirmed=true`；管理 `/api/v1/admin/assistant-tools` |
+| UI | `AssistantDialog`；快捷芯片用 `matchQuery` 保证规则命中；聊天历史本机按用户保存 |
+| LLM | 关键词未命中且已配置 AI 时解析 JSON；**不算数**，只选 tool+args；navigate 会补 `default_path` |
+| **禁止** | 模型任意 URL；静默写库存/排程；`confirm_write` 未确认就执行；裸 `handler_key` 绕过目录 |
 
-与「产品大模型 AI」正交：助手**不要求**配置 AI 提供商；发票识别等仍走第三节的 EXPLICIT/AUTO。
+与「产品大模型 AI」正交：助手**不要求**配置 AI 提供商即可用规则路径；发票识别等仍走第三节的 EXPLICIT/AUTO。
 
 ---
 
@@ -168,7 +168,7 @@ alwaysApply: false
 |------|------|
 | 调用策略 | `frontend/src/lib/aiCallPolicy.js` |
 | 自动确认 | `frontend/src/components/ai/AiAutoConfirmProvider.jsx` |
-| 业务助手（关键词导航） | `frontend/src/lib/assistantIntents.js`、`AssistantDialog.jsx` |
+| 智能应用路由 | `backend/app/services/assistant/`、`AssistantDialog.jsx`；芯片文案见 `assistantIntents.js` |
 | 集成 UI | `frontend/src/components/settings/AiSettingsSection.jsx`、`AdminIntegrations.jsx` |
 | 设置 API | `backend/app/api/v1/endpoints/settings.py` |
 | 兼容云厂商 | `backend/app/services/openai_compatible_ai.py` |

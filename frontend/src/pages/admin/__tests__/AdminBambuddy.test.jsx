@@ -138,7 +138,7 @@ describe('AdminBambuddy', () => {
           },
         ])
       }
-      if (path === '/api/v1/printers?active_only=true&page_size=200') {
+      if (path === '/api/v1/device/printers?active_only=true&page_size=200') {
         return Promise.resolve({
           items: [{ id: 12, code: 'PRN-A1-07', name: 'FilaOps A1 07', model: 'A1' }],
         })
@@ -187,7 +187,7 @@ describe('AdminBambuddy', () => {
           },
         ])
       }
-      if (path === '/api/v1/printers?active_only=true&page_size=200') {
+      if (path === '/api/v1/device/printers?active_only=true&page_size=200') {
         return Promise.resolve({ items: [] })
       }
       return Promise.reject(new Error(`unexpected path ${path}`))
@@ -213,7 +213,7 @@ describe('AdminBambuddy', () => {
       if (path === '/api/v1/pro/integrations/bambuddy/status') {
         return Promise.resolve({ connected: false, base_url: 'http://127.0.0.1:8080' })
       }
-      if (path === '/api/v1/printers?active_only=true&page_size=200') {
+      if (path === '/api/v1/device/printers?active_only=true&page_size=200') {
         return Promise.resolve({ items: [] })
       }
       return Promise.reject(new Error(`unexpected path ${path}`))

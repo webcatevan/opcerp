@@ -151,7 +151,7 @@ export default function PrintBatchComposer() {
       })
       .catch(() => setBatches([]));
     api
-      .get("/api/v1/printers/?page_size=200")
+      .get("/api/v1/device/printers/?page_size=200")
       .then((data) =>
         setModels([
           ...new Set(

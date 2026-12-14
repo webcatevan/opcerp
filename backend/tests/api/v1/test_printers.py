@@ -1,5 +1,5 @@
 """
-Tests for Printers API endpoints (/api/v1/printers).
+Tests for Printers API endpoints (/api/v1/device/printers).
 
 Covers:
 - Authentication requirements for all endpoints
@@ -18,7 +18,7 @@ import uuid
 import pytest
 
 
-BASE_URL = "/api/v1/printers"
+BASE_URL = "/api/v1/device/printers"
 
 
 # =============================================================================
@@ -749,7 +749,7 @@ class TestPrinterEdgeCases:
         Non-Core brands (klipper, octoprint, prusa, creality) must be
         rejected via 403 when no PRO plugin has called register_brand()
         for them. Matches `_CORE_BRAND_CODES` in
-        `app/api/v1/endpoints/printers.py`.
+        `app/api/v1/endpoints/device/printers.py`.
 
         This is the mechanical freemium gate — a Core-tier install
         shouldn't be able to POST a Klipper printer directly via curl

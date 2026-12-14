@@ -61,7 +61,7 @@ const lastPrinterPutBody = () => {
       return JSON.parse(opts.body)
     }
   }
-  throw new Error('No PUT to /api/v1/printers/:id was made')
+  throw new Error('No PUT to /api/v1/device/printers/:id was made')
 }
 
 beforeEach(() => {

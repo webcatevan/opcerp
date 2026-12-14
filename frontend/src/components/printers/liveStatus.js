@@ -1,12 +1,12 @@
 /**
  * Live printer status for the printers page.
  *
- * When FilaOps PRO's FilaFarm is installed, AdminPrinters merges its live
- * telemetry over each Core printer row. PRO adds `state` and `state_label`
- * derived from the printer's own reports, for example "preparing" while it
- * heats and levels, "needs_clearing" after a job, or "error" with the code
- * ("Paused · 1200_1000_0002_0002"). Without PRO, or for a printer PRO doesn't
- * know, these fall back to Core's `status`.
+ * AdminPrinters merges live MQTT telemetry (`/api/v1/device/printers/live`,
+ * or PRO FilaFarm as fallback) over each Core printer row. Live data adds
+ * `state` and `state_label` from the printer's own reports, for example
+ * "preparing" while it heats and levels, "needs_clearing" after a job, or
+ * "error" with the code ("Paused · 1200_1000_0002_0002"). Without live data,
+ * these fall back to Core's stored `status`.
  */
 
 const STATE_WORDS = {

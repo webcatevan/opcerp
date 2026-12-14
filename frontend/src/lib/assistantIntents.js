@@ -1,9 +1,10 @@
 /**
- * Business-assistant intent catalog (导航 + 只读查询).
- * Matching is keyword-based (zh/en); no LLM required for routing.
+ * Business-assistant intent catalog (UI chips + historical cards).
+ * Live routing uses backend assistant_api_tools (rules → LLM → handlers).
+ * `matchQuery` is what chips POST so rules hit without relying on title wording.
  */
 
-/** @typedef {{ id: string, keywords: string[], path: string, titleKey: string, descKey: string, fetch?: string }} AssistantIntent */
+/** @typedef {{ id: string, keywords: string[], path: string, titleKey: string, descKey: string, matchQuery?: string, fetch?: string }} AssistantIntent */
 
 /** @type {AssistantIntent[]} */
 export const ASSISTANT_INTENTS = [
@@ -18,13 +19,14 @@ export const ASSISTANT_INTENTS = [
       "补货",
       "buy list",
       "shortage",
-      "low stock",
       "缺什么",
       "物料短缺",
+      "what should i buy",
     ],
     path: "/admin/purchasing?tab=buy-list",
     titleKey: "assistant.intent.buyList.title",
     descKey: "assistant.intent.buyList.desc",
+    matchQuery: "缺料",
     fetch: "buy_list",
   },
   {
@@ -33,6 +35,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/purchasing?tab=low-stock",
     titleKey: "assistant.intent.lowStock.title",
     descKey: "assistant.intent.lowStock.desc",
+    matchQuery: "低库存",
     fetch: "low_stock",
   },
   {
@@ -45,10 +48,12 @@ export const ASSISTANT_INTENTS = [
       "create po",
       "purchase order",
       "new po",
+      "create purchase order",
     ],
     path: "/admin/purchasing?tab=orders&create_po=true",
     titleKey: "assistant.intent.createPo.title",
     descKey: "assistant.intent.createPo.desc",
+    matchQuery: "新建采购",
   },
   {
     id: "production",
@@ -56,6 +61,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/production",
     titleKey: "assistant.intent.production.title",
     descKey: "assistant.intent.production.desc",
+    matchQuery: "生产",
   },
   {
     id: "capacity",
@@ -63,6 +69,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/production?view=capacity",
     titleKey: "assistant.intent.capacity.title",
     descKey: "assistant.intent.capacity.desc",
+    matchQuery: "产能",
     fetch: "capacity",
   },
   {
@@ -71,6 +78,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/shipping",
     titleKey: "assistant.intent.shipping.title",
     descKey: "assistant.intent.shipping.desc",
+    matchQuery: "发货",
   },
   {
     id: "orders",
@@ -78,6 +86,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/orders",
     titleKey: "assistant.intent.orders.title",
     descKey: "assistant.intent.orders.desc",
+    matchQuery: "销售订单",
   },
   {
     id: "quotes",
@@ -85,6 +94,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/quotes",
     titleKey: "assistant.intent.quotes.title",
     descKey: "assistant.intent.quotes.desc",
+    matchQuery: "报价",
   },
   {
     id: "customers",
@@ -92,6 +102,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/customers",
     titleKey: "assistant.intent.customers.title",
     descKey: "assistant.intent.customers.desc",
+    matchQuery: "客户",
   },
   {
     id: "items",
@@ -99,6 +110,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/items",
     titleKey: "assistant.intent.items.title",
     descKey: "assistant.intent.items.desc",
+    matchQuery: "物料",
   },
   {
     id: "bom",
@@ -106,6 +118,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/bom",
     titleKey: "assistant.intent.bom.title",
     descKey: "assistant.intent.bom.desc",
+    matchQuery: "bom",
   },
   {
     id: "invoices",
@@ -113,6 +126,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/invoices",
     titleKey: "assistant.intent.invoices.title",
     descKey: "assistant.intent.invoices.desc",
+    matchQuery: "发票",
   },
   {
     id: "scrap",
@@ -120,6 +134,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/scrap-reasons",
     titleKey: "assistant.intent.scrap.title",
     descKey: "assistant.intent.scrap.desc",
+    matchQuery: "报废",
   },
   {
     id: "command",
@@ -133,10 +148,12 @@ export const ASSISTANT_INTENTS = [
       "today",
       "做什么",
       "现在",
+      "what should i do now",
     ],
     path: "/admin",
     titleKey: "assistant.intent.command.title",
     descKey: "assistant.intent.command.desc",
+    matchQuery: "今天",
     fetch: "command",
   },
   {
@@ -145,6 +162,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/integrations",
     titleKey: "assistant.intent.integrationsAi.title",
     descKey: "assistant.intent.integrationsAi.desc",
+    matchQuery: "配置ai",
   },
   {
     id: "dashboard",
@@ -152,6 +170,7 @@ export const ASSISTANT_INTENTS = [
     path: "/admin/dashboard",
     titleKey: "assistant.intent.dashboard.title",
     descKey: "assistant.intent.dashboard.desc",
+    matchQuery: "dashboard",
   },
 ];
 

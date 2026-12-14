@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import api from "../../api/axios";
 import { API_URL } from "../../config/api";
+import { useI18n } from "../../hooks/useI18n";
 
 const ACCEPT =
   ".stl,.3mf,.obj,.step,.stp,.iges,.igs,.fbx,.dae,.glb,.gltf,.f3d,.zip,.7z,.rar,.pdf";
@@ -51,12 +52,28 @@ const formatErrorDetail = (detail, fallback) => {
 };
 
 export default function RoutingModelFiles({ routingId }) {
+  const { t, locale } = useI18n();
   const [files, setFiles] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
+
+  const formatDateLocalized = (dateString) => {
+    if (!dateString) return "";
+    try {
+      return new Date(dateString).toLocaleString(locale || undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return formatDate(dateString);
+    }
+  };
 
   const loadFiles = useCallback(async () => {
     if (!routingId) return;
@@ -68,12 +85,15 @@ export default function RoutingModelFiles({ routingId }) {
     } catch (err) {
       console.error("Failed to load model files:", err);
       setError(
-        formatErrorDetail(err.response?.data?.detail, "Failed to load model files")
+        formatErrorDetail(
+          err.response?.data?.detail,
+          t("manufacturing.routing.modelFiles.loadFailed"),
+        )
       );
     } finally {
       setIsLoading(false);
     }
-  }, [routingId]);
+  }, [routingId, t]);
 
   useEffect(() => {
     loadFiles();
@@ -82,7 +102,7 @@ export default function RoutingModelFiles({ routingId }) {
   const handleUpload = async (fileList) => {
     if (!fileList || fileList.length === 0) return;
     if (!routingId) {
-      setError("Save the routing first to attach model files.");
+      setError(t("manufacturing.routing.modelFiles.saveFirst"));
       return;
     }
 
@@ -101,28 +121,35 @@ export default function RoutingModelFiles({ routingId }) {
         failures.push(
           `${file.name}: ${formatErrorDetail(
             err.response?.data?.detail,
-            err.message || "Upload failed"
+            err.message || t("manufacturing.routing.modelFiles.uploadFailedOne")
           )}`
         );
       }
     }
 
     if (failures.length > 0) {
-      setError(`Failed to upload: ${failures.join("; ")}`);
+      setError(
+        t("manufacturing.routing.modelFiles.uploadFailed", {
+          detail: failures.join("; "),
+        }),
+      );
     }
     await loadFiles();
     setIsUploading(false);
   };
 
   const handleDelete = async (fileId) => {
-    if (!confirm("Delete this model file?")) return;
+    if (!confirm(t("manufacturing.routing.modelFiles.confirmDelete"))) return;
     try {
       await api.delete(`/routings/${routingId}/model-files/${fileId}`);
       await loadFiles();
     } catch (err) {
       console.error("Failed to delete model file:", err);
       setError(
-        formatErrorDetail(err.response?.data?.detail, "Failed to delete model file")
+        formatErrorDetail(
+          err.response?.data?.detail,
+          t("manufacturing.routing.modelFiles.deleteFailed"),
+        )
       );
     }
   };
@@ -145,14 +172,14 @@ export default function RoutingModelFiles({ routingId }) {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error("Failed to download model file:", err);
-      setError("Failed to download model file");
+      setError(t("manufacturing.routing.modelFiles.downloadFailed"));
     }
   };
 
   if (!routingId) {
     return (
       <div className="mb-6 p-4 border border-dashed border-gray-600 rounded-md text-sm text-gray-400">
-        Save the routing first to attach model files.
+        {t("manufacturing.routing.modelFiles.saveFirst")}
       </div>
     );
   }
@@ -161,7 +188,9 @@ export default function RoutingModelFiles({ routingId }) {
     <div className="mb-6 bg-gray-800/60 rounded-lg border border-gray-700">
       <div className="px-4 py-3 border-b border-gray-700 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h3 className="text-lg font-semibold text-white">Model Files</h3>
+          <h3 className="text-lg font-semibold text-white">
+            {t("manufacturing.routing.modelFiles.title")}
+          </h3>
           {files.length > 0 && (
             <span className="text-xs bg-gray-700 px-2 py-0.5 rounded-full text-gray-300">
               {files.length}
@@ -179,7 +208,7 @@ export default function RoutingModelFiles({ routingId }) {
           ) : (
             <Upload className="w-4 h-4" />
           )}
-          Upload
+          {t("manufacturing.routing.modelFiles.upload")}
         </button>
         <input
           ref={fileInputRef}
@@ -234,10 +263,10 @@ export default function RoutingModelFiles({ routingId }) {
       >
         <Upload className="w-8 h-8 mx-auto mb-2 text-gray-400" />
         <p className="text-sm text-gray-300">
-          Drag model files here, or use Upload above
+          {t("manufacturing.routing.modelFiles.dropHint")}
         </p>
         <p className="text-xs text-gray-500 mt-1">
-          STL / 3MF / OBJ / STEP / IGES / FBX / F3D / ZIP / PDF, max 200MB
+          {t("manufacturing.routing.modelFiles.formatHint")}
         </p>
       </div>
 
@@ -252,10 +281,12 @@ export default function RoutingModelFiles({ routingId }) {
         {isLoading ? (
           <div className="flex items-center gap-2 text-sm text-gray-400 py-4">
             <Loader2 className="w-4 h-4 animate-spin" />
-            Loading...
+            {t("manufacturing.routing.modelFiles.loading")}
           </div>
         ) : files.length === 0 ? (
-          <p className="text-sm text-gray-500 py-2">No model files attached</p>
+          <p className="text-sm text-gray-500 py-2">
+            {t("manufacturing.routing.modelFiles.empty")}
+          </p>
         ) : (
           <ul className="space-y-2">
             {files.map((doc) => (
@@ -271,7 +302,9 @@ export default function RoutingModelFiles({ routingId }) {
                   <div className="text-xs text-gray-500">
                     {doc.file_format?.toUpperCase() || "FILE"} ·{" "}
                     {formatFileSize(doc.file_size)}
-                    {doc.uploaded_at ? ` · ${formatDate(doc.uploaded_at)}` : ""}
+                    {doc.uploaded_at
+                      ? ` · ${formatDateLocalized(doc.uploaded_at)}`
+                      : ""}
                     {doc.uploaded_by ? ` · ${doc.uploaded_by}` : ""}
                   </div>
                 </div>
@@ -279,7 +312,7 @@ export default function RoutingModelFiles({ routingId }) {
                   type="button"
                   onClick={() => handleDownload(doc)}
                   className="p-2 text-gray-300 hover:text-white hover:bg-gray-700 rounded"
-                  title="Download"
+                  title={t("manufacturing.routing.modelFiles.download")}
                 >
                   <Download className="w-4 h-4" />
                 </button>
@@ -287,7 +320,7 @@ export default function RoutingModelFiles({ routingId }) {
                   type="button"
                   onClick={() => handleDelete(doc.id)}
                   className="p-2 text-gray-300 hover:text-red-400 hover:bg-gray-700 rounded"
-                  title="Delete"
+                  title={t("manufacturing.routing.modelFiles.delete")}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

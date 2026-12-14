@@ -35,8 +35,11 @@ SEED = [
         "http_method": "GET",
         "api_path": "/api/v1/buy-list",
         "args_schema": {},
-        "keywords": ["缺料", "短缺", "采购清单", "buy list", "要买"],
-        "example_utterances": ["现在缺什么料", "what should I buy"],
+        "keywords": [
+            "缺料", "短缺", "采购清单", "缺什么", "缺什麼", "买什么", "買什麼",
+            "要买", "补货", "buy list", "what should i buy", "shortage",
+        ],
+        "example_utterances": ["现在缺什么料", "what should I buy", "缺什么 / 买什么"],
         "risk_level": "read",
         "sort_order": 20,
     },
@@ -74,8 +77,11 @@ SEED = [
         "http_method": "GET",
         "api_path": "/api/v1/command-center/summary",
         "args_schema": {},
-        "keywords": ["今天", "待办", "做什么", "today", "现在"],
-        "example_utterances": ["今天要做什么"],
+        "keywords": [
+            "今天", "待办", "做什么", "现在做什么", "today", "现在",
+            "what should i do", "what should i do now",
+        ],
+        "example_utterances": ["今天要做什么", "What should I do now?"],
         "risk_level": "read",
         "sort_order": 50,
     },
@@ -102,8 +108,11 @@ SEED = [
         "args_schema": {
             "default_path": "/admin/purchasing?tab=orders&create_po=true"
         },
-        "keywords": ["新建采购", "创建采购", "create po", "new po"],
-        "example_utterances": ["帮我开一张采购单"],
+        "keywords": [
+            "新建采购", "创建采购", "新建采购单", "create po", "new po",
+            "create purchase order", "purchase order",
+        ],
+        "example_utterances": ["帮我开一张采购单", "Create purchase order"],
         "risk_level": "read",
         "sort_order": 70,
     },

@@ -155,7 +155,7 @@ describe("ApiErrorToaster", () => {
     });
 
     it("matches the exact printers.py brand-gate string (uses 'require', no trailing s)", () => {
-      // backend/app/api/v1/endpoints/printers.py lines 99-103 says:
+      // backend/app/api/v1/endpoints/device/printers.py lines 99-103 says:
       // "Klipper, OctoPrint, Prusa, and Creality require a PRO license with the filafarm feature enabled."
       // The word is "require" (no 's'), so \brequires\b would miss it; \brequires?\b must match.
       render(<ApiErrorToaster />);

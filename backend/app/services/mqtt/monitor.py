@@ -92,54 +92,126 @@ class PrinterMonitorService:
         try:
             printers = db.query(Printer).filter(
                 Printer.active.is_(True),
-                Printer.brand == "bambulab"  # Only Bambu printers have MQTT
             ).all()
+            # LAN MQTT is Bambu-only for now; other brands stay discovery/CRUD.
+            printers = [
+                p for p in printers
+                if (p.brand or "").strip().lower() in ("bambulab", "bambu", "bambu lab")
+            ]
 
             for printer in printers:
                 await self._connect_printer(printer)
         finally:
             db.close()
 
+    @staticmethod
+    def _cred(value: Optional[str]) -> Optional[str]:
+        """Normalize credential strings; treat blank as missing."""
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
     async def _connect_printer(self, printer: Printer) -> bool:
-        """Connect to a single printer if it has MQTT credentials."""
+        """Connect to a single printer if it has MQTT credentials.
+
+        Required: LAN IP + access code. Serial is optional — the client
+        learns it from the TLS certificate CN or the report topic, then we
+        persist it back onto the printer row.
+        """
         config = printer.connection_config or {}
+        mqtt_cfg = config.get("mqtt") if isinstance(config.get("mqtt"), dict) else {}
 
-        # Check for required MQTT credentials
-        # Priority: connection_config JSON > printer model columns
-        host = config.get("mqtt_host") or config.get("ip_address") or printer.ip_address
-        serial = config.get("mqtt_serial") or config.get("serial") or printer.serial_number
-        access_code = config.get("mqtt_access_code") or config.get("access_code")
+        host = self._cred(
+            config.get("mqtt_host") or config.get("ip_address") or printer.ip_address
+        )
+        serial = self._cred(
+            config.get("mqtt_serial")
+            or config.get("serial")
+            or printer.serial_number
+        )
+        access_code = self._cred(
+            config.get("mqtt_access_code")
+            or config.get("access_code")
+            or mqtt_cfg.get("password")
+        )
 
-        if not all([host, serial, access_code]):
-            logger.debug(f"Printer {printer.id} ({printer.name}) missing MQTT credentials, skipping")
+        if not host or not access_code:
+            logger.warning(
+                "Printer %s (%s) missing MQTT host/access_code "
+                "(host=%s access_code=%s serial=%s) — skipping",
+                printer.id,
+                printer.name,
+                bool(host),
+                bool(access_code),
+                bool(serial),
+            )
             return False
 
-        # Create client
         client = BambuMQTTClient(
             printer_id=printer.id,
             host=host,
             serial=serial,
             access_code=access_code,
-            on_event=self._handle_event
+            on_event=self._handle_event,
         )
 
-        # Connect
         if client.connect():
             self._clients[printer.id] = client
-            logger.info(f"Connected to printer {printer.id} ({printer.name})")
+            logger.info(
+                "Connected to printer %s (%s) at %s (serial=%s)",
+                printer.id,
+                printer.name,
+                host,
+                serial or "pending",
+            )
             return True
-        else:
-            logger.error(f"Failed to connect to printer {printer.id} ({printer.name})")
-            return False
+
+        logger.error("Failed to connect to printer %s (%s)", printer.id, printer.name)
+        return False
+
+    def _persist_serial(self, printer_id: int, serial: str) -> None:
+        """Write a learned serial onto the printer row (idempotent)."""
+        serial = (serial or "").strip()
+        if not serial:
+            return
+        db = SessionLocal()
+        try:
+            printer = db.get(Printer, printer_id)
+            if not printer:
+                return
+            current = (printer.serial_number or "").strip()
+            if current == serial:
+                return
+            printer.serial_number = serial
+            if not printer.mqtt_topic:
+                printer.mqtt_topic = f"device/{serial}/report"
+            config = dict(printer.connection_config or {})
+            config["serial"] = serial
+            printer.connection_config = config
+            flag_modified(printer, "connection_config")
+            db.commit()
+            logger.info("Persisted serial %s for printer %s", serial, printer_id)
+        except Exception as e:
+            logger.error("Failed to persist serial for printer %s: %s", printer_id, e)
+            db.rollback()
+        finally:
+            db.close()
 
     def _handle_event(self, event_data: Dict[str, Any]):
         """Handle an event from a printer."""
+        event_name = event_data.get("type", "unknown")
+        if event_name == "serial_discovered":
+            self._persist_serial(
+                event_data.get("printer_id"),
+                event_data.get("serial") or "",
+            )
+
         try:
-            event_type = EventType(event_data.get("type", "unknown"))
+            event_type = EventType(event_name)
         except ValueError:
             event_type = EventType.PRINTER_ERROR
 
-        # Check if this printer has an active production order
         printer_id = event_data.get("printer_id")
         po_id = self._production_order_map.get(printer_id)
 
@@ -148,11 +220,11 @@ class PrinterMonitorService:
             printer_id=printer_id,
             timestamp=datetime.now(timezone.utc),
             data=event_data,
-            production_order_id=po_id
+            production_order_id=po_id,
         )
 
         self._event_queue.push(event)
-        logger.info(f"Event: {event_type.value} from printer {printer_id}")
+        logger.info("Event: %s from printer %s", event_type.value, printer_id)
 
     # ==========================================================================
     # Status Queries (for API endpoints)
@@ -179,6 +251,37 @@ class PrinterMonitorService:
             status["production_order_id"] = self._production_order_map.get(printer_id)
             result[printer_id] = status
         return result
+
+    def get_live_fleet(self) -> List[Dict[str, Any]]:
+        """
+        UI overlay list matching FilaFarm-style `{printers: [...]}`.
+
+        Each entry includes progress, temps, AMS, state_label, and
+        control_available so AdminPrinters can render without PRO.
+        """
+        fleet: List[Dict[str, Any]] = []
+        for printer_id, client in self._clients.items():
+            fleet.append(
+                client.get_live_view(
+                    production_order_id=self._production_order_map.get(printer_id)
+                )
+            )
+        return fleet
+
+    def get_live_printer(self, printer_id: int) -> Optional[Dict[str, Any]]:
+        client = self._clients.get(printer_id)
+        if not client:
+            return None
+        return client.get_live_view(
+            production_order_id=self._production_order_map.get(printer_id)
+        )
+
+    def send_command(self, printer_id: int, command: str) -> Dict[str, Any]:
+        """Send pause/resume/cancel/clear_error to a monitored printer."""
+        client = self._clients.get(printer_id)
+        if not client:
+            raise KeyError(f"Printer {printer_id} is not in the MQTT monitor")
+        return client.send_command(command)
 
     def get_connected_count(self) -> int:
         """Get count of connected printers."""
@@ -278,19 +381,9 @@ class PrinterMonitorService:
 
     def _map_gcode_state(self, gcode_state: str) -> str:
         """Map Bambu gcode_state to FilaOps printer status."""
-        if not gcode_state:
-            return "unknown"
-        mapping = {
-            "IDLE": "idle",
-            "READY": "idle",
-            "RUNNING": "printing",
-            "PAUSE": "paused",
-            "FINISH": "idle",
-            "FAILED": "error",
-            "OFFLINE": "offline",
-            "UNKNOWN": "unknown",
-        }
-        return mapping.get(gcode_state.upper(), "unknown")
+        from .telemetry import map_gcode_state
+
+        return map_gcode_state(gcode_state)
 
     # ==========================================================================
     # Manual Controls
@@ -315,6 +408,8 @@ class PrinterMonitorService:
 
     async def add_printer(self, printer_id: int) -> bool:
         """Add and connect a new printer (called after printer created in admin)."""
+        if printer_id in self._clients:
+            return await self.reconnect_printer(printer_id)
         db = SessionLocal()
         try:
             printer = db.get(Printer, printer_id)
@@ -322,4 +417,13 @@ class PrinterMonitorService:
                 return await self._connect_printer(printer)
         finally:
             db.close()
+        return False
+
+    def remove_printer(self, printer_id: int) -> bool:
+        """Drop a printer from the monitor (after delete / deactivate)."""
+        client = self._clients.pop(printer_id, None)
+        self.unlink_production_order(printer_id)
+        if client:
+            client.disconnect()
+            return True
         return False

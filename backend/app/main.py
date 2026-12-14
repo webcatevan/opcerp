@@ -187,7 +187,47 @@ async def lifespan(app: FastAPI):
     log_startup_configuration()
     init_database()
     seed_default_data()
+
+    # Bambu LAN MQTT monitor — live temps/progress/AMS + pause/resume/cancel.
+    # Always attach the service object so /device/printers/live can respond;
+    # auto-connect is skipped under the test DB and when MQTT is disabled.
+    monitor = None
+    try:
+        from app.services.mqtt import PrinterMonitorService
+
+        monitor = PrinterMonitorService()
+        app.state.mqtt_monitor = monitor
+        in_test_db = os.environ.get("DB_NAME") == "filaops_test"
+        should_start = (
+            getattr(settings, "MQTT_ENABLED", True)
+            and getattr(settings, "MQTT_AUTO_START", True)
+            and not in_test_db
+        )
+        if should_start:
+            await monitor.start()
+            logger.info(
+                "MQTT monitor started (%s printers)",
+                monitor.get_service_status().get("total_printers", 0),
+            )
+        else:
+            logger.info(
+                "MQTT monitor attached but not auto-started "
+                "(enabled=%s auto_start=%s test_db=%s)",
+                getattr(settings, "MQTT_ENABLED", True),
+                getattr(settings, "MQTT_AUTO_START", True),
+                in_test_db,
+            )
+    except Exception as exc:
+        logger.warning("MQTT monitor unavailable: %s", exc)
+        app.state.mqtt_monitor = None
+
     yield
+
+    if monitor is not None:
+        try:
+            await monitor.stop()
+        except Exception as exc:
+            logger.warning("MQTT monitor shutdown error: %s", exc)
     logger.info("Shutting down FilaOps ERP API")
 
 

@@ -1,15 +1,14 @@
 /**
- * AdminPrinters table view shows live printer status when PRO's FilaFarm is
- * available. Core's stored printers.status is only a last-known value, so on
- * production (2026-10-19) every printer read "offline" in the table while it
- * was printing; only the HUD view fetched PRO's live overlay.
+ * AdminPrinters merges Core MQTT live telemetry over stored printer rows so
+ * the table/HUD show real status (printing / preparing) instead of a stale
+ * "offline" from the last DB flush.
  */
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mocks } = vi.hoisted(() => ({
-  mocks: { get: vi.fn(), isPro: true, features: ["filafarm"] },
+  mocks: { get: vi.fn(), isPro: false, features: [] },
 }));
 
 vi.mock("../../../hooks/useApi", () => {
@@ -44,16 +43,27 @@ const corePrinter = {
   active: true,
 };
 
-function routeGets() {
+function routeGets({ livePrinters = null, proPrinters = null } = {}) {
   mocks.get.mockImplementation((path) => {
-    if (path.startsWith("/api/v1/printers?")) return Promise.resolve({ items: [corePrinter] });
-    if (path === "/api/v1/pro/filafarm/printers") {
+    if (path.startsWith("/api/v1/device/printers?")) {
+      return Promise.resolve({ items: [corePrinter] });
+    }
+    if (path === "/api/v1/device/printers/live") {
       return Promise.resolve({
-        printers: [{ id: "1", status: "printing", state: "preparing", state_label: "Preparing" }],
+        printers: livePrinters ?? [
+          { id: "1", status: "printing", state: "preparing", state_label: "Preparing" },
+        ],
       });
     }
-    if (path === "/api/v1/printers/active-work") return Promise.resolve({ printers: {} });
-    if (path === "/api/v1/printers/brands/info") return Promise.resolve({ brands: [] });
+    if (path === "/api/v1/pro/filafarm/printers") {
+      return Promise.resolve({
+        printers: proPrinters ?? [
+          { id: "1", status: "printing", state: "preparing", state_label: "Preparing" },
+        ],
+      });
+    }
+    if (path === "/api/v1/device/printers/active-work") return Promise.resolve({ printers: {} });
+    if (path === "/api/v1/device/printers/brands/info") return Promise.resolve({ brands: [] });
     return Promise.resolve({ items: [] });
   });
 }
@@ -68,27 +78,40 @@ function renderPage() {
 
 beforeEach(() => {
   mocks.get.mockReset();
-  mocks.isPro = true;
-  mocks.features = ["filafarm"];
+  mocks.isPro = false;
+  mocks.features = [];
   routeGets();
 });
 
 describe("AdminPrinters table view status", () => {
-  it("shows PRO's live state in the table view", async () => {
+  it("shows Core MQTT live state in the table view", async () => {
     renderPage();
 
     expect(await screen.findByText("Preparing")).toBeInTheDocument();
     expect(screen.getByTestId("printer-status-1")).toHaveTextContent("Preparing");
     expect(screen.getByTestId("printer-status-1")).toHaveAttribute("aria-live", "polite");
+    expect(mocks.get).toHaveBeenCalledWith("/api/v1/device/printers/live");
+  });
+
+  it("falls back to PRO FilaFarm when Core live is empty", async () => {
+    mocks.isPro = true;
+    mocks.features = ["filafarm"];
+    routeGets({ livePrinters: [] });
+
+    renderPage();
+
+    expect(await screen.findByText("Preparing")).toBeInTheDocument();
+    expect(mocks.get).toHaveBeenCalledWith("/api/v1/device/printers/live");
     expect(mocks.get).toHaveBeenCalledWith("/api/v1/pro/filafarm/printers");
   });
 
-  it("shows Core's status and skips the PRO call without FilaFarm", async () => {
-    mocks.isPro = false;
+  it("shows Core stored status when no live overlay is available", async () => {
+    routeGets({ livePrinters: [] });
 
     renderPage();
 
     expect(await screen.findByTestId("printer-status-1")).toHaveTextContent("offline");
+    expect(mocks.get).toHaveBeenCalledWith("/api/v1/device/printers/live");
     expect(mocks.get).not.toHaveBeenCalledWith("/api/v1/pro/filafarm/printers");
   });
 });

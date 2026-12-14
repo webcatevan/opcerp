@@ -165,8 +165,8 @@ describe('Onboarding — printer step navigation', () => {
       '/setup/seed-example-data': fetchOk({
         items_created: 0, materials_created: 0, colors_created: 0, links_created: 0,
       }),
-      '/printers/generate-code': fetchOk({ code: 'PRT-001' }),
-      '/printers/': (url, opts) => {
+      '/device/printers/generate-code': fetchOk({ code: 'PRT-001' }),
+      '/device/printers/': (url, opts) => {
         if (opts?.method === 'POST') {
           return fetchOk({ id: 1, code: 'PRT-001', name: 'Test Printer', brand: 'generic', model: 'Ender 3' })
         }
@@ -267,7 +267,7 @@ describe('Onboarding — printer step navigation', () => {
 
     const postCall = globalThis.fetch.mock.calls.find(
       ([url, opts]) =>
-        String(url).includes('/printers/') && opts?.method === 'POST',
+        String(url).includes('/device/printers/') && opts?.method === 'POST',
     )
     expect(postCall).toBeDefined()
     const body = JSON.parse(postCall[1].body)

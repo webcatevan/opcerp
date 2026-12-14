@@ -105,14 +105,70 @@ function AssistantBody({
     setMessages((prev) => [...prev, entry]);
   };
 
-  const runQuery = async (raw) => {
+  const applyResult = (resolution, result) => {
+    const payload = result?.data || {};
+    const kind = payload.kind || "text";
+    let textOut = resolution?.reply_hint || "";
+
+    if (kind === "stock") {
+      textOut = payload.items?.length
+        ? t("assistant.stock.found", {
+            search: payload.search,
+            count: payload.items.length,
+          })
+        : t("assistant.stock.none", { search: payload.search || "" });
+    } else if (kind === "buy_list") {
+      textOut = t("assistant.insight.buyList", {
+        count: payload.components_short ?? 0,
+        value: formatCurrency(payload.total_estimated_buy_value || 0),
+        so: payload.open_sales_orders_included ?? 0,
+        wo: payload.open_production_orders_included ?? 0,
+      });
+    } else if (kind === "low_stock") {
+      textOut = t("assistant.insight.lowStock", {
+        count: payload.count ?? 0,
+      });
+    } else if (kind === "capacity") {
+      textOut = t("assistant.insight.capacity", {
+        overloaded: payload.overloaded_count ?? 0,
+        hours: Number(payload.total_overload_hours || 0).toFixed(1),
+        days: payload.window_days ?? 0,
+      });
+    } else if (kind === "command" && payload.summary) {
+      const s = payload.summary;
+      textOut = t("assistant.insight.command", {
+        overdue: s.orders_overdue ?? 0,
+        production: s.production_in_progress ?? 0,
+        idle: s.resources_idle ?? 0,
+      });
+    } else if (kind === "navigate" && payload.path) {
+      textOut = t("assistant.navigateHint", { path: payload.path });
+    } else if (!textOut) {
+      textOut = t("assistant.reply.done");
+    }
+
+    const reply = appendAssistantMessage(
+      {
+        role: "assistant",
+        text: textOut,
+        kind,
+        payload: { ...payload, source: resolution?.source },
+      },
+      userKey,
+    );
+    pushLocal(reply);
+    refreshSessions();
+  };
+
+  const runQuery = async (raw, opts = {}) => {
     const text = (raw ?? query).trim();
     if (!text || loading) return;
+    const displayText = (opts.displayText || text).trim();
 
     setQuery("");
     setShowHistory(false);
     const userMsg = appendAssistantMessage(
-      { role: "user", text },
+      { role: "user", text: displayText },
       userKey,
     );
     pushLocal(userMsg);
@@ -125,12 +181,34 @@ function AssistantBody({
       const result = data?.result;
 
       if (!result || !result.ok) {
-        const hint = resolution.reply_hint || result?.error || "";
+        const err = result?.error || "";
+        const hint = resolution.reply_hint || "";
+        if (err === "confirm_required") {
+          const pending = result.data || {
+            tool: resolution.tool,
+            args: resolution.args || {},
+          };
+          const reply = appendAssistantMessage(
+            {
+              role: "assistant",
+              text: t("assistant.confirmRequired"),
+              kind: "confirm",
+              payload: { pending, resolution },
+            },
+            userKey,
+          );
+          pushLocal(reply);
+          refreshSessions();
+          return;
+        }
+
         let msg = t("assistant.noMatch");
-        if (hint === "ai_not_configured" || resolution.ai_configured === false) {
+        if (err) {
+          msg = t("assistant.routerFailed", { reason: err });
+        } else if (hint === "ai_not_configured") {
           msg = t("assistant.needAiConfig");
-        } else if (hint === "confirm_required" || result?.error === "confirm_required") {
-          msg = t("assistant.confirmRequired");
+        } else if (hint === "no_tools_configured") {
+          msg = t("assistant.noTools");
         } else if (hint && hint !== "low_confidence") {
           msg = t("assistant.routerFailed", { reason: hint });
         }
@@ -143,58 +221,51 @@ function AssistantBody({
         return;
       }
 
-      const payload = result.data || {};
-      const kind = payload.kind || "text";
-      let textOut = resolution.reply_hint || "";
-
-      if (kind === "stock") {
-        textOut = payload.items?.length
-          ? t("assistant.stock.found", {
-              search: payload.search,
-              count: payload.items.length,
-            })
-          : t("assistant.stock.none", { search: payload.search || "" });
-      } else if (kind === "buy_list") {
-        textOut = t("assistant.insight.buyList", {
-          count: payload.components_short ?? 0,
-          value: formatCurrency(payload.total_estimated_buy_value || 0),
-          so: payload.open_sales_orders_included ?? 0,
-          wo: payload.open_production_orders_included ?? 0,
-        });
-      } else if (kind === "low_stock") {
-        textOut = t("assistant.insight.lowStock", {
-          count: payload.count ?? 0,
-        });
-      } else if (kind === "capacity") {
-        textOut = t("assistant.insight.capacity", {
-          overloaded: payload.overloaded_count ?? 0,
-          hours: Number(payload.total_overload_hours || 0).toFixed(1),
-          days: payload.window_days ?? 0,
-        });
-      } else if (kind === "command" && payload.summary) {
-        const s = payload.summary;
-        textOut = t("assistant.insight.command", {
-          overdue: s.orders_overdue ?? 0,
-          production: s.production_in_progress ?? 0,
-          idle: s.resources_idle ?? 0,
-        });
-      } else if (kind === "navigate" && payload.path) {
-        textOut = t("assistant.navigateHint", { path: payload.path });
-      } else if (!textOut) {
-        textOut = t("assistant.reply.done");
-      }
-
+      applyResult(resolution, result);
+    } catch (err) {
       const reply = appendAssistantMessage(
         {
           role: "assistant",
-          text: textOut,
-          kind,
-          payload: { ...payload, source: resolution.source },
+          text: t("assistant.routerFailed", {
+            reason: err.message || "error",
+          }),
+          kind: "text",
         },
         userKey,
       );
       pushLocal(reply);
       refreshSessions();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirmPending = async (msg) => {
+    const pending = msg?.payload?.pending;
+    if (!pending?.tool || loading) return;
+    setLoading(true);
+    try {
+      const result = await api.post("/api/v1/assistant/execute", {
+        tool: pending.tool,
+        args: pending.args || {},
+        confirmed: true,
+      });
+      if (!result?.ok) {
+        const reply = appendAssistantMessage(
+          {
+            role: "assistant",
+            text: t("assistant.routerFailed", {
+              reason: result?.error || "error",
+            }),
+            kind: "text",
+          },
+          userKey,
+        );
+        pushLocal(reply);
+        refreshSessions();
+        return;
+      }
+      applyResult(msg.payload?.resolution || { tool: pending.tool }, result);
     } catch (err) {
       const reply = appendAssistantMessage(
         {
@@ -246,6 +317,24 @@ function AssistantBody({
   };
 
   const renderAssistantPayload = (msg) => {
+    if (msg.kind === "confirm" && msg.payload?.pending) {
+      return (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => confirmPending(msg)}
+            className="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50"
+          >
+            {t("assistant.confirmAction")}
+          </button>
+          <span className="text-[11px] text-gray-500 self-center">
+            {msg.payload.pending.tool}
+          </span>
+        </div>
+      );
+    }
+
     if (msg.kind === "navigate" && msg.payload?.path) {
       return (
         <button
@@ -472,7 +561,11 @@ function AssistantBody({
                   <button
                     key={intent.id}
                     type="button"
-                    onClick={() => runQuery(t(intent.titleKey))}
+                    onClick={() =>
+                      runQuery(intent.matchQuery || t(intent.titleKey), {
+                        displayText: t(intent.titleKey),
+                      })
+                    }
                     className="px-2.5 py-1 text-xs rounded-full bg-gray-800 border border-gray-700 text-gray-300 hover:border-blue-500 hover:text-white transition-colors"
                   >
                     {t(intent.titleKey)}

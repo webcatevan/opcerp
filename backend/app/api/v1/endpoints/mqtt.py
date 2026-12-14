@@ -7,7 +7,8 @@ Provides REST access to live printer telemetry for:
 - Frontend command center
 
 All endpoints are staff-only (get_current_staff_user); start/stop, reconnect
-and add also require an admin. This router is not mounted today.
+and add also require an admin. Mounted at ``/api/v1/mqtt``.
+Fleet UI prefers ``/api/v1/device/printers/live`` + ``.../command``.
 """
 
 from datetime import datetime, timezone
@@ -19,9 +20,8 @@ from app.api.v1.deps import get_current_staff_user
 from app.models import User
 
 
-# SEC-409: every route here is staff-only (admin or operator). The router is not
-# mounted today; the gate makes sure a future include_router cannot expose
-# printer telemetry or production-order links to self-registered customers.
+# SEC-409: every route here is staff-only (admin or operator) so self-registered
+# customers cannot read printer telemetry or production-order links.
 router = APIRouter(
     prefix="/mqtt",
     tags=["MQTT Telemetry"],

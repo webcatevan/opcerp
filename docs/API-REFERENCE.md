@@ -549,27 +549,29 @@ that operator owns (the list returns only those, the others answer 403).
 
 ---
 
-## 21. Printers (`/printers`)
+## 21. Device — Printers (`/device/printers`)
 
-**Tier**: Core
-**File**: `endpoints/printers.py`
-**Endpoints**: 13
+**Tier**: Core  
+**File**: `endpoints/device/printers.py` (package: `endpoints/device`)  
+**Endpoints**: 13  
+
+Namespace `/device/*` is reserved for equipment APIs; printers are the first type.
 
 | Method | Path | Description | Auth |
 | ------ | ---- | ----------- | ---- |
-| GET | `/printers/generate-code` | Generate a new unique printer code | STAFF |
-| GET | `/printers/brands/info` | Get information about supported printer brands | STAFF |
-| GET | `/printers/active-work` | Get active/scheduled work for all printers. | STAFF |
-| GET | `/printers/` | List all printers with filtering and pagination | STAFF |
-| GET | `/printers/{printer_id}` | Get a single printer by ID | STAFF |
-| POST | `/printers/` | Create a new printer | STAFF |
-| PUT | `/printers/{printer_id}` | Update an existing printer | STAFF |
-| DELETE | `/printers/{printer_id}` | Delete a printer | STAFF |
-| PATCH | `/printers/{printer_id}/status` | Update printer status | STAFF |
-| POST | `/printers/discover` | Discover printers on the local network | STAFF |
-| POST | `/printers/probe-ip` | Probe an IP address to detect printer info. | STAFF |
-| POST | `/printers/test-connection` | Test connection to a printer | STAFF |
-| POST | `/printers/import-csv` | Import printers from CSV data | STAFF |
+| GET | `/device/printers/generate-code` | Generate a new unique printer code | STAFF |
+| GET | `/device/printers/brands/info` | Get information about supported printer brands | STAFF |
+| GET | `/device/printers/active-work` | Get active/scheduled work for all printers. | STAFF |
+| GET | `/device/printers/` | List all printers with filtering and pagination | STAFF |
+| GET | `/device/printers/{printer_id}` | Get a single printer by ID | STAFF |
+| POST | `/device/printers/` | Create a new printer | STAFF |
+| PUT | `/device/printers/{printer_id}` | Update an existing printer | STAFF |
+| DELETE | `/device/printers/{printer_id}` | Delete a printer | STAFF |
+| PATCH | `/device/printers/{printer_id}/status` | Update printer status | STAFF |
+| POST | `/device/printers/discover` | Discover printers on the local network | STAFF |
+| POST | `/device/printers/probe-ip` | Probe an IP address to detect printer info. | STAFF |
+| POST | `/device/printers/test-connection` | Test connection to a printer | STAFF |
+| POST | `/device/printers/import-csv` | Import printers from CSV data | STAFF |
 
 ---
 
