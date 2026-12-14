@@ -4,45 +4,43 @@
 
 本仓库为完整可运行产品，不依赖外部商业套件或第三方 PRO 授权即可使用核心业务能力。
 
-机台、线材、订单、库存——一套系统。下面六张界面来自 [`docs/marketing/intro/`](docs/marketing/intro/)（介绍视频素材）；剪映话术见 [opcerp-介绍视频-剪映话术.md](docs/marketing/intro/opcerp-介绍视频-剪映话术.md)。
-
 ## 产品一览
 
 ### 智能应用 · 一句话查库存
 
 不用翻菜单，在智能工作台直接问库存；系统按实时在手 / 可用回答。
 
-![智能应用：自然语言查库存](docs/marketing/intro/1智能应用.jpg)
+![智能应用：自然语言查库存](docs/marketing/intro/01-assistant.jpg)
 
 ### 工作台 · 今日概览一眼看清
 
 订单、发货、生产、设备待办集中在一页，点进去就能处理。
 
-![仪表盘：今日概览 / 待办 / 设备](docs/marketing/intro/2工作台.jpg)
+![仪表盘：今日概览 / 待办 / 设备](docs/marketing/intro/02-dashboard.jpg)
 
 ### 物料 · 一本账
 
 成品、组件、原材料、辅料分类管理：成本、售价、在手、可用、再订货点一张表看完。
 
-![物料主数据](docs/marketing/intro/3物料.jpg)
+![物料主数据](docs/marketing/intro/03-materials.jpg)
 
 ### BOM · 产品由什么组成
 
 定制礼品 / 硬件用物料清单把组件结构建清楚，版本可管、成本可跟。
 
-![物料清单 BOM](docs/marketing/intro/4bom.jpg)
+![物料清单 BOM](docs/marketing/intro/04-bom.jpg)
 
 ### 工作中心 · 机台按机队管
 
 打印机池、装配中心等资源挂在工作中心下，后面工艺和排产才接得上。
 
-![工作中心与打印机池](docs/marketing/intro/5打印机.jpg)
+![工作中心与打印机池](docs/marketing/intro/05-work-centers.jpg)
 
 ### 工艺路线 · 产品怎么一步步造出来
 
 每个产品怎么打、怎么装、几道工序都在这里定义，和物料、BOM、机台连在一起。
 
-![工艺路线](docs/marketing/intro/6.工艺路线jpg.jpg)
+![工艺路线](docs/marketing/intro/06-routing.jpg)
 
 ## 为什么适合 3D 打印制造
 
