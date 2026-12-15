@@ -144,6 +144,8 @@
 
 相关 API：`POST /api/v1/assistant/run`（一站式）、`/resolve`、`/execute`（必须带启用中的 `tool`；写操作传 `confirmed: true`）；管理端 CRUD：`/api/v1/admin/assistant-tools`。
 
+**对接独立服务 [opcerp-agent](https://github.com/webcatevan/opcerp-agent)（可选）**：在 `backend/.env` 设置 `OPCERP_AGENT_ENABLED=true` 与 `OPCERP_AGENT_URL=http://127.0.0.1:8090` 后，智能应用自然语言经 BFF 转发至 agent（透传用户令牌，`connector_id=opcerp`）。本地工具路由在关闭开关时仍可用；agent 侧在 `http://127.0.0.1:8090/settings` 配置模型，并将 `OPCERP_BASE_URL` 指回本 ERP。
+
 **2. 产品大模型 AI（管理 → 集成 → AI Assistant）**
 
 - 供应商发票 / 单据识别：从 PDF、图片抽取供应商、金额、行项目（可配合供应商货号记忆）

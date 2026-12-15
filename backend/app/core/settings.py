@@ -294,6 +294,29 @@ class Settings(BaseSettings):
     )
 
     # ===================
+    # opcerp-agent (Smart Apps BFF)
+    # ===================
+    OPCERP_AGENT_ENABLED: bool = Field(
+        default=False,
+        description=(
+            "When true, Smart Apps /assistant/run forwards natural-language "
+            "queries to opcerp-agent instead of the local tool router."
+        ),
+    )
+    OPCERP_AGENT_URL: str = Field(
+        default="http://127.0.0.1:8090",
+        description="Base URL of the opcerp-agent service (no trailing slash)",
+    )
+    OPCERP_AGENT_CONNECTOR_ID: str = Field(
+        default="opcerp",
+        description="connector_id sent to opcerp-agent",
+    )
+    OPCERP_AGENT_TIMEOUT_SECONDS: float = Field(
+        default=90.0,
+        description="HTTP timeout when calling opcerp-agent /v1/agent/query",
+    )
+
+    # ===================
     # Printer MQTT (Bambu LAN)
     # ===================
     MQTT_ENABLED: bool = Field(

@@ -993,7 +993,7 @@ const AdminSettings = () => {
         <QualitySettingsSection />
 
         {/* Serial-number prefix (shop-wide) */}
-        <SerialNumberSettingsSection />
+        {/* <SerialNumberSettingsSection /> */}
 
         {/* AI Configuration moved to /admin/integrations in PR-05.
             Operators with bookmarks/muscle memory pointing here would
@@ -1016,7 +1016,7 @@ const AdminSettings = () => {
         </div>
 
         {/* License & Subscription */}
-        <LicenseSection />
+        {/* <LicenseSection /> */}
 
         {/* Version & Updates */}
         <div className="bg-gray-800 rounded-lg p-6">

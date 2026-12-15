@@ -70,6 +70,7 @@ function AssistantBody({
   const [loading, setLoading] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [sessions, setSessions] = useState([]);
+  const [agentThreadId, setAgentThreadId] = useState(null);
 
   const quickIntents = useMemo(
     () => ASSISTANT_QUICK_CHIPS.map(intentById).filter(Boolean),
@@ -160,6 +161,61 @@ function AssistantBody({
     refreshSessions();
   };
 
+  const applyAgentResult = (agent) => {
+    if (!agent) return;
+    if (agent.thread_id) setAgentThreadId(agent.thread_id);
+
+    if (agent.status === "needs_clarification") {
+      const questions = agent.questions || [];
+      const textOut =
+        questions.map((q) => q.prompt).filter(Boolean).join("\n") ||
+        t("assistant.confirmRequired");
+      const reply = appendAssistantMessage(
+        {
+          role: "assistant",
+          text: textOut,
+          kind: "agent_clarify",
+          payload: { agent, questions, thread_id: agent.thread_id },
+        },
+        userKey,
+      );
+      pushLocal(reply);
+      refreshSessions();
+      return;
+    }
+
+    if (agent.status === "failed" || agent.status === "cancelled") {
+      const reply = appendAssistantMessage(
+        {
+          role: "assistant",
+          text: t("assistant.routerFailed", {
+            reason: agent.message || agent.error_code || agent.status,
+          }),
+          kind: "text",
+          payload: { agent },
+        },
+        userKey,
+      );
+      pushLocal(reply);
+      refreshSessions();
+      return;
+    }
+
+    const markdown = agent.answer?.markdown || agent.message || "";
+    const deepLinks = agent.answer?.deep_links || [];
+    const reply = appendAssistantMessage(
+      {
+        role: "assistant",
+        text: markdown || t("assistant.reply.done"),
+        kind: "agent",
+        payload: { agent, deepLinks },
+      },
+      userKey,
+    );
+    pushLocal(reply);
+    refreshSessions();
+  };
+
   const runQuery = async (raw, opts = {}) => {
     const text = (raw ?? query).trim();
     if (!text || loading) return;
@@ -175,8 +231,20 @@ function AssistantBody({
     setLoading(true);
 
     try {
-      // Unified router: rules → LLM → whitelist handler (backend)
-      const data = await api.post("/api/v1/assistant/run", { text });
+      const body = {
+        text,
+        thread_id: opts.thread_id || agentThreadId || undefined,
+        clarify_answers: opts.clarify_answers || undefined,
+        local_only: Boolean(opts.local_only),
+      };
+      // Unified router or opcerp-agent BFF (when OPCERP_AGENT_ENABLED)
+      const data = await api.post("/api/v1/assistant/run", body);
+
+      if (data?.source === "agent") {
+        applyAgentResult(data.agent || {});
+        return;
+      }
+
       const resolution = data?.resolution || {};
       const result = data?.result;
 
@@ -317,6 +385,54 @@ function AssistantBody({
   };
 
   const renderAssistantPayload = (msg) => {
+    if (msg.kind === "agent_clarify" && msg.payload?.questions?.length) {
+      return (
+        <div className="mt-2 space-y-2">
+          {msg.payload.questions.map((q) => (
+            <div key={q.id || q.prompt} className="space-y-1.5">
+              {(q.suggestions || []).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {q.suggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      disabled={loading}
+                      onClick={() =>
+                        runQuery(s, {
+                          thread_id: msg.payload.thread_id || agentThreadId,
+                          clarify_answers: { [q.id || "answer"]: s },
+                        })
+                      }
+                      className="px-2.5 py-1 text-xs rounded-lg border border-gray-600 bg-gray-800 hover:border-blue-500/50 text-gray-200 disabled:opacity-50"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (msg.kind === "agent" && msg.payload?.deepLinks?.length) {
+      return (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {msg.payload.deepLinks.map((link, idx) => (
+            <button
+              key={`${link.url}-${idx}`}
+              type="button"
+              onClick={() => navigate(link.url)}
+              className="text-sm text-blue-400 hover:text-blue-300"
+            >
+              {link.label || t("assistant.open")} → {link.url}
+            </button>
+          ))}
+        </div>
+      );
+    }
+
     if (msg.kind === "confirm" && msg.payload?.pending) {
       return (
         <div className="mt-2 flex flex-wrap gap-2">
