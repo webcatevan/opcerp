@@ -203,6 +203,11 @@ export default function App() {
                         </Suspense>
                       }
                     />
+                    {/* Compat: agent 旧深链 /admin/sales-orders → 订单列表 */}
+                    <Route
+                      path="sales-orders"
+                      element={<Navigate to="/admin/orders" replace />}
+                    />
                     <Route
                       path="orders/:orderId"
                       element={

@@ -24,6 +24,15 @@ import {
 
 const COLLAPSED_KEY = "assistantDockCollapsed";
 
+/** 兼容 agent 旧深链 /admin/sales-orders → 现行 /admin/orders */
+function normalizeAdminDeepLink(url) {
+  if (!url || typeof url !== "string") return "/admin/orders";
+  if (url.startsWith("/admin/sales-orders")) {
+    return url.replace("/admin/sales-orders", "/admin/orders");
+  }
+  return url;
+}
+
 function intentById(id) {
   return ASSISTANT_INTENTS.find((i) => i.id === id);
 }
@@ -419,16 +428,20 @@ function AssistantBody({
     if (msg.kind === "agent" && msg.payload?.deepLinks?.length) {
       return (
         <div className="mt-2 flex flex-wrap gap-2">
-          {msg.payload.deepLinks.map((link, idx) => (
-            <button
-              key={`${link.url}-${idx}`}
-              type="button"
-              onClick={() => navigate(link.url)}
-              className="text-sm text-blue-400 hover:text-blue-300"
-            >
-              {link.label || t("assistant.open")} → {link.url}
-            </button>
-          ))}
+          {msg.payload.deepLinks.map((link, idx) => {
+            const href = normalizeAdminDeepLink(link.url);
+            return (
+              <button
+                key={`${href}-${idx}`}
+                type="button"
+                onClick={() => navigate(href)}
+                className="inline-flex items-center gap-1 text-sm text-blue-400 hover:text-blue-300"
+              >
+                <span>{link.label || t("assistant.open")}</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            );
+          })}
         </div>
       );
     }
@@ -456,9 +469,10 @@ function AssistantBody({
         <button
           type="button"
           onClick={() => navigate(msg.payload.path)}
-          className="mt-2 text-sm text-blue-400 hover:text-blue-300"
+          className="mt-2 inline-flex items-center gap-1 text-sm text-blue-400 hover:text-blue-300"
         >
-          {t("assistant.open")} → {msg.payload.path}
+          <span>{msg.payload.label || t("assistant.open")}</span>
+          <span aria-hidden="true">→</span>
         </button>
       );
     }
