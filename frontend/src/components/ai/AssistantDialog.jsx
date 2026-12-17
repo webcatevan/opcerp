@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { useApi } from "../../hooks/useApi";
 import { useI18n } from "../../hooks/useI18n";
 import { useFormatCurrency } from "../../hooks/useFormatCurrency";
+import { API_URL } from "../../config/api";
 import {
   ASSISTANT_INTENTS,
   ASSISTANT_QUICK_CHIPS,
@@ -23,6 +24,93 @@ import {
 } from "../../lib/assistantChatStore";
 
 const COLLAPSED_KEY = "assistantDockCollapsed";
+
+/** Parse SSE from fetch body; calls onEvent(eventName, data) for each frame. */
+async function consumeAssistantSse(response, onEvent) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("No response body");
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let eventName = "message";
+  let dataLines = [];
+
+  const flush = () => {
+    if (!dataLines.length && eventName === "message") return;
+    const raw = dataLines.join("\n");
+    let data = {};
+    try {
+      data = raw ? JSON.parse(raw) : {};
+    } catch {
+      data = { raw };
+    }
+    onEvent(eventName, data);
+    eventName = "message";
+    dataLines = [];
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n/);
+    buffer = parts.pop() || "";
+    for (const line of parts) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).replace(/^ /, ""));
+      } else if (line === "") {
+        flush();
+      }
+    }
+  }
+  if (dataLines.length) flush();
+}
+
+function ThinkingProcess({ steps, live = false, defaultOpen = false, t }) {
+  const [open, setOpen] = useState(defaultOpen || live);
+  useEffect(() => {
+    if (live) setOpen(true);
+  }, [live, steps?.length]);
+  if (!steps?.length) return null;
+  return (
+    <div
+      className={`mt-2 rounded-lg border border-gray-700/80 bg-gray-900/50 text-[11px] text-gray-400 ${
+        live ? "animate-pulse" : ""
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left hover:text-gray-300"
+      >
+        <span className="font-medium text-gray-300">
+          {live ? t("assistant.thinking") : t("assistant.thinkingProcess")}
+        </span>
+        <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+        <ol className="px-2.5 pb-2 space-y-1.5 border-t border-gray-800 pt-1.5">
+          {steps.map((s, i) => (
+            <li key={s.id || `${s.title}-${i}`} className="flex gap-2">
+              <span className="text-blue-400/80 shrink-0 tabular-nums">
+                {i + 1}.
+              </span>
+              <span className="min-w-0">
+                <span className="text-gray-300">{s.title}</span>
+                {s.detail ? (
+                  <span className="block text-gray-500 break-words">
+                    {s.detail}
+                  </span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
 
 /** 兼容 agent 旧深链 /admin/sales-orders → 现行 /admin/orders */
 function normalizeAdminDeepLink(url) {
@@ -77,6 +165,7 @@ function AssistantBody({
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [liveThinking, setLiveThinking] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
   const [sessions, setSessions] = useState([]);
   const [agentThreadId, setAgentThreadId] = useState(null);
@@ -109,13 +198,13 @@ function AssistantBody({
     const el = listRef.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
-  }, [messages, loading, showHistory]);
+  }, [messages, loading, liveThinking, showHistory]);
 
   const pushLocal = (entry) => {
     setMessages((prev) => [...prev, entry]);
   };
 
-  const applyResult = (resolution, result) => {
+  const applyResult = (resolution, result, thinking) => {
     const payload = result?.data || {};
     const kind = payload.kind || "text";
     let textOut = resolution?.reply_hint || "";
@@ -162,7 +251,11 @@ function AssistantBody({
         role: "assistant",
         text: textOut,
         kind,
-        payload: { ...payload, source: resolution?.source },
+        payload: {
+          ...payload,
+          source: resolution?.source,
+          thinking: thinking || [],
+        },
       },
       userKey,
     );
@@ -170,9 +263,10 @@ function AssistantBody({
     refreshSessions();
   };
 
-  const applyAgentResult = (agent) => {
+  const applyAgentResult = (agent, thinkingOverride) => {
     if (!agent) return;
     if (agent.thread_id) setAgentThreadId(agent.thread_id);
+    const thinking = thinkingOverride || agent.thinking || [];
 
     if (agent.status === "needs_clarification") {
       const questions = agent.questions || [];
@@ -184,7 +278,7 @@ function AssistantBody({
           role: "assistant",
           text: textOut,
           kind: "agent_clarify",
-          payload: { agent, questions, thread_id: agent.thread_id },
+          payload: { agent, questions, thread_id: agent.thread_id, thinking },
         },
         userKey,
       );
@@ -201,7 +295,7 @@ function AssistantBody({
             reason: agent.message || agent.error_code || agent.status,
           }),
           kind: "text",
-          payload: { agent },
+          payload: { agent, thinking },
         },
         userKey,
       );
@@ -217,7 +311,7 @@ function AssistantBody({
         role: "assistant",
         text: markdown || t("assistant.reply.done"),
         kind: "agent",
-        payload: { agent, deepLinks },
+        payload: { agent, deepLinks, thinking },
       },
       userKey,
     );
@@ -238,6 +332,9 @@ function AssistantBody({
     );
     pushLocal(userMsg);
     setLoading(true);
+    setLiveThinking([
+      { id: "understand", title: t("assistant.thinkingStep.understand"), detail: displayText },
+    ]);
 
     try {
       const body = {
@@ -246,11 +343,55 @@ function AssistantBody({
         clarify_answers: opts.clarify_answers || undefined,
         local_only: Boolean(opts.local_only),
       };
-      // Unified router or opcerp-agent BFF (when OPCERP_AGENT_ENABLED)
-      const data = await api.post("/api/v1/assistant/run", body);
+
+      // Prefer SSE so UI can show thinking steps while waiting
+      let data = null;
+      const thinkingAcc = [];
+      try {
+        const res = await fetch(`${API_URL}/api/v1/assistant/run/stream`, {
+          method: "POST",
+          credentials: "include",
+          headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error(`stream ${res.status}`);
+        await consumeAssistantSse(res, (event, payload) => {
+          if (event === "thinking") {
+            thinkingAcc.push(payload);
+            setLiveThinking([...thinkingAcc]);
+          } else if (event === "tool_call" && payload?.tool) {
+            const step = {
+              id: `tool-${thinkingAcc.length}`,
+              title: t("assistant.thinkingStep.tool"),
+              detail: payload.tool,
+            };
+            thinkingAcc.push(step);
+            setLiveThinking([...thinkingAcc]);
+          } else if (event === "end") {
+            data = payload;
+          } else if (event === "error" && !data) {
+            data = {
+              source: "agent",
+              agent: {
+                status: "failed",
+                error_code: payload?.error_code,
+                message: payload?.message,
+                thinking: thinkingAcc,
+              },
+            };
+          }
+        });
+      } catch {
+        data = await api.post("/api/v1/assistant/run", body);
+      }
 
       if (data?.source === "agent") {
-        applyAgentResult(data.agent || {});
+        const agent = data.agent || {};
+        applyAgentResult(
+          agent,
+          (agent.thinking && agent.thinking.length ? agent.thinking : null) ||
+            (thinkingAcc.length ? thinkingAcc : undefined),
+        );
         return;
       }
 
@@ -290,7 +431,12 @@ function AssistantBody({
           msg = t("assistant.routerFailed", { reason: hint });
         }
         const reply = appendAssistantMessage(
-          { role: "assistant", text: msg, kind: "text", payload: { resolution } },
+          {
+            role: "assistant",
+            text: msg,
+            kind: "text",
+            payload: { resolution, thinking: thinkingAcc },
+          },
           userKey,
         );
         pushLocal(reply);
@@ -298,7 +444,7 @@ function AssistantBody({
         return;
       }
 
-      applyResult(resolution, result);
+      applyResult(resolution, result, thinkingAcc);
     } catch (err) {
       const reply = appendAssistantMessage(
         {
@@ -314,6 +460,7 @@ function AssistantBody({
       refreshSessions();
     } finally {
       setLoading(false);
+      setLiveThinking([]);
     }
   };
 
@@ -720,6 +867,14 @@ function AssistantBody({
                     : "bg-gray-800 border border-gray-700 text-gray-200"
                 }`}
               >
+                {msg.role === "assistant" &&
+                  msg.payload?.thinking?.length > 0 && (
+                    <ThinkingProcess
+                      steps={msg.payload.thinking}
+                      t={t}
+                      defaultOpen={false}
+                    />
+                  )}
                 <div className="whitespace-pre-wrap break-words">{msg.text}</div>
                 {msg.role === "assistant" && renderAssistantPayload(msg)}
               </div>
@@ -727,8 +882,10 @@ function AssistantBody({
           ))}
 
           {loading && (
-            <div className="text-xs text-gray-500 px-1">
-              {t("assistant.thinking")}
+            <div className="flex justify-start">
+              <div className="max-w-[95%] rounded-xl px-3 py-2 text-sm bg-gray-800 border border-gray-700">
+                <ThinkingProcess steps={liveThinking} live t={t} defaultOpen />
+              </div>
             </div>
           )}
         </div>

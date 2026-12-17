@@ -17,6 +17,19 @@ import QuickCreateItemModal from "./QuickCreateItemModal";
 import DocumentUploadPanel from "./DocumentUploadPanel";
 import { convertUOM } from "../../lib/uom";
 
+/** Normalize API dates to YYYY-MM-DD for native <input type="date">. */
+function toDateInputValue(value) {
+  if (!value) return "";
+  const s = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export default function POCreateModal({
   po,
   vendors,
@@ -103,8 +116,9 @@ export default function POCreateModal({
 
   const [form, setForm] = useState({
     vendor_id: po?.vendor_id ?? preselectedVendorId ?? null,
-    order_date: po?.order_date || new Date().toISOString().split("T")[0], // Default to today
-    expected_date: po?.expected_date || "",
+    order_date:
+      toDateInputValue(po?.order_date) || new Date().toISOString().split("T")[0],
+    expected_date: toDateInputValue(po?.expected_date),
     tracking_number: po?.tracking_number || "",
     carrier: po?.carrier || "",
     tax_amount: po?.tax_amount || "0",
@@ -402,7 +416,7 @@ export default function POCreateModal({
                   onChange={(e) =>
                     setForm({ ...form, order_date: e.target.value })
                   }
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white"
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white [color-scheme:dark]"
                   min="2000-01-01"
                   max="2099-12-31"
                 />
@@ -417,7 +431,7 @@ export default function POCreateModal({
                   onChange={(e) =>
                     setForm({ ...form, expected_date: e.target.value })
                   }
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white"
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white [color-scheme:dark]"
                   min="2000-01-01"
                   max="2099-12-31"
                 />

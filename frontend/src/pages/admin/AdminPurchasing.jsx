@@ -13,6 +13,7 @@ import PurchaseOrdersTab from "../../components/purchasing/PurchaseOrdersTab";
 import VendorsTab from "../../components/purchasing/VendorsTab";
 import LowStockTab from "../../components/purchasing/LowStockTab";
 import BuyListTab from "../../components/purchasing/BuyListTab";
+import TaobaoImportPanel from "../../components/purchasing/TaobaoImportPanel";
 import { normalizeList } from "../../lib/normalizeList";
 
 export default function AdminPurchasing() {
@@ -810,24 +811,14 @@ export default function AdminPurchasing() {
         />
       )}
 
-      {/* Import Tab — Amazon Business import is a PRO feature */}
+      {/* Import Tab — Taobao paste (Core) + Amazon Business teaser (Pro) */}
       {activeTab === "import" && (
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center">
-          <h3 className="text-lg font-semibold text-white mb-2">
-            {t("purchasing.import.title")}
-          </h3>
-          <p className="text-gray-400 text-sm mb-4">
-            {t("purchasing.import.body")}
-          </p>
-          <a
-            href="https://filaops.com/pricing"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-medium"
-          >
-            {t("purchasing.import.learnMore")}
-          </a>
-        </div>
+        <TaobaoImportPanel
+          onSuccess={() => {
+            setActiveTab("orders");
+            fetchOrders();
+          }}
+        />
       )}
 
       {/* Low Stock Tab */}

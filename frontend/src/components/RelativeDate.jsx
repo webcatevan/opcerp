@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useI18n } from "../hooks/useI18n";
 
 /**
  * RelativeDate - Displays dates in human-readable relative format
@@ -15,7 +16,29 @@ const WEEK = 7 * DAY;
 const MONTH = 30 * DAY;
 const YEAR = 365 * DAY;
 
-function formatRelative(date) {
+function formatRelative(date, t = (key, vars) => {
+  // Fallback for non-React callers of the exported helper
+  const fallback = {
+    "messages.time.justNow": "just now",
+    "messages.time.minutesAgo": "{n}m ago",
+    "messages.time.hoursAgo": "{n}h ago",
+    "messages.time.daysAgo": "{n}d ago",
+    "messages.time.weeksAgo": "{n}w ago",
+    "messages.time.monthsAgo": "{n}mo ago",
+    "messages.time.yesterday": "Yesterday",
+    "messages.time.inMoment": "in a moment",
+    "messages.time.inMinutes": "in {n}m",
+    "messages.time.inHours": "in {n}h",
+    "messages.time.inDays": "in {n}d",
+  };
+  let text = fallback[key] || key;
+  if (vars) {
+    for (const [name, value] of Object.entries(vars)) {
+      text = text.replaceAll(`{${name}}`, String(value));
+    }
+  }
+  return text;
+}) {
   const now = new Date();
   const then = new Date(date);
 
@@ -29,45 +52,45 @@ function formatRelative(date) {
   // Future dates
   if (diff < 0) {
     const absDiff = Math.abs(diff);
-    if (absDiff < MINUTE) return "in a moment";
+    if (absDiff < MINUTE) return t("messages.time.inMoment");
     if (absDiff < HOUR) {
       const mins = Math.round(absDiff / MINUTE);
-      return `in ${mins} minute${mins === 1 ? "" : "s"}`;
+      return t("messages.time.inMinutes", { n: mins });
     }
     if (absDiff < DAY) {
       const hours = Math.round(absDiff / HOUR);
-      return `in ${hours} hour${hours === 1 ? "" : "s"}`;
+      return t("messages.time.inHours", { n: hours });
     }
     if (absDiff < WEEK) {
       const days = Math.round(absDiff / DAY);
-      return `in ${days} day${days === 1 ? "" : "s"}`;
+      return t("messages.time.inDays", { n: days });
     }
     // For far future, show absolute date
     return then.toLocaleDateString();
   }
 
   // Past dates
-  if (diff < MINUTE) return "just now";
+  if (diff < MINUTE) return t("messages.time.justNow");
   if (diff < HOUR) {
     const mins = Math.round(diff / MINUTE);
-    return `${mins} minute${mins === 1 ? "" : "s"} ago`;
+    return t("messages.time.minutesAgo", { n: mins });
   }
   if (diff < DAY) {
     const hours = Math.round(diff / HOUR);
-    return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+    return t("messages.time.hoursAgo", { n: hours });
   }
-  if (diff < 2 * DAY) return "Yesterday";
+  if (diff < 2 * DAY) return t("messages.time.yesterday");
   if (diff < WEEK) {
     const days = Math.round(diff / DAY);
-    return `${days} days ago`;
+    return t("messages.time.daysAgo", { n: days });
   }
   if (diff < MONTH) {
     const weeks = Math.round(diff / WEEK);
-    return `${weeks} week${weeks === 1 ? "" : "s"} ago`;
+    return t("messages.time.weeksAgo", { n: weeks });
   }
   if (diff < YEAR) {
     const months = Math.round(diff / MONTH);
-    return `${months} month${months === 1 ? "" : "s"} ago`;
+    return t("messages.time.monthsAgo", { n: months });
   }
 
   // Over a year - show date
@@ -116,6 +139,7 @@ export default function RelativeDate({
   includeTime = true, // Include time in tooltip/absolute display
   updateInterval = 60000, // Update interval in ms (0 to disable)
 }) {
+  const { t } = useI18n();
   const [, setTick] = useState(0);
 
   // Auto-update for recent dates
@@ -123,7 +147,7 @@ export default function RelativeDate({
     if (updateInterval <= 0 || showAbsolute) return;
 
     const timer = setInterval(() => {
-      setTick((t) => t + 1);
+      setTick((tick) => tick + 1);
     }, updateInterval);
 
     return () => clearInterval(timer);
@@ -133,7 +157,7 @@ export default function RelativeDate({
     return <span className={`text-gray-500 ${className}`}>—</span>;
   }
 
-  const relativeText = formatRelative(date);
+  const relativeText = formatRelative(date, t);
   const absoluteText = formatAbsolute(date, { includeTime });
 
   if (showAbsolute) {

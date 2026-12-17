@@ -312,8 +312,8 @@ class Settings(BaseSettings):
         description="connector_id sent to opcerp-agent",
     )
     OPCERP_AGENT_TIMEOUT_SECONDS: float = Field(
-        default=90.0,
-        description="HTTP timeout when calling opcerp-agent /v1/agent/query",
+        default=180.0,
+        description="HTTP timeout when calling opcerp-agent /v1/agent/query or /stream",
     )
 
     # ===================

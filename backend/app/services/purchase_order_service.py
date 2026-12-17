@@ -1423,6 +1423,7 @@ def generate_po_pdf(
     db: Session,
     po_id: int,
     po: Optional[PurchaseOrder] = None,
+    locale: str | None = None,
 ) -> io.BytesIO:
     """Generate a professional Purchase Order PDF using ReportLab.
 
@@ -1431,9 +1432,11 @@ def generate_po_pdf(
     rows, totals block, and notes footer.
 
     Callers that already hold the PurchaseOrder can pass it in via `po=`
-    to avoid a redundant fetch.
+    to avoid a redundant fetch. Labels follow `locale` (or company settings).
     """
     from xml.sax.saxutils import escape as _xml_escape
+
+    from app.services.pdf_i18n import get_po_pdf_labels, pdf_font_names
 
     def esc(value) -> str:
         return _xml_escape(str(value)) if value else ""
@@ -1452,6 +1455,19 @@ def generate_po_pdf(
         po = get_purchase_order(db, po_id)
 
     settings = db.query(CompanySettings).filter(CompanySettings.id == 1).first()
+    effective_locale = locale or (settings.locale if settings and settings.locale else "en-US")
+    L = get_po_pdf_labels(effective_locale)
+    font_regular, font_bold = pdf_font_names(effective_locale)
+    status_labels = L.get("status_labels") or {}
+    date_fmt = L.get("date_format") or "%B %d, %Y"
+    em_dash = L.get("em_dash") or "—"
+
+    def _fmt_date(d) -> str:
+        return d.strftime(date_fmt) if d else em_dash
+
+    def _status_label(raw: str | None) -> str:
+        key = (raw or "").strip().lower()
+        return status_labels.get(key) or (raw or "").replace("_", " ").title()
 
     # -- Currency formatting --
     _CURRENCY_SYMBOLS = {
@@ -1491,64 +1507,64 @@ def generate_po_pdf(
 
     s_doc_label = ParagraphStyle(
         'POLabel', parent=s_normal,
-        fontSize=24, fontName='Helvetica-Bold', textColor=BRAND_DARK, spaceAfter=2,
+        fontSize=24, fontName=font_bold, textColor=BRAND_DARK, spaceAfter=2,
         alignment=TA_RIGHT, leading=28,
     )
     s_section = ParagraphStyle(
         'POSection', parent=s_normal,
-        fontSize=8, fontName='Helvetica-Bold', textColor=BRAND_MUTED,
+        fontSize=8, fontName=font_bold, textColor=BRAND_MUTED,
         spaceBefore=4, spaceAfter=4,
     )
     s_company_name = ParagraphStyle(
         'POCompany', parent=s_normal,
-        fontSize=11, fontName='Helvetica-Bold', textColor=BRAND_DARK,
+        fontSize=11, fontName=font_bold, textColor=BRAND_DARK,
     )
     s_detail = ParagraphStyle(
         'PODetail', parent=s_normal,
-        fontSize=9, textColor=BRAND_MUTED, leading=13,
+        fontSize=9, fontName=font_regular, textColor=BRAND_MUTED, leading=13,
     )
     s_detail_right = ParagraphStyle(
         'PODetailRight', parent=s_detail, alignment=TA_RIGHT,
     )
     s_po_number_right = ParagraphStyle(
         'PONumberRight', parent=s_normal,
-        fontSize=11, fontName='Helvetica-Bold', textColor=BRAND_DARK,
+        fontSize=11, fontName=font_bold, textColor=BRAND_DARK,
         alignment=TA_RIGHT,
     )
     s_vendor_name = ParagraphStyle(
         'POVendorName', parent=s_normal,
-        fontSize=11, fontName='Helvetica-Bold', textColor=BRAND_DARK,
+        fontSize=11, fontName=font_bold, textColor=BRAND_DARK,
     )
     s_total_label = ParagraphStyle(
         'POTotalLabel', parent=s_normal,
-        fontSize=14, fontName='Helvetica-Bold', textColor=BRAND_DARK,
+        fontSize=14, fontName=font_bold, textColor=BRAND_DARK,
         alignment=TA_RIGHT,
     )
     s_total_value = ParagraphStyle(
         'POTotalValue', parent=s_normal,
-        fontSize=14, fontName='Helvetica-Bold', textColor=BRAND_ACCENT,
+        fontSize=14, fontName=font_bold, textColor=BRAND_ACCENT,
         alignment=TA_RIGHT,
     )
     s_notes_box = ParagraphStyle(
         'PONotesBox', parent=s_normal,
-        fontSize=9, textColor=BRAND_DARK, leading=13,
+        fontSize=9, fontName=font_regular, textColor=BRAND_DARK, leading=13,
         backColor=colors.HexColor('#eff6ff'),
         borderPadding=10,
     )
     s_footer = ParagraphStyle(
         'POFooter', parent=s_normal,
-        fontSize=8, textColor=BRAND_MUTED, leading=11,
+        fontSize=8, fontName=font_regular, textColor=BRAND_MUTED, leading=11,
     )
     s_footer_center = ParagraphStyle(
         'POFooterCenter', parent=s_footer, alignment=TA_CENTER,
     )
 
     # Table cell styles
-    th = ParagraphStyle('POTH', parent=s_normal, fontSize=7, fontName='Helvetica', textColor=BRAND_MUTED)
+    th = ParagraphStyle('POTH', parent=s_normal, fontSize=7, fontName=font_regular, textColor=BRAND_MUTED)
     th_right = ParagraphStyle('POTHRight', parent=th, alignment=TA_RIGHT)
-    td = ParagraphStyle('POTD', parent=s_normal, fontSize=9, textColor=BRAND_DARK)
+    td = ParagraphStyle('POTD', parent=s_normal, fontSize=9, fontName=font_regular, textColor=BRAND_DARK)
     td_right = ParagraphStyle('POTDRight', parent=td, alignment=TA_RIGHT)
-    td_bold = ParagraphStyle('POTDBold', parent=td, fontName='Helvetica-Bold')
+    td_bold = ParagraphStyle('POTDBold', parent=td, fontName=font_bold)
     td_bold_right = ParagraphStyle('POTDBoldRight', parent=td_bold, alignment=TA_RIGHT)
     td_muted = ParagraphStyle('POTDMuted', parent=td, textColor=BRAND_MUTED, fontSize=8)
     td_muted_right = ParagraphStyle('POTDMutedRight', parent=td_muted, alignment=TA_RIGHT)
@@ -1599,18 +1615,21 @@ def generate_po_pdf(
         left_header.extend(company_lines)
 
     right_header = [
-        Paragraph("PURCHASE ORDER", s_doc_label),
+        Paragraph(esc(L["doc_title"]), s_doc_label),
         Paragraph(esc(po.po_number), s_po_number_right),
         Spacer(1, 6),
         Paragraph(
-            f"Order Date: {po.order_date.strftime('%B %d, %Y')}" if po.order_date else "Order Date: —",
+            f"{esc(L['order_date'])}: {esc(_fmt_date(po.order_date))}",
             s_detail_right,
         ),
         Paragraph(
-            f"Expected: {po.expected_date.strftime('%B %d, %Y')}" if po.expected_date else "Expected: —",
+            f"{esc(L['expected'])}: {esc(_fmt_date(po.expected_date))}",
             s_detail_right,
         ),
-        Paragraph(f"Status: {esc((po.status or '').replace('_', ' ').title())}", s_detail_right),
+        Paragraph(
+            f"{esc(L['status'])}: {esc(_status_label(po.status))}",
+            s_detail_right,
+        ),
     ]
 
     header_table = Table(
@@ -1630,11 +1649,13 @@ def generate_po_pdf(
     # VENDOR — left column
     # ================================================================
     vendor = po.vendor
-    vendor_lines = [Paragraph("VENDOR", s_section)]
+    vendor_lines = [Paragraph(esc(L["vendor"]), s_section)]
     if vendor:
         vendor_lines.append(Paragraph(esc(vendor.name), s_vendor_name))
         if vendor.contact_name:
-            vendor_lines.append(Paragraph(f"Attn: {esc(vendor.contact_name)}", s_detail))
+            vendor_lines.append(
+                Paragraph(f"{esc(L['attn'])}: {esc(vendor.contact_name)}", s_detail)
+            )
         if vendor.address_line1:
             vendor_lines.append(Paragraph(esc(vendor.address_line1), s_detail))
         v_city_state = ""
@@ -1652,15 +1673,23 @@ def generate_po_pdf(
             vendor_lines.append(Paragraph(esc(vendor.email), s_detail))
 
     # Right column — payment / shipping info
-    po_details = [Paragraph("ORDER DETAILS", s_section)]
+    po_details = [Paragraph(esc(L["order_details"]), s_section)]
     if po.payment_method:
-        po_details.append(Paragraph(f"Payment: {esc(po.payment_method)}", s_detail))
+        po_details.append(
+            Paragraph(f"{esc(L['payment'])}: {esc(po.payment_method)}", s_detail)
+        )
     if po.payment_reference:
-        po_details.append(Paragraph(f"Reference: {esc(po.payment_reference)}", s_detail))
+        po_details.append(
+            Paragraph(f"{esc(L['reference'])}: {esc(po.payment_reference)}", s_detail)
+        )
     if po.tracking_number:
-        po_details.append(Paragraph(f"Tracking: {esc(po.tracking_number)}", s_detail))
+        po_details.append(
+            Paragraph(f"{esc(L['tracking'])}: {esc(po.tracking_number)}", s_detail)
+        )
     if po.carrier:
-        po_details.append(Paragraph(f"Carrier: {esc(po.carrier)}", s_detail))
+        po_details.append(
+            Paragraph(f"{esc(L['carrier'])}: {esc(po.carrier)}", s_detail)
+        )
 
     vendor_table = Table(
         [[vendor_lines, po_details]],
@@ -1676,14 +1705,14 @@ def generate_po_pdf(
     lines = sorted(po.lines, key=lambda ln: ln.line_number)
 
     table_data = [[
-        Paragraph('#', th),
-        Paragraph('PRODUCT', th),
-        Paragraph('SKU', th),
-        Paragraph('PURCHASE UNIT', th),
-        Paragraph('QTY ORDERED', th_right),
-        Paragraph('QTY RECEIVED', th_right),
-        Paragraph('UNIT COST', th_right),
-        Paragraph('TOTAL', th_right),
+        Paragraph(esc(L["col_num"]), th),
+        Paragraph(esc(L["col_product"]), th),
+        Paragraph(esc(L["col_sku"]), th),
+        Paragraph(esc(L["col_purchase_unit"]), th),
+        Paragraph(esc(L["col_qty_ordered"]), th_right),
+        Paragraph(esc(L["col_qty_received"]), th_right),
+        Paragraph(esc(L["col_unit_cost"]), th_right),
+        Paragraph(esc(L["col_total"]), th_right),
     ]]
 
     def _fmt_qty(qty_decimal) -> str:
@@ -1702,8 +1731,8 @@ def generate_po_pdf(
 
     for line in lines:
         unit_str = esc(line.purchase_unit) if line.purchase_unit else "ea"
-        product_name = line.product.name if line.product else "—"
-        product_sku = line.product.sku if line.product else "—"
+        product_name = line.product.name if line.product else em_dash
+        product_sku = line.product.sku if line.product else em_dash
         table_data.append([
             Paragraph(str(line.line_number), td_muted),
             Paragraph(esc(product_name), td),
@@ -1739,11 +1768,11 @@ def generate_po_pdf(
     # ================================================================
     totals_data = []
     totals_data.append([
-        Paragraph('Subtotal', td_muted_right),
+        Paragraph(esc(L["subtotal"]), td_muted_right),
         Paragraph(_fmt(po.subtotal), td_right),
     ])
     if po.tax_amount and Decimal(str(po.tax_amount or "0")) > 0:
-        tax_label = "Tax"
+        tax_label = esc(L["tax"])
         if settings and settings.tax_name:
             tax_label = esc(settings.tax_name)
         totals_data.append([
@@ -1752,11 +1781,11 @@ def generate_po_pdf(
         ])
     if po.shipping_cost and Decimal(str(po.shipping_cost or "0")) > 0:
         totals_data.append([
-            Paragraph('Shipping', td_muted_right),
+            Paragraph(esc(L["shipping"]), td_muted_right),
             Paragraph(_fmt(po.shipping_cost), td_right),
         ])
     totals_data.append([
-        Paragraph('Total', s_total_label),
+        Paragraph(esc(L["total"]), s_total_label),
         Paragraph(_fmt(po.total_amount), s_total_value),
     ])
 
@@ -1788,7 +1817,7 @@ def generate_po_pdf(
         notes_html = esc(po.notes).replace("\n", "<br/>")
         content.append(HRFlowable(width="100%", thickness=0.5, color=BRAND_BORDER))
         content.append(Spacer(1, 0.1 * inch))
-        content.append(Paragraph("NOTES", s_section))
+        content.append(Paragraph(esc(L["notes"]), s_section))
         content.append(Paragraph(notes_html, s_notes_box))
         content.append(Spacer(1, 0.2 * inch))
 
@@ -1797,10 +1826,9 @@ def generate_po_pdf(
     # ================================================================
     content.append(HRFlowable(width="100%", thickness=0.5, color=BRAND_BORDER))
     content.append(Spacer(1, 0.1 * inch))
-    company_name = esc(settings.company_name) if settings and settings.company_name else "us"
+    company_name = settings.company_name if settings and settings.company_name else "us"
     content.append(Paragraph(
-        f"This purchase order was generated by {company_name}. "
-        "Please reference the PO number on all correspondence and shipping documents.",
+        esc(L["footer"].format(company=company_name)),
         s_footer_center,
     ))
 

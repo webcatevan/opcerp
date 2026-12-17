@@ -17,6 +17,7 @@ from app.api.v1.endpoints import (
     materials,
     vendors,
     purchase_orders,
+    marketplace_po_import,
     po_documents,
     qc_photos,
     vendor_items,
@@ -47,6 +48,7 @@ from app.api.v1.endpoints import (
     dispatch,
     operation_types,
     assistant,
+    agent_sql,
 )
 from app.api.v1.endpoints.admin import router as admin_router
 from app.api.v1.endpoints.test import test_endpoints_enabled
@@ -151,6 +153,9 @@ router.include_router(
     prefix="/purchase-orders",
     tags=["purchase-orders"]
 )
+
+# Taobao/marketplace paste → PO (Core)
+router.include_router(marketplace_po_import.router)
 
 # Purchase Order Documents (multi-file upload)
 router.include_router(
@@ -304,6 +309,9 @@ router.include_router(
 
 # Smart Apps assistant (intent resolve + tool execute)
 router.include_router(assistant.router)
+
+# opcerp-agent Text2SQL: controlled read-only SQL against vw_agent_* views
+router.include_router(agent_sql.router)
 
 # Dispatch (suggest-and-confirm scheduling engine — SCHED-1)
 router.include_router(dispatch.router)

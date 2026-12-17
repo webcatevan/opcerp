@@ -462,12 +462,19 @@ async def add_po_event(
 @router.get("/{po_id}/pdf")
 async def download_po_pdf(
     po_id: int,
+    locale: str | None = None,
     current_user: User = Depends(get_current_staff_user),
     db: Session = Depends(get_db),
 ):
-    """Generate and download a PDF for a purchase order."""
+    """Generate and download a PDF for a purchase order.
+
+    Optional `locale` (e.g. zh-CN, en-US) selects label language; falls back
+    to company settings locale.
+    """
     po = purchase_order_service.get_purchase_order(db, po_id)
-    pdf_buffer = purchase_order_service.generate_po_pdf(db, po_id, po=po)
+    pdf_buffer = purchase_order_service.generate_po_pdf(
+        db, po_id, po=po, locale=locale
+    )
 
     return StreamingResponse(
         pdf_buffer,

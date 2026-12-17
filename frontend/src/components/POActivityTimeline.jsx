@@ -1,12 +1,105 @@
 import { useState, useEffect } from "react";
 import { API_URL } from "../config/api";
+import { useI18n } from "../hooks/useI18n";
 import RelativeDate from "./RelativeDate";
 
 /**
  * POActivityTimeline - Displays purchase order activity history
  *
  * Shows a chronological list of events: status changes, receipts, notes, etc.
+ * Titles/descriptions are stored in English on the server; translate on display.
  */
+
+const TITLE_KEYS = {
+  "Purchase Order Created": "purchasing.activity.title.created",
+  "Order Placed": "purchasing.activity.title.ordered",
+  "Marked as Shipped": "purchasing.activity.title.shipped",
+  "Marked as Received": "purchasing.activity.title.received",
+  "Order Closed": "purchasing.activity.title.closed",
+  "Order Cancelled": "purchasing.activity.title.cancelled",
+  "Items Received": "purchasing.activity.title.itemsReceived",
+  "Partial Receipt": "purchasing.activity.title.partialReceipt",
+  "Fully Received": "purchasing.activity.title.fullyReceived",
+};
+
+const STATUS_KEYS = {
+  draft: "purchasing.status.draft",
+  ordered: "purchasing.status.ordered",
+  shipped: "purchasing.status.shipped",
+  received: "purchasing.status.received",
+  closed: "purchasing.status.closed",
+  cancelled: "purchasing.status.cancelled",
+};
+
+function translateStatus(value, t) {
+  if (!value) return value;
+  const key = STATUS_KEYS[String(value).toLowerCase()];
+  return key ? t(key) : value;
+}
+
+function translateTitle(title, t) {
+  if (!title) return title;
+  const key = TITLE_KEYS[title];
+  if (key) return t(key);
+  const statusMatch = String(title).match(/^Status changed to (.+)$/i);
+  if (statusMatch) {
+    return t("purchasing.activity.title.statusChanged", {
+      status: translateStatus(statusMatch[1], t),
+    });
+  }
+  return title;
+}
+
+function translateDescription(description, t) {
+  if (!description) return description;
+
+  const vendorMatch = description.match(/^Created for vendor (.+)$/);
+  if (vendorMatch) {
+    return t("purchasing.activity.desc.createdForVendor", { vendor: vendorMatch[1] });
+  }
+
+  if (description === "All items received - PO status updated") {
+    return t("purchasing.activity.desc.fullyReceived");
+  }
+
+  const trackingMatch = description.match(/^Tracking:\s*(.+?)(?:\s*\((.+)\))?$/);
+  if (trackingMatch) {
+    const tracking = trackingMatch[1];
+    const carrier = trackingMatch[2];
+    return carrier
+      ? t("purchasing.activity.desc.trackingWithCarrier", { tracking, carrier })
+      : t("purchasing.activity.desc.tracking", { tracking });
+  }
+
+  const receivedMatch = description.match(
+    /^Received (.+?) units across (\d+) line\(s\)(.*)$/,
+  );
+  if (receivedMatch) {
+    let text = t("purchasing.activity.desc.receivedUnits", {
+      qty: receivedMatch[1],
+      lines: receivedMatch[2],
+    });
+    const rest = receivedMatch[3] || "";
+    const spools = rest.match(/Created (\d+) spool\(s\)/);
+    if (spools) {
+      text += t("purchasing.activity.desc.spoolsCreated", { count: spools[1] });
+    }
+    const lots = rest.match(/Created (\d+) material lot\(s\) for traceability/);
+    if (lots) {
+      text += t("purchasing.activity.desc.lotsCreated", { count: lots[1] });
+    }
+    return text;
+  }
+
+  return description;
+}
+
+function translateMetadataKey(key, t) {
+  if (key === "quantity_received") {
+    return t("purchasing.activity.meta.quantityReceived");
+  }
+  return key;
+}
 
 // Event type icons and colors
 const eventConfig = {
@@ -141,6 +234,7 @@ const defaultConfig = {
 };
 
 export default function POActivityTimeline({ poId, className = "" }) {
+  const { t } = useI18n();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -161,7 +255,7 @@ export default function POActivityTimeline({ poId, className = "" }) {
         );
 
         if (!res.ok) {
-          throw new Error("Failed to fetch events");
+          throw new Error(t("purchasing.activity.loadFailed"));
         }
 
         const data = await res.json();
@@ -174,7 +268,7 @@ export default function POActivityTimeline({ poId, className = "" }) {
     };
 
     fetchEvents();
-  }, [poId]);
+  }, [poId, t]);
 
   if (loading) {
     return (
@@ -187,7 +281,7 @@ export default function POActivityTimeline({ poId, className = "" }) {
   if (error) {
     return (
       <div className={`text-red-400 text-sm py-4 ${className}`}>
-        Failed to load activity: {error}
+        {t("purchasing.activity.loadError", { error })}
       </div>
     );
   }
@@ -195,7 +289,7 @@ export default function POActivityTimeline({ poId, className = "" }) {
   if (events.length === 0) {
     return (
       <div className={`text-gray-500 text-sm py-6 text-center ${className}`}>
-        No activity recorded yet
+        {t("purchasing.activity.empty")}
       </div>
     );
   }
@@ -205,6 +299,10 @@ export default function POActivityTimeline({ poId, className = "" }) {
       {events.map((event, index) => {
         const config = eventConfig[event.event_type] || defaultConfig;
         const isLast = index === events.length - 1;
+        const title = translateTitle(event.title, t);
+        const description = translateDescription(event.description, t);
+        const oldValue = translateStatus(event.old_value, t);
+        const newValue = translateStatus(event.new_value, t);
 
         return (
           <div key={event.id} className="flex gap-3">
@@ -224,22 +322,22 @@ export default function POActivityTimeline({ poId, className = "" }) {
             <div className="flex-1 pb-4">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-white font-medium text-sm">{event.title}</p>
-                  {event.description && (
+                  <p className="text-white font-medium text-sm">{title}</p>
+                  {description && (
                     <p className="text-gray-400 text-sm mt-1">
-                      {event.description}
+                      {description}
                     </p>
                   )}
                   {event.old_value && event.new_value && (
                     <p className="text-gray-500 text-xs mt-1">
-                      <span className="text-gray-600">{event.old_value}</span>
+                      <span className="text-gray-600">{oldValue}</span>
                       <span className="mx-2">→</span>
-                      <span className={config.color}>{event.new_value}</span>
+                      <span className={config.color}>{newValue}</span>
                     </p>
                   )}
                   {event.metadata_key && event.metadata_value && (
                     <p className="text-gray-500 text-xs mt-1">
-                      {event.metadata_key}: {event.metadata_value}
+                      {translateMetadataKey(event.metadata_key, t)}: {event.metadata_value}
                     </p>
                   )}
                 </div>
@@ -250,7 +348,7 @@ export default function POActivityTimeline({ poId, className = "" }) {
                   />
                   {event.user_name && (
                     <p className="text-gray-600 text-xs mt-0.5">
-                      by {event.user_name}
+                      {t("purchasing.activity.byUser", { name: event.user_name })}
                     </p>
                   )}
                 </div>

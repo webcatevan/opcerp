@@ -211,21 +211,21 @@ export default function PODetailModal({
           {/* Actions */}
           <div className="flex justify-between items-center pt-4 border-t border-gray-800">
             <div className="flex gap-2">
+              {!["received", "closed", "cancelled"].includes(po.status) && (
+                <button
+                  onClick={onEdit}
+                  className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm text-white"
+                >
+                  {t("purchasing.poDetail.edit")}
+                </button>
+              )}
               {po.status === "draft" && (
-                <>
-                  <button
-                    onClick={onEdit}
-                    className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm text-white"
-                  >
-                    {t("purchasing.poDetail.edit")}
-                  </button>
-                  <button
-                    onClick={() => onStatusChange(po.id, "ordered")}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm text-white"
-                  >
-                    {t("purchasing.poDetail.placeOrder")}
-                  </button>
-                </>
+                <button
+                  onClick={() => onStatusChange(po.id, "ordered")}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm text-white"
+                >
+                  {t("purchasing.poDetail.placeOrder")}
+                </button>
               )}
               {po.status === "ordered" && (
                 <>
@@ -269,7 +269,7 @@ export default function PODetailModal({
               )}
             </div>
             <a
-              href={`${API_URL}/api/v1/purchase-orders/${po.id}/pdf`}
+              href={`${API_URL}/api/v1/purchase-orders/${po.id}/pdf?locale=${encodeURIComponent(locale || "zh-CN")}`}
               target="_blank"
               rel="noreferrer"
               className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-300 text-sm"

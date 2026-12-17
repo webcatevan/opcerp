@@ -220,12 +220,22 @@ class TestGeneratePoPdfContent:
     def test_purchase_unit_column_in_pdf(self, client, db, make_vendor, make_product, make_purchase_order):
         """PURCHASE UNIT column header and line value should appear in the PDF."""
         po = _create_po_with_lines(db, make_vendor, make_product, make_purchase_order)
-        response = client.get(f"{BASE_URL}/{po.id}/pdf")
+        response = client.get(f"{BASE_URL}/{po.id}/pdf?locale=en-US")
         assert response.status_code == 200
         text = _extract_pdf_text(response.content)
         assert "PURCHASE UNIT" in text
         # line2 has purchase_unit="KG"
         assert "KG" in text
+
+    def test_pdf_zh_cn_labels(self, client, db, make_vendor, make_product, make_purchase_order):
+        """Chinese locale should render localized section headers."""
+        po = _create_po_with_lines(db, make_vendor, make_product, make_purchase_order)
+        response = client.get(f"{BASE_URL}/{po.id}/pdf?locale=zh-CN")
+        assert response.status_code == 200
+        text = _extract_pdf_text(response.content)
+        assert "采购订单" in text
+        assert "供应商" in text
+        assert "采购单位" in text
 
     def test_totals_in_pdf(self, client, db, make_vendor, make_product, make_purchase_order):
         """Subtotal and total amounts should appear in the PDF."""
